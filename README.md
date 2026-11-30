@@ -47,12 +47,12 @@ The [manual](docs/manual.md) describes every feature, key and command.
 
 ## Screenshots
 
-**Piano roll.** The piano part of the example song with its sustain pedal lane (CC64); the track view above shows every
-part of the same bars, with the marker and section strips.
+**Piano roll.** A piano melody with its sustain pedal lane (CC64); the track view above shows every part of the same
+bars, with the marker and section strips. The toolbar under the transport holds the most used commands.
 
 ![Piano roll](docs/images/piano-roll.png)
 
-**Mixer.** A channel strip per track with effects, sends, balance, fader and meter, the first violins' EQ open with its
+**Mixer.** A channel strip per track with effects, sends, balance, fader and meter, the melody track's EQ open with its
 response, and the master's spectrum and loudness on the right.
 
 ![Mixer](docs/images/mixer.png)
@@ -61,7 +61,7 @@ response, and the master's spectrum and loudness on the right.
 
 ![Synth panel](docs/images/synth.png)
 
-**Score.** The piano part on a grand staff, with the key signature estimated from the notes, beams by the beat and ties. A playability check reports what two hands cannot play.
+**Score.** A piano piece on a grand staff, one track per hand, with the key signature, tempo marks, dynamics, pedal lines, beams by the beat and ties. A playability check reports what two hands cannot play.
 
 ![Score](docs/images/score.png)
 
