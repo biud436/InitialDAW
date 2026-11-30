@@ -3668,6 +3668,14 @@ void MainComponent::showScore (bool show)
     menuItemsChanged();
 }
 
+void MainComponent::setTrackViewShare (double share)
+{
+    share = juce::jlimit (0.15, 0.85, share);
+    layout_.setItemLayout (0, 120, -1.0, -share);
+    layout_.setItemLayout (2, 160, -1.0, share - 1.0);
+    resized();
+}
+
 bool MainComponent::exportMusicXml (const juce::File& file, bool selectedOnly, juce::String& error)
 {
     if (! project_.loaded())

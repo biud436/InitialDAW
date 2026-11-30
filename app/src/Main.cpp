@@ -3944,6 +3944,7 @@ private:
         int width = 1600, height = 1000, track = 0;
         std::string lane;   // 곡선의 열쇠 (비면 벨로시티)
         double at = 0.0, firstBar = 0.0, lastBar = 0.0;
+        double split = 0.0;   // 트랙 보기의 높이 몫 (0 이면 기본)
         bool mixer = false, score = false, exportDialog = false, exportVideo = false, newDialog = false, videoWindow = false;
         juce::String effect, companions, audioNote;
         int instrument = -1;
@@ -3988,6 +3989,8 @@ private:
                 effect = next();
                 mixer = true;
             }
+            else if (a == "--split")
+                split = next().getDoubleValue();
             else if (a == "--bars")
             {
                 const auto v = next();
@@ -4083,6 +4086,8 @@ private:
         view.showMixer (mixer);
         view.showScore (score);
         view.zoomToFit();
+        if (split > 0.0)
+            view.setTrackViewShare (split);
         if (firstBar >= 1.0 && lastBar >= firstBar)
             view.showBars (firstBar, lastBar);
         view.setPlayheadSeconds (at);

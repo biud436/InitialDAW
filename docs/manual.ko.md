@@ -316,6 +316,7 @@ $APP --snapshot screen.png --size 1440x900 --track 3 --at 40 --bars 9-16 --lane 
 $APP --snapshot mixer.png --size 1440x900 --track 13 --at 75 --effect 13:0 song.json   # 효과 파라미터 패널을 연 믹서 (--effect master:0, bus1:0. 효과 없이 믹서만 보려면 --mixer)
 $APP --edit-test song.json              # 곡의 사본에서 편집(음표, 오토메이션, 템포, 악기, 아티큘레이션), 실행 취소, 다시 실행, 저장 후 다시 읽기를 실행하고, 피아노 롤과 믹서의 마우스 동작을 시뮬레이션해 확인합니다
 $APP --plugin-test path/to/Synth.vst3   # 창 없이 플러그인 패널을 만들어 슬라이더를 움직이고, 상태가 곡에 저장되고 실행 취소로 되돌아오는지 확인합니다
+$APP --snapshot score.png --track 0 --score --split 0.2 --at 100 song.json   # --split은 트랙 보기가 차지하는 높이의 비율입니다(0.15~0.85, 구분선을 드래그한 것과 같음)
 $APP --snapshot synth.png --instrument 8 song.json   # 8번 트랙의 내장 신스 패널을 PNG로 저장합니다
 $APP --snapshot export.png --export song.json        # 내보내기 대화상자를 PNG로 저장합니다
 $APP --snapshot new.png --new --track 4              # 다섯 번째 템플릿을 선택한 새 곡 대화상자를 PNG로 저장합니다
