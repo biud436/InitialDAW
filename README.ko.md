@@ -8,11 +8,18 @@
 
 ![전체 화면](docs/images/overview.png)
 
+https://github.com/user-attachments/assets/c316798e-c3ef-4dd3-a278-9bb6f0627870
+
+피아노 곡이 재생되는 동안 악보가 따라가는 영상입니다(4분 22초, [파일](docs/images/playback-score.mp4)). 음표는 Claude Fable 5.2와 함께, 저자가
+지시하고 판정한 스크립트로 작성했습니다.
+
 https://github.com/user-attachments/assets/9271d6a3-00fd-4674-b101-54ec02086d03
 
-소리와 함께 보는 곡 전체의 재생 영상(3분 34초, [파일](docs/images/playback.mp4)): 곡이 재생되는 동안의 트랙 보기와 피아노 롤이며, 소리는 엔진이 렌더링한
-것입니다. 피아노는 Accurate-Salamander Grand Piano 6.2e(Chisato Yamauchi, Alexander Holm의 Salamander Grand Piano V2 기반, CC-BY 3.0)이고,
-나머지 소리는 Surge XT의 기본 패치와 내장 신스입니다.
+곡이 재생되는 동안의 트랙 보기와 피아노 롤입니다(3분 34초, [파일](docs/images/playback.mp4)). 음표는 같은 방식으로 Claude Opus 5.5와 함께
+작성했습니다.
+
+두 영상의 소리는 엔진이 렌더링한 것입니다. 피아노는 Accurate-Salamander Grand Piano 6.2e(Chisato Yamauchi, Alexander Holm의 Salamander
+Grand Piano V2 기반, CC-BY 3.0)이고, 두 번째 영상의 나머지 소리는 Surge XT의 기본 패치와 내장 신스입니다.
 
 | | |
 | :--- | :--- |

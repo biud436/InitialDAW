@@ -8,11 +8,19 @@ line, which answers in JSON. Every route gives the same sound. The interface is 
 
 ![Overview](docs/images/overview.png)
 
+https://github.com/user-attachments/assets/c316798e-c3ef-4dd3-a278-9bb6f0627870
+
+A piano piece playing with the score following it (4 min 22 s, [file](docs/images/playback-score.mp4)). The notes were written
+with Claude Fable 5.2, by a script the author directed and judged.
+
 https://github.com/user-attachments/assets/9271d6a3-00fd-4674-b101-54ec02086d03
 
-Playback of a whole song with sound (3 min 34 s, [file](docs/images/playback.mp4)): the track view and the piano roll of a song as it
-plays, with the sound of the engine's render. The piano is the Accurate-Salamander Grand Piano 6.2e (Chisato Yamauchi), from
-the Salamander Grand Piano V2 by Alexander Holm, CC-BY 3.0; the other sounds are Surge XT factory patches and the built-in synth.
+A song playing in the track view and the piano roll (3 min 34 s, [file](docs/images/playback.mp4)). The notes were written with
+Claude Opus 5.5 in the same way.
+
+Both videos carry the sound of the engine's render. The piano is the Accurate-Salamander Grand Piano 6.2e (Chisato Yamauchi),
+from the Salamander Grand Piano V2 by Alexander Holm, CC-BY 3.0; the other sounds in the second video are Surge XT factory
+patches and the built-in synth.
 
 | | |
 | :--- | :--- |
