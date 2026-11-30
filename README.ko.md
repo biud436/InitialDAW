@@ -8,7 +8,9 @@
 
 ![전체 화면](docs/images/overview.png)
 
-[소리와 함께 보는 곡 전체의 재생 영상](docs/images/playback.mp4) (mp4, 3분 34초, 8.9 MB): 곡이 재생되는 동안의 트랙 보기와 피아노 롤이며, 소리는 엔진이 렌더링한
+https://github.com/user-attachments/assets/9271d6a3-00fd-4674-b101-54ec02086d03
+
+소리와 함께 보는 곡 전체의 재생 영상(3분 34초, [파일](docs/images/playback.mp4)): 곡이 재생되는 동안의 트랙 보기와 피아노 롤이며, 소리는 엔진이 렌더링한
 것입니다. 피아노는 Accurate-Salamander Grand Piano 6.2e(Chisato Yamauchi, Alexander Holm의 Salamander Grand Piano V2 기반, CC-BY 3.0)이고,
 나머지 소리는 Surge XT의 기본 패치와 내장 신스입니다.
 
