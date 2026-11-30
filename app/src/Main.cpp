@@ -1613,6 +1613,19 @@ private:
                 "Q and X play notes instead of their shortcuts while typing is on");
         expect (! keys.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0), nullptr), "command keys stay shortcuts");
         expect (! keys.keyPressed (juce::KeyPress ('a'), nullptr), "keys outside the layout stay shortcuts");
+        // 드럼 보기: 자판 하나가 줄 하나 (Z 줄, Q 줄, S 줄, 숫자 줄의 차례)
+        events.clear();
+        keys.setRows ({ 36, 38, 42, 46, 49, 51, 53, 57, 59, 60, 62, 64 });
+        press ({ 'Z', 'X', 'Q', 'S' });
+        expect (events == Events { { 36, true }, { 38, true }, { 62, true } }, "with rows Z and X play the two lowest rows, Q the eleventh, keys past the rows stay silent");
+        const auto rowLabels = keys.labels();
+        expect (rowLabels.size() == 12 && rowLabels.at (36) == "Z" && rowLabels.at (60) == "/" && rowLabels.at (64) == "W", "row labels follow the rows");
+        keys.setRows ({});
+        events.clear();
+        release ({ 'Z', 'X', 'Q', 'S' });
+        expect (events == Events { { 36, false }, { 38, false }, { 62, false } }, "keys held across a row change stop the notes they started");
+        expect (TypingKeyboard::rowOf ('z') == 0 && TypingKeyboard::rowOf ('/') == 9 && TypingKeyboard::rowOf ('Q') == 10 && TypingKeyboard::rowOf ('A') == -1,
+                "row order of the typing keys");
         keys.setEnabled (false);
         expect (! keys.keyPressed (juce::KeyPress ('q'), nullptr), "typing off leaves Q to its shortcut");
 

@@ -41,6 +41,7 @@ public:
 
     void projectChanged();
     std::function<void (double beat)> onSeek;
+    std::function<void()> onRowsChanged;   // 드럼 보기의 줄이 바뀌었다
     std::function<void()> onPressed;   // 마우스를 눌렀다 (트랙 보기의 구간 고르기를 푼다)
     std::function<void (const juce::String& text, bool error)> onStatus;
     std::function<std::vector<std::string> (size_t track)> articulationsFor;   // 악기 프로필의 아티큘레이션
