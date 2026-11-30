@@ -52,6 +52,7 @@ $APP --score-pdf out.pdf --track 0 song.json         # 악보를 A4 쪽의 PDF �
 $APP --snapshot out.png --export song.json         # 내보내기 대화상자를 PNG 로
 $APP --snapshot out.png --new --track 4            # 새 곡 대화상자 (다섯째 템플릿을 고른 채)
 $APP --snapshot out.png --track 0 --companions 1,+3 song.json   # 피아노 롤에 1번 트랙을 흐리게, 3번 트랙을 함께 고치기로
+$APP --snapshot out.png --track 0 --score --split 0.2 --at 100 song.json   # 트랙 보기를 높이의 0.2 로 (나눔 막대를 끈 것과 같다, 0.15~0.85)
 $APP --snapshot out.png --video-window --at 5 song.json   # 영상 창 (곡 5초에 보이는 프레임), --export-video 는 영상 형식의 내보내기 대화상자
 $APP --new-test [--png out.png]                    # 새 곡 대화상자의 만들기로 곡을 만들어 열기, 덮어쓰지 않기
 build/engine/music-render new orchestral-battle --output songs/<곡>/<곡>.json --title "제목"   # 템플릿에서 새 곡 (music-render templates 가 목록)

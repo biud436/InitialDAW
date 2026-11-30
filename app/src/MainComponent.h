@@ -76,6 +76,7 @@ public:
     void showMixer (bool show);
     bool mixerShown() const noexcept { return mixerShown_; }
     void showScore (bool show);   // 아래 칸에 고른 트랙의 악보 (믹서를 닫는다)
+    void setTrackViewShare (double share);   // 트랙 보기가 차지하는 높이의 몫 (0.15~0.85, 나눔 막대를 끈 것과 같다)
     bool scoreShown() const noexcept { return scoreShown_; }
     ScorePanel& scorePanel() noexcept { return score_; }
     // 파일 > MusicXML 내보내기: 고른 트랙(없으면 오디오 트랙을 뺀 모든 트랙)의 악보. 실패하면 error

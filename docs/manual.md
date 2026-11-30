@@ -363,6 +363,7 @@ $APP --snapshot screen.png --size 1440x900 --track 3 --at 40 --bars 9-16 --lane 
 $APP --snapshot mixer.png --size 1440x900 --track 13 --at 75 --effect 13:0 song.json   # the mixer with an effect open (--effect master:0, bus1:0; --mixer alone shows no effect)
 $APP --edit-test song.json              # edit a copy (notes, a curve, tempo, instruments, articulations), undo, redo, save, read it back, and drive the piano roll and the mixer with mouse events
 $APP --plugin-test path/to/Synth.vst3   # open a plugin's panel without a window, move a slider, check that the state lands in the song and undo restores it
+$APP --snapshot score.png --track 0 --score --split 0.2 --at 100 song.json   # --split gives the track view that share of the height (0.15 to 0.85), as dragging the divider does
 $APP --snapshot synth.png --instrument 8 song.json   # draw the built-in synth panel of track 8 to a PNG
 $APP --snapshot export.png --export song.json        # draw the export dialog to a PNG
 $APP --snapshot new.png --new --track 4              # draw the new song dialog with the fifth template selected
