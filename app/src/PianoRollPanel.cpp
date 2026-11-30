@@ -242,6 +242,8 @@ void PianoRollPanel::rebuildRows()
             scrollToUsedRows();
         }
         updateScrollBars();
+        if (onRowsChanged)
+            onRowsChanged();
     }
 }
 
@@ -909,7 +911,15 @@ void PianoRollPanel::paintKeyboard (juce::Graphics& g, juce::Rectangle<int> area
             g.setColour (colours::whiteKey);
             g.fillRect (key.reduced (0.0f, 0.5f));
             g.setColour (colours::background);
-            g.drawFittedText (name->second, key.withTrimmedLeft (3.0f).withTrimmedRight (2.0f).toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
+            auto text = key.withTrimmedLeft (3.0f).withTrimmedRight (2.0f);
+            if (const auto label = typingLabels_.find (p); label != typingLabels_.end())
+            {
+                // 이 줄을 치는 자판 글자를 오른쪽에
+                g.setColour (colours::background.withAlpha (0.55f));
+                g.drawText (label->second, text.removeFromRight (14.0f), juce::Justification::centredRight, false);
+                g.setColour (colours::background);
+            }
+            g.drawFittedText (name->second, text.toNearestInt(), juce::Justification::centredLeft, 1, 0.8f);
         }
         else if (const auto label = typingLabels_.find (p); label != typingLabels_.end() && keyHeight_ >= 8.0f)
         {

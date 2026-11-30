@@ -26,6 +26,9 @@ const std::vector<TypingKey>& typingKeys()
     return keys;
 }
 
+// 줄을 연주할 때의 자판 차례
+const juce::String rowKeys { "ZXCVBNM,./QWERTYUIOP[]SDGHJL;2356790=" };
+
 int normalised (int keyCode)
 {
     return keyCode >= 'a' && keyCode <= 'z' ? keyCode - 'a' + 'A' : keyCode;
@@ -80,6 +83,27 @@ int TypingKeyboard::offsetOf (int keyCode)
     return -1;
 }
 
+int TypingKeyboard::rowOf (int keyCode)
+{
+    return rowKeys.indexOfChar ((juce::juce_wchar) normalised (keyCode));
+}
+
+int TypingKeyboard::pitchOf (int keyCode) const
+{
+    if (rows_.empty())
+    {
+        const int offset = offsetOf (keyCode);
+        return offset >= 0 && base_ + offset <= 127 ? base_ + offset : -1;
+    }
+    const int row = rowOf (keyCode);
+    return row >= 0 && row < (int) rows_.size() ? rows_[(size_t) row] : -1;
+}
+
+void TypingKeyboard::setRows (std::vector<int> pitches)
+{
+    rows_ = std::move (pitches);
+}
+
 void TypingKeyboard::setEnabled (bool enabled)
 {
     enabled_ = enabled;
@@ -119,8 +143,8 @@ bool TypingKeyboard::update (const std::function<bool (int)>& isDown)
         const auto it = down_.find (k.code);
         if (down && it == down_.end() && ! shortcut)
         {
-            const int pitch = base_ + k.offset;
-            if (pitch > 127)
+            const int pitch = pitchOf (k.code);
+            if (pitch < 0)
                 continue;
             down_[k.code] = pitch;
             if (sounding_[pitch]++ == 0 && onNote)
@@ -148,8 +172,8 @@ std::map<int, juce::String> TypingKeyboard::labels() const
     std::map<int, juce::String> out;
     for (const auto& k : typingKeys())
     {
-        const int pitch = base_ + k.offset;
-        if (pitch > 127)
+        const int pitch = pitchOf (k.code);
+        if (pitch < 0)
             continue;
         auto& text = out[pitch];
         text = text.isEmpty() ? juce::String::charToString ((juce::juce_wchar) k.code) : text + " " + juce::String::charToString ((juce::juce_wchar) k.code);

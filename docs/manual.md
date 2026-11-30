@@ -22,6 +22,7 @@ Instruments load in the background (a 17-track song takes one or two seconds), t
 | Space | play and stop |
 | Z X C V B N M , . / and S D G H J L ; | play the selected track from the computer keyboard: white keys from C4, black keys on the row above (no MIDI keyboard needed; chords work) |
 | Q W E R T Y U I O P [ ] and 2 3 5 6 7 9 0 = | the same an octave higher (Q is C5) |
+| the same keys in the drum view | one key plays one row: Z X C V B N M , . / are the ten lowest rows, then the Q row, the S row and the number row (the key is written next to each row name, so a drum kit or a janggu plays from the bottom row; the octave keys do nothing here) |
 | ⌘K, ⌥↑, ⌥↓ | typing keyboard on and off (also the button in the transport bar), octave up and down. While it is on, Q and X play notes instead of quantize and mixer (both stay in the menus) |
 | ⇧ Space | with notes selected in the piano roll: play all tracks from the first selected note to the end of the last, stop there and return to the start of that range (press again to stop) |
 | ⌥R | record into the selected track (see Recording): stopped, it counts in and records from the playhead; playing, it records right away. Press again to finish the take; Space finishes it and stops |

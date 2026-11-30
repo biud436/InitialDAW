@@ -276,6 +276,13 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     };
     pianoRoll_.articulationsFor = [this] (size_t t) { return articulationsOf (t); };
     pianoRoll_.keyNamesFor = [this] (size_t t) { return keyNamesOf (t); };
+    pianoRoll_.onRowsChanged = [this]
+    {
+        const auto& rows = pianoRoll_.drumRows();   // 높은 줄부터
+        typing_.setRows ({ rows.rbegin(), rows.rend() });
+        showTypingState();
+        commands_.commandStatusChanged();
+    };
     pianoRoll_.onAudition = [this] (size_t t, int pitch, int velocity, const std::string& articulation, int channel)
     {
         const auto p = player();
@@ -4046,13 +4053,21 @@ void MainComponent::setTyping (bool on)
     pianoRoll_.setTypedNotes (typing_.held());
     showTypingState();
     commands_.commandStatusChanged();
-    setStatus (on ? juce::String::fromUTF8 ("자판 연주를 켰습니다. 고른 트랙을 Z 줄과 Q 줄(흰건반), 그 위 줄(검은건반)로 연주합니다. ⌥↑ ⌥↓ 옥타브")
-                  : juce::String::fromUTF8 ("자판 연주를 껐습니다. Q 는 격자 맞추기, X 는 믹서입니다."));
+    setStatus (! on ? juce::String::fromUTF8 ("자판 연주를 껐습니다. Q 는 격자 맞추기, X 는 믹서입니다.")
+               : typing_.hasRows() ? juce::String::fromUTF8 ("자판 연주를 켰습니다. 드럼 보기에서는 Z 줄부터 자판 하나가 줄 하나를 연주합니다 (건반 이름 곁의 글자).")
+                                   : juce::String::fromUTF8 ("자판 연주를 켰습니다. 고른 트랙을 Z 줄과 Q 줄(흰건반), 그 위 줄(검은건반)로 연주합니다. ⌥↑ ⌥↓ 옥타브"));
 }
 
 void MainComponent::showTypingState()
 {
-    const auto z = juce::MidiMessage::getMidiNoteName (typing_.base(), true, true, 4);
+    auto z = juce::MidiMessage::getMidiNoteName (typing_.base(), true, true, 4);
+    if (typing_.hasRows())
+    {
+        const int lowest = pianoRoll_.drumRows().back();
+        const auto& names = pianoRoll_.keyNames();
+        const auto name = names.find (lowest);
+        z = name != names.end() ? name->second : juce::MidiMessage::getMidiNoteName (lowest, true, true, 4);
+    }
     transport_.setTyping (typing_.isEnabled(), "Z=" + z);
     pianoRoll_.setTypingKeys (typing_.isEnabled() ? typing_.labels() : std::map<int, juce::String> {});
 }
@@ -5206,12 +5221,12 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
         case typingOctaveDown:
             info.setInfo (juce::String::fromUTF8 ("자판 연주 한 옥타브 아래"), {}, play, 0);
             info.addDefaultKeypress (juce::KeyPress::downKey, juce::ModifierKeys::altModifier);
-            info.setActive (typing_.isEnabled() && typing_.base() > TypingKeyboard::lowestBase);
+            info.setActive (typing_.isEnabled() && ! typing_.hasRows() && typing_.base() > TypingKeyboard::lowestBase);
             break;
         case typingOctaveUp:
             info.setInfo (juce::String::fromUTF8 ("자판 연주 한 옥타브 위"), {}, play, 0);
             info.addDefaultKeypress (juce::KeyPress::upKey, juce::ModifierKeys::altModifier);
-            info.setActive (typing_.isEnabled() && typing_.base() < TypingKeyboard::highestBase);
+            info.setActive (typing_.isEnabled() && ! typing_.hasRows() && typing_.base() < TypingKeyboard::highestBase);
             break;
         case toStart:
             info.setInfo (juce::String::fromUTF8 ("처음으로"), {}, play, 0);
