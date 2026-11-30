@@ -8,6 +8,10 @@ line, which answers in JSON. Every route gives the same sound. The interface is 
 
 ![Overview](docs/images/overview.png)
 
+[Playback of a whole song with sound](docs/images/playback.mp4) (mp4, 3 min 34 s, 8.9 MB): the track view and the piano roll of a song as it
+plays, with the sound of the engine's render. The piano is the Accurate-Salamander Grand Piano 6.2e (Chisato Yamauchi), from
+the Salamander Grand Piano V2 by Alexander Holm, CC-BY 3.0; the other sounds are Surge XT factory patches and the built-in synth.
+
 | | |
 | :--- | :--- |
 | Status | Early development. There are no release builds yet; build it from source |
