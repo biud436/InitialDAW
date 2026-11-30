@@ -17,6 +17,7 @@ target_sources(InitialDAW PRIVATE
   src/MidiLearn.cpp
   src/Grooves.cpp
   src/TransportBar.cpp
+  src/ToolStrip.cpp
   src/ArrangementPanel.cpp
   src/HarmonyMenu.cpp
   src/PianoRollPanel.cpp

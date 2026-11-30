@@ -262,12 +262,12 @@ MainComponent::MainComponent (bool withAudio, bool persist)
             setStatus (juce::String::fromUTF8 ("구간: ") + describeBeats (r->start, bar) + " ~ " + describeBeats (r->end, bar) + ", "
                        + juce::String::fromUTF8 ("트랙 ") + juce::String ((int) (r->lastTrack - r->firstTrack + 1)) + juce::String::fromUTF8 ("개"));
         }
-        commands_.commandStatusChanged();
+        commandsChanged();
     };
     pianoRoll_.onPressed = [this] { arrangement_.setRange (std::nullopt); arrangement_.setSelectedClip (std::nullopt); };
     arrangement_.onClipEdited = [this] (ArrangementPanel::ClipRef ref, const mr::AudioClip& clip, bool copy) { editClip (ref, clip, copy); };
     arrangement_.onClipMenu = [this] (ArrangementPanel::ClipRef ref) { showClipMenu (ref); };
-    arrangement_.onClipSelected = [this] { pianoRoll_.deselect(); commands_.commandStatusChanged(); };
+    arrangement_.onClipSelected = [this] { pianoRoll_.deselect(); commandsChanged(); };
     arrangement_.onDropAudio = [this] (const juce::StringArray& files, std::optional<size_t> track, double beat)
     {
         juce::String error;
@@ -281,7 +281,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
         const auto& rows = pianoRoll_.drumRows();   // 높은 줄부터
         typing_.setRows ({ rows.rbegin(), rows.rend() });
         showTypingState();
-        commands_.commandStatusChanged();
+        commandsChanged();
     };
     pianoRoll_.onAudition = [this] (size_t t, int pitch, int velocity, const std::string& articulation, int channel)
     {
@@ -303,8 +303,29 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     setStatus (juce::String::fromUTF8 ("프로젝트를 여십시오."));
 
     commands_.registerAllCommandsForTarget (this);
+    {
+        using Icon = ToolStrip::Icon;
+        auto tool = [this] (juce::CommandID command, Icon icon, const char* label, int group) { tools_.add (command, icon, juce::String::fromUTF8 (label), group); };
+        tool (newFile, Icon::newSong, "새 곡", 0);
+        tool (openFile, Icon::open, "열기", 0);
+        tool (saveFile, Icon::save, "저장", 0);
+        tool (exportFile, Icon::exportAudio, "내보내기", 0);
+        tool (undoEdit, Icon::undo, "실행 취소", 1);
+        tool (redoEdit, Icon::redo, "다시 실행", 1);
+        tool (newTrack, Icon::addTrack, "새 트랙", 2);
+        tool (importAudioCommand, Icon::importAudio, "오디오 가져오기", 2);
+        tool (addMarkerCommand, Icon::marker, "마커", 2);
+        tool (toggleMixer, Icon::mixer, "믹서", 3);
+        tool (toggleScore, Icon::score, "악보", 3);
+        tool (instrumentWindow, Icon::instrument, "악기 창", 3);
+        tool (quantizeNotes, Icon::quantize, "격자에 맞추기", 4);
+        tool (stepInputCommand, Icon::stepInput, "스텝 입력", 4);
+        tool (inputMonitorCommand, Icon::monitor, "입력 모니터링", 4);
+        addAndMakeVisible (tools_);
+    }
     // 키보드 포커스가 비거나 다른 창에 있어도 메뉴와 단축키의 명령은 이 화면이 받는다 (메뉴가 비활성화되지 않게)
     commands_.setFirstCommandTarget (this);
+    tools_.refresh();
     setApplicationCommandManagerToWatch (&commands_);   // 명령 상태가 바뀌면 메뉴를 다시 만든다
     addKeyListener (commands_.getKeyMappings());
     addKeyListener (&typing_);   // 나중에 더한 것을 먼저 묻는다: 연주에 쓰는 자판은 단축키보다 먼저
@@ -711,6 +732,7 @@ void MainComponent::saveProjectAs (std::function<void (bool)> done)
 
 void MainComponent::projectEdited (int track)
 {
+    tools_.refresh();
     // 트랙 목록이 바뀌었는가 (수, 또는 같은 이름이 다른 자리로). 이름만 바뀐 것은 아니다
     {
         std::vector<std::string> names;
@@ -1496,7 +1518,7 @@ void MainComponent::setMidiLearn (bool on)
     mixer_.setLearnMode (on);
     setStatus (on ? juce::String::fromUTF8 ("MIDI 배우기: 믹서의 페이더, 밸런스, 뮤트, 솔로, VCA, 열린 효과의 매개변수를 누르고 컨트롤러를 움직이면 묶습니다. 오른쪽 클릭은 묶음 지우기")
                   : juce::String::fromUTF8 ("MIDI 배우기를 마쳤습니다 (") + juce::String ((int) learn_->bindings().size()) + juce::String::fromUTF8 ("개 묶음)."));
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 void MainComponent::setAutomationWrite (bool on)
@@ -1505,7 +1527,7 @@ void MainComponent::setAutomationWrite (bool on)
     mixer_.setWriteMode (on);
     setStatus (on ? juce::String::fromUTF8 ("곡선 쓰기를 켰습니다. 재생하며 믹서의 페이더와 밸런스를 움직이면 그 움직임이 곡선으로 적히고, 손을 떼면 원래 곡선으로 돌아갑니다.")
                   : juce::String::fromUTF8 ("곡선 쓰기를 껐습니다."));
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 int MainComponent::inputMonitorTrack() const
@@ -1538,7 +1560,7 @@ bool MainComponent::setInputMonitoring (size_t track, bool on)
         monitorTrackName_.clear();
         applyInputMonitor();
         setStatus (juce::String::fromUTF8 ("입력 모니터링을 껐습니다."));
-        commands_.commandStatusChanged();
+        commandsChanged();
         return true;
     }
     const auto& spec = project_.composition().tracks[track];
@@ -1556,7 +1578,7 @@ bool MainComponent::setInputMonitoring (size_t track, bool on)
     applyInputMonitor();
     setStatus (juce::String::fromUTF8 ("입력 모니터링: ") + juce::String::fromUTF8 (spec.name.c_str())
                + juce::String::fromUTF8 (" (입력이 이 트랙의 효과, 페이더, 센드를 지납니다. 재생기의 지연만큼 늦게 들립니다)"));
-    commands_.commandStatusChanged();
+    commandsChanged();
     return true;
 }
 
@@ -1576,12 +1598,12 @@ bool MainComponent::bounceTrack (size_t track)
                 return;
             safe->bounceJob_.reset();
             safe->finishBounce (trackName, outcome);
-            safe->commands_.commandStatusChanged();
+            safe->commandsChanged();
         });
     });
     bounceJob_->start();
     setStatus (juce::String::fromUTF8 ("오디오로 굳히는 중: ") + juce::String::fromUTF8 (name.c_str()));
-    commands_.commandStatusChanged();
+    commandsChanged();
     return true;
 }
 
@@ -2660,7 +2682,7 @@ bool MainComponent::setClipNoiseProfileFromRange (ArrangementPanel::ClipRef ref)
 void MainComponent::setClipGainEditing (bool on)
 {
     arrangement_.setGainCurveEditing (on);
-    commands_.commandStatusChanged();
+    commandsChanged();
     setStatus (on ? juce::String::fromUTF8 ("클립 게인 곡선 편집을 켰습니다. 클립 몸통을 누르면 점을 더하고, 점을 끌어 옮기고, ⌥ 를 누른 채 누르면 지웁니다.")
                   : juce::String::fromUTF8 ("클립 게인 곡선 편집을 껐습니다."));
 }
@@ -2668,7 +2690,7 @@ void MainComponent::setClipGainEditing (bool on)
 void MainComponent::setZeroCrossingCuts (bool on)
 {
     arrangement_.zeroCrossingCuts = on;
-    commands_.commandStatusChanged();
+    commandsChanged();
     saveSettings();
 }
 
@@ -3083,7 +3105,7 @@ void MainComponent::setStepInput (bool on)
     }
     else
         setStatus (juce::String::fromUTF8 ("스텝 입력을 껐습니다."));
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 double MainComponent::stepCursor() const
@@ -3241,7 +3263,7 @@ bool MainComponent::jumpHistory (int steps)
         return false;
     auto& undo = project_.undoManager();
     setStatus (juce::String::fromUTF8 ("실행 취소 기록: ") + (undo.canUndo() ? undo.getUndoDescription() : juce::String::fromUTF8 ("처음 상태")));
-    commands_.commandStatusChanged();
+    commandsChanged();
     return true;
 }
 
@@ -4047,12 +4069,18 @@ void MainComponent::seekToBeat (double beat)
 
 void MainComponent::setPlayheadSeconds (double seconds) { seekToBeat (project_.beatAtSeconds (seconds)); }
 
+void MainComponent::commandsChanged()
+{
+    commands_.commandStatusChanged();
+    tools_.refresh();
+}
+
 void MainComponent::setTyping (bool on)
 {
     typing_.setEnabled (on);
     pianoRoll_.setTypedNotes (typing_.held());
     showTypingState();
-    commands_.commandStatusChanged();
+    commandsChanged();
     setStatus (! on ? juce::String::fromUTF8 ("자판 연주를 껐습니다. Q 는 격자 맞추기, X 는 믹서입니다.")
                : typing_.hasRows() ? juce::String::fromUTF8 ("자판 연주를 켰습니다. 드럼 보기에서는 Z 줄부터 자판 하나가 줄 하나를 연주합니다 (건반 이름 곁의 글자).")
                                    : juce::String::fromUTF8 ("자판 연주를 켰습니다. 고른 트랙을 Z 줄과 Q 줄(흰건반), 그 위 줄(검은건반)로 연주합니다. ⌥↑ ⌥↓ 옥타브"));
@@ -4244,7 +4272,7 @@ bool MainComponent::startRecording()
     }
     recording_ = true;
     transport_.setRecording (true);
-    commands_.commandStatusChanged();
+    commandsChanged();
     return true;
 }
 
@@ -4276,7 +4304,7 @@ bool MainComponent::startAudioRecording (size_t track)
     audioRecording_ = true;
     recording_ = true;
     transport_.setRecording (true);
-    commands_.commandStatusChanged();
+    commandsChanged();
     const auto loop = project_.loopRange();
     if (! p->isPlaying())
     {
@@ -4357,7 +4385,7 @@ bool MainComponent::stopAudioRecording (bool keep)
     audioRecording_ = false;
     transport_.setRecording (false);
     arrangement_.setRecordingRegion (std::nullopt);
-    commands_.commandStatusChanged();
+    commandsChanged();
     if (! take)
     {
         setStatus (juce::String::fromUTF8 ("녹음한 소리가 없습니다."));
@@ -4390,7 +4418,7 @@ bool MainComponent::stopRecording (bool keep)
     recording_ = false;
     transport_.setRecording (false);
     pianoRoll_.setRecordingNotes ({});
-    commands_.commandStatusChanged();
+    commandsChanged();
     const auto take = recorder_.finish (currentBeat());
     if (! keep || recordTrack_ >= project_.trackCount())
         return false;
@@ -4455,7 +4483,7 @@ bool MainComponent::setLooping (bool on)
     timeline_.setLoopOn (looping_);
     if (auto p = player())
         p->setLooping (looping_);
-    commands_.commandStatusChanged();
+    commandsChanged();
     return looping_ == on;
 }
 
@@ -4466,7 +4494,7 @@ void MainComponent::setMetronome (bool on)
     if (auto p = player())
         p->setMetronome (on);
     saveSettings();
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 bool MainComponent::editLoop (const std::optional<std::pair<double, double>>& range)
@@ -4713,6 +4741,7 @@ void MainComponent::resized()
 {
     auto r = getLocalBounds();
     transport_.setBounds (r.removeFromTop (58));
+    tools_.setBounds (r.removeFromTop (ToolStrip::height));
     pianoRoll_.setVisible (! mixerShown_ && ! scoreShown_);
     mixer_.setVisible (mixerShown_);
     score_.setVisible (scoreShown_ && ! mixerShown_);

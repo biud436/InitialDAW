@@ -12,6 +12,7 @@
 #include "PianoRollPanel.h"
 #include "Project.h"
 #include "ScorePanel.h"
+#include "ToolStrip.h"
 #include "TransportBar.h"
 #include "TypingKeyboard.h"
 #include "VideoView.h"
@@ -432,6 +433,7 @@ private:
     Clipboard clipboard_ = Clipboard::notes;   // 마지막으로 복사한 것
     std::optional<mr::ArrangeClip> rangeClip_;
 
+    void commandsChanged();   // 명령의 상태가 바뀌었다: 메뉴와 도구 줄에 알린다
     void timerCallback() override;
     void projectEdited (int track) override;
     void refreshVideo();       // 곡의 영상이 바뀌었으면 레인과 창에 알린다
@@ -481,6 +483,7 @@ private:
     juce::ApplicationCommandManager commands_;
 
     TransportBar transport_;
+    ToolStrip tools_ { commands_ };
     ArrangementPanel arrangement_;
     PianoRollPanel pianoRoll_;
     TypingKeyboard typing_;

@@ -17,6 +17,11 @@ Start a song with File > New song (⌘N) or open one with File > Open (⌘O). Th
 the mixer (X switches between them).
 Instruments load in the background (a 17-track song takes one or two seconds), then playback is ready.
 
+The toolbar under the transport holds the commands used most as buttons with an icon and a name: new song, open, save, export, undo, redo, new track, import audio,
+marker, mixer, score, instrument window, quantize, step input, input monitoring. A button runs the menu command of the same name; a command that cannot be used now
+is dimmed and one that is on (mixer, score, step input, input monitoring) is drawn in the accent colour. Hovering shows the description and the shortcut, and in a
+narrow window only the icons remain.
+
 | Key or gesture | Action |
 | :--- | :--- |
 | Space | play and stop |

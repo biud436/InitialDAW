@@ -101,7 +101,7 @@ void MainComponent::refreshVideo()
             videoWindow_->view().setVideo (juce::File(), {}, 0.0);
         updateVideoWindow();
     }
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 void MainComponent::updateVideoWindow()
@@ -386,7 +386,7 @@ void MainComponent::showVideoWindow (bool show)
     if (! show)
     {
         videoWindow_.reset();
-        commands_.commandStatusChanged();
+        commandsChanged();
         return;
     }
     if (! project_.loaded() || ! videoInfo_)
@@ -404,7 +404,7 @@ void MainComponent::showVideoWindow (bool show)
     videoWindow_->setVisible (true);
     videoWindow_->toFront (true);
     updateVideoWindow();
-    commands_.commandStatusChanged();
+    commandsChanged();
 }
 
 void MainComponent::showVideoMenu()
