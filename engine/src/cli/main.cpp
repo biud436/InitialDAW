@@ -808,6 +808,8 @@ int cmdRender (const Args& a)
     warnings.insert (warnings.end(), report.warnings.begin(), report.warnings.end());
     o->setProperty ("warnings", diagnosticsArray (warnings));
     o->setProperty ("renderSeconds", number (report.renderSeconds, 3));
+    if (report.pluginLoadWaitSeconds > 0.0)
+        o->setProperty ("pluginLoadWaitSeconds", number (report.pluginLoadWaitSeconds, 3));
     if (measurePath)
     {
         const auto f = fileArg (*measurePath);

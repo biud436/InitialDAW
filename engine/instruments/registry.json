@@ -1210,6 +1210,20 @@
       "plugin": "${MUSIC_RENDER_PLUGINS:-../../external/plugins}/dexed/Dexed.vst3",
       "description": "Dexed 1.0.1, DX7 FM synth with its own panel (GPL-3.0, build.sh --plugins)",
       "fallback": "synth.ep"
+    },
+    "bbc-so-discover": {
+      "type": "vst3",
+      "plugin": "/Library/Audio/Plug-Ins/VST3/BBC Symphony Orchestra.vst3",
+      "loadSeconds": 3,
+      "articulations": {
+        "long": { "keyswitch": 0 },
+        "short": { "keyswitch": 1, "comment": "strings: spiccato, brass and woodwinds: staccatissimo" },
+        "pizzicato": { "keyswitch": 2, "comment": "strings only" },
+        "tremolo": { "keyswitch": 3, "comment": "violins, violas and celli" }
+      },
+      "defaultArticulation": "long",
+      "description": "Spitfire Audio BBC Symphony Orchestra Discover (free with a Spitfire account, installed by the user with the Spitfire Audio app, not distributed). The track's plugin.state picks the instrument: tools/nks-patch-state.py on the library's NKS presets. Articulations by keyswitch. CC1 dynamics, CC11 expression. Loads its samples in the background (loadSeconds)",
+      "fallback": "synth.strings"
     }
   }
 }

@@ -42,8 +42,8 @@ patches and the built-in synth.
   curves, reverse and crossfades; noise, hum and click reduction; stretching, pitch shifting, warp markers and audio quantize; pitch correction and
   per-note pitch editing; tempo detection, slicing, melody transcription and tempo following; bouncing a track to audio.
 - **Instruments.** SFZ sample libraries through sfizz, a built-in synth with its own panel (subtractive presets, an 808,
-  drum kits), VST3 and AU plugins in their own windows, a quick sampler that turns one sound into an instrument, and track
-  templates.
+  drum kits), VST3 and AU plugins in their own windows (a plugin's sound can come from its NKS preset:
+  `tools/nks-patch-state.py`), a quick sampler that turns one sound into an instrument, and track templates.
 - **Mixing.** Buses, sends, subgroups, VCAs and sidechains; EQ, compressor, multiband compressor, transient shaper,
   de-esser, gate, distortion, zero-latency convolution reverb (impulse response files), delay, filter, ducker, chorus, flanger,
   phaser, tremolo, pitch shifter, stereo (mono lows) and a true-peak limiter; VST3 and AU effects; drawn and recorded automation; effect presets; MIDI learn; loudness and spectrum meters and a loudness

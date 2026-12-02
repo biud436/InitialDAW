@@ -113,6 +113,7 @@ struct RenderReport
     std::vector<Diagnostic> warnings;
     MeasureReport measure;             // options.measure 일 때
     double renderSeconds = 0.0;
+    double pluginLoadWaitSeconds = 0.0;   // 플러그인 악기가 샘플을 읽기를 기다린 시간 (악기 정의의 loadSeconds)
 };
 
 // 기본 레지스트리, 악곡의 instruments, 명령행 --registry 순으로 읽는다.

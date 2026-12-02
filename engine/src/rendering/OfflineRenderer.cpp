@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <thread>
 #include <map>
 #include <memory>
 #include <tuple>
@@ -285,6 +286,7 @@ struct OfflineRender::State
     EffectChain masterChain;
     double lastNoteEnd = 0.0;
     std::chrono::steady_clock::time_point clockStart;
+    std::chrono::steady_clock::time_point builtAt;   // 악기를 다 만든 때 (플러그인이 샘플을 읽기 시작한 때)
     bool ran = false;
 };
 
@@ -390,6 +392,7 @@ OfflineRender::OfflineRender (const Composition& composition, const RenderOption
     }
     s.masterChain = createEffectChain (c.master.effects, c.sourceFile.getParentDirectory(), options.sampleRate, options.blockSize, &s.tempo);
     s.masterChain.alignSidechains (0, [] (const std::string&) { return 0; });
+    s.builtAt = std::chrono::steady_clock::now();
 }
 
 OfflineRender::~OfflineRender() = default;
@@ -409,6 +412,26 @@ RenderReport OfflineRender::run()
     const double sr = options.sampleRate;
     const int block = options.blockSize;
     setProgress (options, 0.0f);
+
+    // ---- 샘플을 뒤에서 읽는 플러그인 악기: 정의의 loadSeconds 가 지날 때까지 (악기를 만든 때부터) 기다린다.
+    //      기다리지 않으면 읽기가 끝나기 전의 곡 앞부분이 무음으로 나온다 ----
+    double loadSeconds = 0.0;
+    for (const auto& ts : tracks)
+        if (ts.report.audible && ts.chain.created.def != nullptr)
+            loadSeconds = std::max (loadSeconds, ts.chain.created.def->loadSeconds);
+    if (loadSeconds > 0.0)
+    {
+        const auto waitStart = std::chrono::steady_clock::now();
+        const auto ready = s.builtAt + std::chrono::duration_cast<std::chrono::steady_clock::duration> (std::chrono::duration<double> (loadSeconds));
+        while (std::chrono::steady_clock::now() < ready)
+        {
+            if (options.cancel != nullptr && options.cancel->load())
+                throw Failure ("cancelled", "render was cancelled");
+            std::this_thread::sleep_for (std::chrono::milliseconds (20));
+        }
+        report.pluginLoadWaitSeconds = std::chrono::duration<double> (std::chrono::steady_clock::now() - waitStart).count();
+        log::info ("waited " + formatNumber (report.pluginLoadWaitSeconds, 2) + " s for plugin instruments to load their samples");
+    }
 
     // ---- 길이: 마지막 음의 끝, 또는 컨트롤러 곡선의 마지막 점(페달을 떼는 시각 등) 중 늦은 쪽 ----
     const double endSec = songEndSeconds (c, tempo, s.lastNoteEnd, &report.warnings);

@@ -30,6 +30,7 @@ struct InstrumentDef
     std::string pluginName;    // 한 파일에 여러 플러그인이 있을 때 고르는 이름. plugin 이 비면 캐시에서 이름으로 찾는다
     PluginSettings pluginSettings;
     std::map<std::string, juce::File> environment;   // vst3, au: 플러그인을 만들기 전에 두는 환경 변수 (값은 레지스트리 기준 경로, 이미 있으면 그대로)
+    double loadSeconds = 0.0;  // vst3, au: 상태를 넣은 뒤 플러그인이 샘플을 뒤에서 다 읽기까지의 실제 시간. 오프라인 렌더링이 그만큼 기다린다
     std::map<std::string, double> synthParameters;   // synth: 프리셋 위에 덮는 값
     InstrumentProfile profile;
     double gainDb = 0.0;

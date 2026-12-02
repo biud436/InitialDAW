@@ -19,7 +19,7 @@ namespace mr
 namespace
 {
 
-const std::vector<std::string> entryKeys { "type", "preset", "file", "plugin", "pluginName", "environment", "parameters", "program", "state", "stateFile",
+const std::vector<std::string> entryKeys { "type", "preset", "file", "plugin", "pluginName", "environment", "loadSeconds", "parameters", "program", "state", "stateFile",
                                            "articulations", "defaultArticulation", "controllers", "dynamics", "sfzRegionOpcodes",
                                            "gainDb", "transpose", "keymap", "keyNames", "fallback", "description", "comment" };
 const std::vector<std::string> articulationKeys { "keyswitch", "keyswitchVelocity", "file", "program", "cc", "lengthFactor", "velocityOffset", "legato", "comment" };
@@ -373,6 +373,13 @@ void Registry::addRoot (const juce::var& root, const juce::File& file, const std
             for (const auto& key : er.keys())
                 if (const auto value = er.string (key, true))
                     def.environment[key] = resolveRegistryPath (*value, file.getParentDirectory());
+        }
+        if (const auto load = r.number ("loadSeconds", false, 0.0, 120.0))
+        {
+            if (def.type != "vst3" && def.type != "au")
+                d.error (r.pathOf ("loadSeconds"), "\"loadSeconds\" is only for vst3 and au instruments");
+            else
+                def.loadSeconds = *load;
         }
         r.warnUnknown (entryKeys);
 

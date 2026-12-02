@@ -923,6 +923,28 @@ def main():
         check("plugin render has the same length", pr.get("master", {}).get("samples") == m.get("samples"), (pr.get("master"), m))
         pr2, _ = run("render", demo, "--output", os.path.join(OUT, "demo_plugin2.wav"), "--registry", reg, "--quiet", env=allow)
         check("plugin rendering is deterministic", sha(pw) == sha(os.path.join(OUT, "demo_plugin2.wav")))
+        # 샘플을 뒤에서 읽는 플러그인: 정의의 loadSeconds 만큼 오프라인 렌더링이 기다리고, 소리는 기다리지 않은 렌더와 같다
+        reg_wait = os.path.join(OUT, "plugin_registry_wait.json")
+        json.dump({"instruments": {"piano": {"type": "vst3", "plugin": PLUGIN, "stateFile": state, "loadSeconds": 1.0}}}, open(reg_wait, "w"))
+        pw3 = os.path.join(OUT, "demo_plugin3.wav")
+        pr3, _ = run("render", demo, "--output", pw3, "--registry", reg_wait, "--quiet", env=allow)
+        check("a plugin with loadSeconds waits before rendering", pr3.get("pluginLoadWaitSeconds", 0) >= 0.5 and pr3.get("renderSeconds", 0) >= 1.0, pr3)
+        check("the wait does not change the sound", sha(pw) == sha(pw3))
+        check("no wait is reported without loadSeconds", "pluginLoadWaitSeconds" not in pr, pr)
+
+    # NKS 프리셋 (.nksf) 의 플러그인 상태 (PCHK) 를 트랙의 plugin.state 로 싸는 도구
+    tool = os.path.join(os.path.dirname(ROOT), "tools", "nks-patch-state.py")
+    body = b"\x01\x00\x00\x00" + b"<state/>"
+    chunk = b"PCHK" + len(body).to_bytes(4, "little") + body
+    nks = os.path.join(OUT, "preset.nksf")
+    open(nks, "wb").write(b"RIFF" + (4 + len(chunk)).to_bytes(4, "little") + b"NIKS" + chunk)
+    ns = subprocess.run([sys.executable, tool, nks], capture_output=True, text=True)
+    import base64
+    wrapped = base64.b64decode(ns.stdout.strip() or "")
+    check("nks-patch-state wraps the preset's plugin chunk as the host's VST3 state",
+          ns.returncode == 0 and wrapped.startswith(b"VC2!") and b"<VST3PluginState><IComponent>8." in wrapped, (ns.returncode, wrapped[:80], ns.stderr))
+    notnks = subprocess.run([sys.executable, tool, demo], capture_output=True, text=True)
+    check("nks-patch-state refuses a file that is not an NKS preset", notnks.returncode != 0, notnks.stderr)
 
     print(f"\n{CHECKS} checks, {len(FAILS)} failures")
     return 1 if FAILS else 0

@@ -133,3 +133,23 @@ TEST (registry_keymap_sends_mapped_keys_to_the_instrument)
     CHECK_EQ (instrumentKey (40, 0, &kit->keymap), 40);    // 없는 건반은 그대로
     CHECK_EQ (instrumentKey (126, 5, nullptr), 127);
 }
+
+TEST (registry_load_seconds_is_only_for_plugin_instruments)
+{
+    const auto file = mrtest::outputDir().getChildFile ("registry_load_seconds.json");
+    file.replaceWithText (R"({ "instruments": {
+        "orchestra": { "type": "vst3", "plugin": "missing/Orchestra.vst3", "loadSeconds": 3.5 },
+        "plain": { "type": "vst3", "plugin": "missing/Plain.vst3" },
+        "synth": { "type": "synth", "preset": "piano", "loadSeconds": 1 },
+        "toolong": { "type": "au", "plugin": "AudioUnit:Synths/aumu,dls ,appl", "loadSeconds": 600 } } })");
+    Registry r;
+    Diagnostics d;
+    r.addFile (file, d);
+    const auto base = file.getFullPathName().toStdString() + ":$.instruments.";
+    REQUIRE (r.find ("orchestra") != nullptr);
+    CHECK_NEAR (r.find ("orchestra")->loadSeconds, 3.5, 1e-9);
+    REQUIRE (r.find ("plain") != nullptr);
+    CHECK_NEAR (r.find ("plain")->loadSeconds, 0.0, 1e-9);
+    CHECK (mrtest::hasError (d, base + "synth.loadSeconds", "only for vst3"));
+    CHECK (mrtest::hasError (d, base + "toolong.loadSeconds"));
+}
