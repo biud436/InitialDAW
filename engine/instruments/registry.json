@@ -1222,7 +1222,10 @@
         "tremolo": { "keyswitch": 3, "comment": "violins, violas and celli" }
       },
       "defaultArticulation": "long",
-      "description": "Spitfire Audio BBC Symphony Orchestra Discover (free with a Spitfire account, installed by the user with the Spitfire Audio app, not distributed). The track's plugin.state picks the instrument: tools/nks-patch-state.py on the library's NKS presets. Articulations by keyswitch. CC1 dynamics, CC11 expression. Loads its samples in the background (loadSeconds)",
+      "controllers": {
+        "cc11": "engine"
+      },
+      "description": "Spitfire Audio BBC Symphony Orchestra Discover (free with a Spitfire account, installed by the user with the Spitfire Audio app, not distributed). The track's plugin.state picks the instrument: tools/nks-patch-state.py on the library's NKS presets. Articulations by keyswitch. CC11 is applied by the engine as loudness (the plugin's own expression follows a different law). CC1 goes to the plugin's dynamics, which in Discover only scales the level (one recorded layer) and hardly moves above 70. Short notes and percussion have no round robins. Loads its samples in the background (loadSeconds)",
       "fallback": "synth.strings"
     }
   }
