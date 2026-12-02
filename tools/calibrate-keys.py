@@ -14,6 +14,8 @@ engine/instruments/calibration/<악기>.json 에 쓴다. 작곡 생성기는 이
   tools/calibrate-keys.py <악기> [--low 36] [--high 96]     # 예: tools/calibrate-keys.py grand-piano
   tools/calibrate-keys.py sso-violins-1 --articulation legato --low 55 --high 96 --length 1.5 --window 0.5 1.3
   tools/calibrate-keys.py horns --low 54 --high 76 --length 0.6 --window 0.06 0.32 --cc1 90 --name horns-short
+  tools/calibrate-keys.py bbc-so-discover --nks ".../BBCSO_Discover_Strings_Violins_1.nksf" --articulation long --low 55 --high 88 \
+      --length 1.5 --window 0.5 1.3 --cc1 100 --name bbc-violins-1-long      # 플러그인 악기: 트랙의 plugin.state 를 NKS 프리셋에서
 """
 import argparse
 import json
@@ -74,6 +76,7 @@ def main():
     ap.add_argument("--registry", help="기본 레지스트리 뒤에 읽을 악기 정의 파일 (시험 중인 악기)")
     ap.add_argument("--cc1", type=float, help="재는 동안의 CC1 값")
     ap.add_argument("--name", help="보정표의 이름 (기본은 <악기> 또는 <악기>-<아티큘레이션>)")
+    ap.add_argument("--nks", help="플러그인 악기: 이 NKS 프리셋 (.nksf) 으로 트랙의 plugin.state 를 만든다 (tools/nks-patch-state.py)")
     args = ap.parse_args()
     keys = list(range(args.low, args.high + 1))
     step = args.length + 0.5
@@ -89,6 +92,9 @@ def main():
             "tracks": [{"name": "Keys", "instrument": args.instrument, "notes": notes}]}
     if args.cc1 is not None:
         song["tracks"][0]["cc1"] = [{"beat": 0.0, "value": args.cc1}]
+    if args.nks:
+        state = subprocess.run([sys.executable, "-I", os.path.join(REPO, "tools", "nks-patch-state.py"), args.nks], capture_output=True, text=True, check=True)
+        song["tracks"][0]["plugin"] = {"state": state.stdout.strip()}
     with tempfile.TemporaryDirectory() as tmp:
         src, wav = os.path.join(tmp, "keys.json"), os.path.join(tmp, "keys.wav")
         json.dump(song, open(src, "w"))
@@ -116,6 +122,8 @@ def main():
         table["articulation"] = args.articulation
     if args.cc1 is not None:
         table["cc1"] = args.cc1
+    if args.nks:
+        table["preset"] = os.path.basename(args.nks)
     table.update({"velocities": VELOCITIES, "levels": levels})
     json.dump(table, open(out, "w"), ensure_ascii=False, indent=1)
     spread = [max(v) - min(v) for v in zip(*levels.values())]
