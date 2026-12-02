@@ -15,6 +15,18 @@ AudioEngine::~AudioEngine()
 juce::String AudioEngine::open (const juce::XmlElement* savedState)
 {
     auto error = devices_.initialise (0, 2, savedState, true);
+    // 저장된 상태가 입력을 열었으면 닫는다: 입력은 녹음과 입력 모니터링을 시작할 때만 연다 (enableInput).
+    // 블루투스 헤드폰은 마이크가 열리면 통화용 16 kHz 로 바뀌어 재생 소리가 작고 좁아진다
+    if (auto* device = devices_.getCurrentAudioDevice(); device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0)
+    {
+        auto setup = devices_.getAudioDeviceSetup();
+        setup.inputDeviceName = {};
+        setup.inputChannels.clear();
+        setup.useDefaultInputChannels = false;
+        if (setup.sampleRate < 32000.0)
+            setup.sampleRate = 0.0;   // 통화용 샘플레이트로 저장된 값은 버리고 장치의 기본값으로
+        devices_.setAudioDeviceSetup (setup, true);
+    }
     devices_.addAudioCallback (this);
     if (auto* device = devices_.getCurrentAudioDevice())
     {
