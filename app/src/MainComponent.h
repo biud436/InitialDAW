@@ -410,7 +410,8 @@ private:
         zeroCrossingCommand,
         clipGainCommand,
         attachVideoCommand,
-        videoWindowCommand
+        videoWindowCommand,
+        renderAheadCommand
     };
     static constexpr int recentBase = 0x3000;
 
@@ -519,6 +520,7 @@ private:
     bool settingMonitor_ = false;
     int generation_ = 0;
     bool autoReload_ = true;
+    bool renderAhead_ = true;   // 재생 버퍼 (녹음과 입력 모니터링 동안은 쓰지 않는다)
     void setTyping (bool on);
     void showTypingState();
     double localSeconds_ = 0.0;      // 재생기가 없을 때의 재생 위치
@@ -571,6 +573,7 @@ private:
     std::optional<SampleTarget> prepareSampleTarget (const juce::File& audio, const juce::String& suffix, juce::String& error);
     juce::var withInlineInstrument (const juce::var& root, const SampleTarget& target, const juce::String& description) const;   // 입력 모니터링 중인 트랙 (이름으로: 순서가 바뀌어도 따라간다)
     void applyInputMonitor();
+    void applyRenderAhead (bool waitForAudioThread = false);   // 녹음과 입력 모니터링이 아니면 재생 버퍼를 켠다
     void showFolderMenu (const std::string& folder);
     std::unique_ptr<juce::AlertWindow> folderDialog_;
 };

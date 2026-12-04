@@ -1152,9 +1152,15 @@ bool writeTestPattern (const std::string& path, const TestPattern& p, std::strin
         {
             if (frame >= p.frames)
                 return false;
+            // 풀은 한 번만 읽어 붙든다: 쓰기가 실패하면 어댑터가 풀을 놓아 두 번째로 읽은 포인터가 사라진 풀일 수 있다
+            CVPixelBufferPoolRef pool = adaptor.pixelBufferPool;
+            if (pool == nullptr)
+                return false;
+            CVPixelBufferPoolRetain (pool);
             CVPixelBufferRef pixels = nullptr;
-            if (adaptor.pixelBufferPool == nullptr
-                || CVPixelBufferPoolCreatePixelBuffer (kCFAllocatorDefault, adaptor.pixelBufferPool, &pixels) != kCVReturnSuccess)
+            const bool created = CVPixelBufferPoolCreatePixelBuffer (kCFAllocatorDefault, pool, &pixels) == kCVReturnSuccess;
+            CVPixelBufferPoolRelease (pool);
+            if (! created)
                 return false;
             CVPixelBufferLockBaseAddress (pixels, 0);
             int scene = 0;

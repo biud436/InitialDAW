@@ -99,7 +99,7 @@ usage:
                 crossfade <track> [--clip <n>] [--ms 20]
                 restore <track> [--clip <n>] [--noise <dB>] [--profile <s>:<len>] [--hum 50|60|auto|off] [--declick | --no-declick] | unrestore <track> [--clip <n>]
   music-render format <song.json> [--output <out.json>] [--check]   # rewrites the song in the save format (one note per line)
-  music-render realtime <song.json> [--seconds 20] [--from 0] [--block-size 256] [--output <out.wav>] [--no-pace]
+  music-render realtime <song.json> [--seconds 20] [--from 0] [--block-size 256] [--ahead <ms>] [--output <out.wav>] [--no-pace]
   music-render instruments [--registry <file>]...
   music-render chords | scales             # chord and scale tables (intervals in semitones from the root)
   music-render templates [--templates <dir>]
@@ -185,7 +185,7 @@ const std::vector<std::string> valueOptions { "--output", "--root", "--sample-ra
                                               "--video", "--video-offset", "--video-sound", "--width", "--height", "--threshold", "--ratio", "--min-gap", "--span", "--rolled-span",
                                               "--song", "--fps", "--size", "--scenes", "--clicks", "--rotate", "--before",
                                               "--note", "--semitones", "--flatten", "--vibrato", "--in", "--out", "--in-shape", "--out-shape", "--ms",
-                                              "--noise", "--profile", "--hum" };
+                                              "--noise", "--profile", "--hum", "--ahead" };
 const std::vector<std::string> flagOptions { "--quiet", "--verbose", "--strict", "--humanized", "--no-default-registry", "--no-pace", "--help",
                                              "--loop", "--force", "--one-shot", "--no-formant", "--check", "--clear", "--declick", "--no-declick" };
 
@@ -488,6 +488,7 @@ int cmdRealtime (const Args& a)
     if (callback < 16 || callback > 4096)
         throw UsageError ("--block-size must be between 16 and 4096");
     const bool pace = ! a.flag ("--no-pace");
+    po.aheadSeconds = std::clamp (numberArg ("--ahead", 0.0), 0.0, 2000.0) / 1000.0;   // 재생 버퍼 (ms)
 
     const auto buildStart = std::chrono::steady_clock::now();
     RealtimePlayer player (c, po);
@@ -495,6 +496,14 @@ int cmdRealtime (const Args& a)
     const double from = std::clamp (numberArg ("--from", 0.0), 0.0, player.lengthSeconds());
     const double seconds = std::clamp (numberArg ("--seconds", 20.0), 0.1, player.lengthSeconds() - from + 0.001);
     player.seekSeconds (from);
+    if (po.aheadSeconds > 0.0)
+    {
+        // 앱처럼 멈춘 채 첫 콜백으로 재생 버퍼를 넘기고, 멈춘 블록이 쌓인 뒤 재생한다
+        juce::AudioBuffer<float> idle (2, callback);
+        player.process (idle.getArrayOfWritePointers(), 2, callback);
+        for (int waited = 0; player.aheadSamples() < po.blockSize && waited < 1000; ++waited)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    }
     player.play();
 
     const int total = (int) std::llround (seconds * po.sampleRate);
@@ -503,7 +512,12 @@ int cmdRealtime (const Args& a)
     const double blockSeconds = callback / po.sampleRate;
     double loadSum = 0.0, maxLoad = 0.0;
     int blocks = 0, late = 0;
-    juce::Array<juce::var> lateTimes;   // 늦은 블록의 곡 위치(초)와 부하, 앞의 30개
+    juce::Array<juce::var> lateTimes;   // 늦은 블록의 곡 위치(초)와 부하, 가장 오래 걸린 악기, 앞의 30개
+    const size_t trackCount = player.trackCount();
+    std::vector<double> trackMax (trackCount, 0.0), trackSum (trackCount, 0.0);
+    std::vector<int> trackSlowest (trackCount, 0);   // 늦은 블록에서 가장 오래 걸린 트랙이었던 횟수
+    juce::Array<juce::var> dropoutTimes;              // 재생 버퍼가 빈 곡 위치(초)와 그때 쌓여 있던 샘플, 앞의 30개
+    int dropoutsSeen = 0;
     auto deadline = std::chrono::steady_clock::now();
     for (int done = 0; done < total; done += callback)
     {
@@ -515,11 +529,31 @@ int cmdRealtime (const Args& a)
         const double load = used / (n / po.sampleRate);
         loadSum += load;
         maxLoad = std::max (maxLoad, load);
+        if (const int d = player.dropouts(); d > dropoutsSeen)
+        {
+            dropoutsSeen = d;
+            if (dropoutTimes.size() < 30)
+                dropoutTimes.add (juce::var (juce::String (from + done / po.sampleRate, 3) + " s"));
+        }
+        size_t slowest = 0;
+        for (size_t i = 0; i < trackCount; ++i)
+        {
+            const double s = player.trackRenderSeconds (i);   // 콜백이 블록을 나눴으면 마지막 조각의 시간
+            trackMax[i] = std::max (trackMax[i], s);
+            trackSum[i] += s;
+            if (s > player.trackRenderSeconds (slowest))
+                slowest = i;
+        }
         if (load > 1.0)
         {
             ++late;
+            if (trackCount > 0)
+                ++trackSlowest[slowest];
             if (lateTimes.size() < 30)
-                lateTimes.add (juce::var (juce::String (from + done / po.sampleRate, 3) + " s x" + juce::String (load, 1)));
+                lateTimes.add (juce::var (juce::String (from + done / po.sampleRate, 3) + " s x" + juce::String (load, 1)
+                                          + (trackCount > 0 ? " " + juce::String (player.trackInfo (slowest).name) + " "
+                                                                  + juce::String (player.trackRenderSeconds (slowest) * 1000.0, 1) + " ms"
+                                                            : juce::String())));
         }
         ++blocks;
         if (pace)
@@ -543,6 +577,14 @@ int cmdRealtime (const Args& a)
     o->setProperty ("maxLoad", number (maxLoad, 4));
     o->setProperty ("lateBlocks", late);
     o->setProperty ("late", lateTimes);
+    if (po.aheadSeconds > 0.0)
+    {
+        // 재생 버퍼: 오디오 콜백은 꺼내기만 하니 늦은 블록 대신 버퍼가 빈 자리를 센다
+        o->setProperty ("aheadMs", number (po.aheadSeconds * 1000.0, 1));
+        o->setProperty ("dropouts", player.dropouts());
+        o->setProperty ("dropoutMs", number ((double) player.dropoutSamples() * 1000.0 / po.sampleRate, 1));
+        o->setProperty ("dropoutAt", dropoutTimes);
+    }
     o->setProperty ("output", statsObject (stats));
     juce::Array<juce::var> tracks;
     for (size_t i = 0; i < player.trackCount(); ++i)
@@ -550,6 +592,9 @@ int cmdRealtime (const Args& a)
         auto* t = new juce::DynamicObject();
         t->setProperty ("name", juce::String (player.trackInfo (i).name));
         t->setProperty ("engine", juce::String (player.trackInfo (i).description));
+        t->setProperty ("averageMs", number (trackSum[i] * 1000.0 / std::max (1, blocks), 3));   // 악기가 블록마다 걸린 시간
+        t->setProperty ("maxMs", number (trackMax[i] * 1000.0, 3));
+        t->setProperty ("slowestInLateBlocks", trackSlowest[i]);
         tracks.add (juce::var (t));
     }
     o->setProperty ("tracks", tracks);

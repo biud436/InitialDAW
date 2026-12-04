@@ -43,7 +43,8 @@ patches and the built-in synth.
   per-note pitch editing; tempo detection, slicing, melody transcription and tempo following; bouncing a track to audio.
 - **Instruments.** SFZ sample libraries through sfizz, a built-in synth with its own panel (subtractive presets, an 808,
   drum kits), VST3 and AU plugins in their own windows (a plugin's sound can come from its NKS preset:
-  `tools/nks-patch-state.py`), a quick sampler that turns one sound into an instrument, and track templates.
+  `tools/nks-patch-state.py`), a quick sampler that turns one sound into an instrument, and track templates. A playback buffer
+  renders 0.2 s ahead so many plugin instruments play without dropouts.
 - **Mixing.** Buses, sends, subgroups, VCAs and sidechains; EQ, compressor, multiband compressor, transient shaper,
   de-esser, gate, distortion, zero-latency convolution reverb (impulse response files), delay, filter, ducker, chorus, flanger,
   phaser, tremolo, pitch shifter, stereo (mono lows) and a true-peak limiter; VST3 and AU effects; drawn and recorded automation; effect presets; MIDI learn; loudness and spectrum meters and a loudness
@@ -164,7 +165,7 @@ $MR import-midi sketch.mid --output sketch/sketch.json   # a standard MIDI file 
 $MR export-musicxml song.json --output song.musicxml     # the score
 $MR playable song.json                                   # can two hands play it (one track is one hand)
 $MR new orchestral-battle --output storm/storm.json --title "Storm"   # a new song from a template
-$MR realtime song.json --from 60 --seconds 15            # run the real-time player and report its load
+$MR realtime song.json --from 60 --seconds 15            # run the real-time player and report its load (--ahead 200: through the playback buffer)
 ```
 
 Each command prints one JSON object on standard output and logs on standard error; the exit code is 0 for success, 1 for

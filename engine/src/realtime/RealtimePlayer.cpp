@@ -11,7 +11,15 @@
 #include "rendering/OfflineRenderer.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <mutex>
+#include <thread>
+#include <utility>
+
+#if defined(__APPLE__)
+ #include <pthread.h>
+#endif
 
 namespace mr
 {
@@ -82,8 +90,47 @@ struct RealtimePlayer::Track
     std::atomic<bool> mute { false };
     std::atomic<bool> solo { false };
     std::atomic<float> peak[2];
+    std::atomic<float> renderSeconds { 0.0f };   // 마지막 블록에서 악기가 걸린 시간
     float gain = 1.0f;                      // 뮤트, 솔로를 바꿀 때 블록 하나에 걸쳐 잇는 게인
     int outputBus = -1;                     // 페이더 뒤의 소리를 보낼 버스 (-1 은 마스터)
+};
+
+// 재생 버퍼: 뒤 스레드가 블록마다 미리 만든 소리의 고리 (만드는 쪽과 꺼내는 쪽이 하나씩)
+struct RealtimePlayer::Ahead
+{
+    struct Block
+    {
+        juce::AudioBuffer<float> audio;
+        int64_t start = 0, end = 0;   // 블록을 만들기 전과 뒤의 곡 위치
+        uint32_t generation = 0;
+        bool range = false;           // 구간 재생 (playRange) 중에 만들었다
+        bool countIn = false;         // 카운트인 중에 만들었다
+    };
+    std::vector<Block> blocks;
+    std::atomic<uint64_t> written { 0 }, read { 0 };   // 지금까지 만든 블록과 꺼낸 블록의 수
+    int playingFill = 2;                  // 재생 중에 쌓아 두는 블록 수
+    int startFill = 1;                    // 재생을 시작할 때 이만큼 쌓인 뒤에 내보낸다
+    int idleFill = 2;                     // 멈춘 동안 (음 들려주기가 늦지 않게)
+    std::atomic<uint32_t> generation { 0 };   // 위치를 옮기거나 멈추면 하나 늘고, 앞의 블록은 버린다
+    // 위치 옮기기는 세대와 함께 바꾸고, 뒤 스레드가 그 세대의 첫 블록에서 옮긴다 (낡은 블록이 옮기면 버려진다).
+    // 메시지 스레드와 뒤 스레드만 잡는다 (오디오 스레드는 잡지 않는다)
+    std::mutex transportLock;
+    int64_t pendingSeek = -1;
+    std::atomic<uint32_t> wake { 0 };     // 뒤 스레드를 깨운다
+    std::atomic<bool> wanted { true };
+    std::atomic<bool> quit { false };
+    std::atomic<int64_t> dropouts { 0 };  // 재생 중에 버퍼가 비어 무음을 낸 샘플
+    std::atomic<int> dropoutEvents { 0 };
+    // 오디오 스레드만 쓴다
+    static constexpr int fadeSamples = 64;
+    int offset = 0;                       // 지금 블록에서 꺼낸 샘플 수
+    std::array<std::array<float, fadeSamples>, 2> old {};   // 버린 블록에서 이어지던 소리 (줄이며 끝낸다)
+    int oldCount = 0, oldUsed = 0;
+    uint32_t heardGeneration = 0;
+    int fadeIn = 0;
+    bool wasMoving = false;               // 마지막으로 꺼낸 블록이 재생 중이었다 (그 뒤의 빈 버퍼만 끊김으로 센다)
+    bool lastCountIn = false;             // 마지막으로 꺼낸 블록이 카운트인이었다
+    std::thread thread;
 };
 
 struct RealtimePlayer::Bus
@@ -393,10 +440,29 @@ RealtimePlayer::RealtimePlayer (const Composition& c, const PlayerOptions& o, co
             levels_.resize ((size_t) depth[ti] + 1);
         levels_[(size_t) depth[ti]].push_back (ti);
     }
-    pool_ = std::make_unique<WorkerPool> (o.threads < 0 ? WorkerPool::defaultWorkers() : o.threads);
+    pool_ = std::make_unique<WorkerPool> (o.threads < 0 ? WorkerPool::defaultWorkers() : o.threads, blockSize_ / sampleRate_);
+
+    if (o.aheadSeconds > 0.0)
+    {
+        ahead_ = std::make_unique<Ahead>();
+        ahead_->playingFill = std::max (2, (int) std::ceil (o.aheadSeconds * sampleRate_ / blockSize_));
+        ahead_->startFill = std::max (1, ahead_->playingFill / 2);
+        ahead_->blocks.resize ((size_t) ahead_->playingFill * 2 + 2);   // 낡은 블록이 남아 있어도 새 세대를 쌓는다
+        for (auto& b : ahead_->blocks)
+            b.audio.setSize (2, blockSize_);
+        ahead_->thread = std::thread ([this] { aheadLoop(); });
+    }
 }
 
-RealtimePlayer::~RealtimePlayer() = default;
+RealtimePlayer::~RealtimePlayer()
+{
+    if (ahead_ != nullptr)
+    {
+        ahead_->quit.store (true);
+        wakeAhead();
+        ahead_->thread.join();
+    }
+}
 
 bool RealtimePlayer::clipsPending() const
 {
@@ -809,8 +875,10 @@ void RealtimePlayer::play()
 void RealtimePlayer::stop()
 {
     stopAt_.store (-1);
-    countInLeft_.store (0);
-    playing_.store (false);
+    const bool countingIn = countInLeft_.exchange (0) > 0;
+    const bool was = playing_.exchange (false);
+    if (ahead_ != nullptr && aheadOwner_.load() == aheadRunning && (was || countingIn || heardMoving()))
+        seek (heard_.load());   // 쌓아 둔 소리를 버리고 들린 자리에 멈춘다
 }
 
 void RealtimePlayer::setLoopRange (int64_t startSample, int64_t endSample)
@@ -868,6 +936,20 @@ void RealtimePlayer::seek (int64_t sample)
     stopAt_.store (-1);
     countInLeft_.store (0);
     sample = std::clamp<int64_t> (sample, 0, length_.load());
+    if (ahead_ != nullptr)
+    {
+        std::unique_lock<std::mutex> lock (ahead_->transportLock);
+        if (aheadOwner_.load() == aheadRunning)
+        {
+            ahead_->pendingSeek = sample;
+            ahead_->generation.fetch_add (1, std::memory_order_acq_rel);   // 쌓인 블록을 버린다
+            lock.unlock();
+            position_.store (sample);
+            heard_.store (sample);
+            wakeAhead();
+            return;
+        }
+    }
     seekRequest_.store (sample);
     position_.store (sample);
 }
@@ -1146,16 +1228,295 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
     }
 }
 
-void RealtimePlayer::process (float* const* out, int numChannels, int numSamples, const float* const* in, int numInputs)
+void RealtimePlayer::process (float* const* out, int numChannels, int numSamples)
 {
-    input_ = in;
-    numInputs_ = in != nullptr ? numInputs : 0;
-    process (out, numChannels, numSamples);
-    input_ = nullptr;
-    numInputs_ = 0;
+    process (out, numChannels, numSamples, nullptr, 0);
 }
 
-void RealtimePlayer::process (float* const* out, int numChannels, int numSamples)
+void RealtimePlayer::process (float* const* out, int numChannels, int numSamples, const float* const* in, int numInputs)
+{
+    if (ahead_ != nullptr)
+    {
+        int owner = aheadOwner_.load (std::memory_order_acquire);
+        if (owner == aheadReturned)
+        {
+            // 뒤 스레드가 돌려줬다: 쌓인 소리를 버리고 들린 자리부터 이 스레드가 만든다
+            auto& a = *ahead_;
+            a.read.store (a.written.load (std::memory_order_acquire), std::memory_order_release);
+            a.offset = 0;
+            if (seekRequest_.load() < 0 && heardMoving())
+            {
+                seekRequest_.store (heard_.load());
+                position_.store (heard_.load());
+            }
+            aheadOwner_.store (owner = aheadDirect, std::memory_order_release);
+        }
+        if (owner == aheadRunning)
+        {
+            pullAhead (out, numChannels, numSamples);
+            return;
+        }
+    }
+    input_ = in;
+    numInputs_ = in != nullptr ? numInputs : 0;
+    renderDirect (out, numChannels, numSamples);
+    input_ = nullptr;
+    numInputs_ = 0;
+    if (ahead_ != nullptr && ahead_->wanted.load())
+    {
+        // 재생 버퍼를 켠다: 다음 블록부터 뒤 스레드가 이 자리에서 잇는다
+        auto& a = *ahead_;
+        a.read.store (a.written.load (std::memory_order_acquire), std::memory_order_release);
+        a.offset = 0;
+        a.heardGeneration = a.generation.load (std::memory_order_acquire);
+        a.wasMoving = playing_.load();
+        a.lastCountIn = countInLeft_.load() > 0;
+        heard_.store (position_.load());
+        heardState_.store ((uint64_t) a.heardGeneration << 2 | (playing_.load() ? 1u : 0u));
+        aheadOwner_.store (aheadRunning, std::memory_order_release);
+        wakeAhead();
+    }
+}
+
+void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSamples)
+{
+    auto& a = *ahead_;
+    constexpr int fadeSamples = Ahead::fadeSamples;
+    float* const dests[2] = { numChannels > 0 ? out[0] : nullptr, numChannels > 1 ? out[1] : nullptr };
+    const auto blockAt = [&a] (uint64_t index) -> const Ahead::Block& { return a.blocks[(size_t) (index % a.blocks.size())]; };
+
+    const uint32_t generation = a.generation.load (std::memory_order_acquire);
+    if (generation != a.heardGeneration)
+    {
+        // 쌓인 소리가 낡았다 (위치를 옮겼거나 멈췄다): 이어지던 소리를 조금 떼어 두고 (새 소리와 겹쳐 줄인다) 버린다
+        uint64_t r = a.read.load (std::memory_order_relaxed);
+        const uint64_t w = a.written.load (std::memory_order_acquire);
+        int kept = 0;
+        for (uint64_t i = r, from = (uint64_t) a.offset; i < w && kept < fadeSamples; ++i, from = 0)
+        {
+            const int k = std::min (fadeSamples - kept, blockSize_ - (int) from);
+            for (int ch = 0; ch < 2; ++ch)
+                std::copy_n (blockAt (i).audio.getReadPointer (ch, (int) from), k, a.old[(size_t) ch].begin() + kept);
+            kept += k;
+        }
+        a.oldCount = kept;
+        a.oldUsed = 0;
+        while (r < w && blockAt (r).generation != generation)
+            ++r;
+        a.read.store (r, std::memory_order_release);
+        a.offset = 0;
+        a.heardGeneration = generation;
+        a.fadeIn = fadeSamples;
+        a.wasMoving = false;
+        a.lastCountIn = false;
+        wakeAhead();
+    }
+
+    int done = 0;
+    while (done < numSamples)
+    {
+        const uint64_t r = a.read.load (std::memory_order_relaxed);
+        const uint64_t w = a.written.load (std::memory_order_acquire);
+        if (r == w)
+            break;
+        const auto& b = blockAt (r);
+        if (b.generation != generation)
+        {
+            a.read.store (r + 1, std::memory_order_release);   // 위치를 옮기기 전에 만들던 블록
+            a.offset = 0;
+            continue;
+        }
+        const bool moving = b.end != b.start;
+        if (moving && ! a.wasMoving && ! a.lastCountIn && a.offset == 0 && playing_.load())
+        {
+            // 재생을 시작한다 (재생, 위치 옮기기): 버퍼가 반쯤 찬 뒤에 내보낸다. 첫 블록이 오래 걸려도 시작이 조금 늦을 뿐 끊기지 않는다
+            int ready = 0;
+            for (uint64_t i = r; i < w; ++i)
+                ready += blockAt (i).generation == generation ? 1 : 0;
+            if (ready < a.startFill)
+                break;
+        }
+        const int k = std::min (numSamples - done, blockSize_ - a.offset);
+        for (int ch = 0; ch < 2; ++ch)
+            if (float* dest = dests[ch])
+            {
+                const float* source = b.audio.getReadPointer (ch, a.offset);
+                std::copy_n (source, k, dest + done);
+                for (int i = 0; i < std::min (k, a.fadeIn); ++i)   // 새로 나오는 소리는 0 에서 올린다
+                    dest[done + i] *= (float) (fadeSamples - a.fadeIn + i) / (float) fadeSamples;
+            }
+        a.fadeIn = std::max (0, a.fadeIn - k);
+        a.offset += k;
+        done += k;
+        a.wasMoving = moving;
+        a.lastCountIn = b.countIn;
+        // 들린 자리: 블록 안에서 곧게 움직였으면 꺼낸 만큼, 되돌아갔으면 블록을 다 꺼낸 뒤에 옮긴다
+        const int64_t moved = b.end - b.start;
+        heard_.store (moved >= 0 ? b.start + std::min<int64_t> (a.offset, moved) : (a.offset == blockSize_ ? b.end : b.start));
+        heardState_.store ((uint64_t) generation << 2 | (b.range ? 2u : 0u) | (moved != 0 ? 1u : 0u));
+        if (a.offset == blockSize_)
+        {
+            a.read.store (r + 1, std::memory_order_release);
+            a.offset = 0;
+            wakeAhead();
+        }
+    }
+    if (done < numSamples)
+    {
+        // 뒤 스레드가 따라오지 못했다: 무음을 내고, 다시 나오는 소리는 페이드인
+        for (float* dest : dests)
+            if (dest != nullptr)
+                std::fill (dest + done, dest + numSamples, 0.0f);
+        if (a.wasMoving && playing_.load())
+        {
+            a.dropouts.fetch_add (numSamples - done, std::memory_order_relaxed);
+            a.dropoutEvents.fetch_add (1, std::memory_order_relaxed);
+            a.fadeIn = fadeSamples;   // 끊긴 소리는 다시 나올 때 올린다 (시작을 기다리는 무음 뒤의 첫 음은 그대로)
+        }
+        a.wasMoving = false;
+    }
+    // 버린 소리의 끝을 줄이며 더한다 (새 소리가 같은 자리에서 올라온다)
+    const int oldNow = std::min (numSamples, a.oldCount - a.oldUsed);
+    for (int ch = 0; ch < 2; ++ch)
+        if (float* dest = dests[ch])
+            for (int i = 0; i < oldNow; ++i)
+                dest[i] += a.old[(size_t) ch][(size_t) (a.oldUsed + i)] * (1.0f - (float) (a.oldUsed + i + 1) / (float) a.oldCount);
+    a.oldUsed += oldNow;
+    for (int ch = 2; ch < numChannels; ++ch)
+        if (out[ch] != nullptr)
+            std::fill (out[ch], out[ch] + numSamples, 0.0f);
+}
+
+void RealtimePlayer::wakeAhead() noexcept
+{
+    ahead_->wake.fetch_add (1, std::memory_order_release);
+    ahead_->wake.notify_one();
+}
+
+void RealtimePlayer::aheadLoop()
+{
+    // 오디오 스레드처럼 블록 주기의 실시간 스레드 (다른 앱이 코어를 다 써도 밀리지 않는다)
+    if (! WorkerPool::makeCurrentThreadRealtime (blockSize_ / sampleRate_))
+    {
+       #if defined(__APPLE__)
+        pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);
+       #endif
+    }
+    auto& a = *ahead_;
+    for (;;)
+    {
+        const uint32_t seen = a.wake.load (std::memory_order_acquire);
+        if (a.quit.load())
+            return;
+        const int owner = aheadOwner_.load (std::memory_order_acquire);
+        if (owner == aheadRunning && ! a.wanted.load())
+        {
+            // 다음 콜백부터 오디오 스레드가 만든다. 아직 옮기지 않은 위치는 넘겨준다
+            const std::lock_guard<std::mutex> lock (a.transportLock);
+            if (a.pendingSeek >= 0)
+            {
+                seekRequest_.store (a.pendingSeek);
+                position_.store (a.pendingSeek);
+                heard_.store (a.pendingSeek);
+                a.pendingSeek = -1;
+            }
+            aheadOwner_.store (aheadReturned, std::memory_order_release);
+            continue;
+        }
+        // 지금 세대의 블록만 센다: 위치를 옮긴 뒤에는 낡은 블록이 버려지기 전에도 새 자리를 만들기 시작한다 (고리는 두 배)
+        const uint64_t w = a.written.load (std::memory_order_relaxed);
+        const uint64_t r = a.read.load (std::memory_order_acquire);
+        const uint32_t generation = a.generation.load (std::memory_order_acquire);
+        int current = 0;
+        for (uint64_t i = r; i < w; ++i)
+            current += a.blocks[(size_t) (i % a.blocks.size())].generation == generation ? 1 : 0;
+        const bool busy = playing_.load() || countInLeft_.load() > 0;
+        if (owner != aheadRunning || w - r >= a.blocks.size() - 1 || current >= (busy ? a.playingFill : a.idleFill))
+        {
+            a.wake.wait (seen, std::memory_order_acquire);
+            continue;
+        }
+        auto& b = a.blocks[(size_t) (w % a.blocks.size())];
+        int64_t seekTo = -1;
+        {
+            const std::lock_guard<std::mutex> lock (a.transportLock);
+            b.generation = a.generation.load (std::memory_order_acquire);
+            seekTo = std::exchange (a.pendingSeek, -1);
+        }
+        if (seekTo >= 0)
+        {
+            seekRequest_.store (seekTo);
+            position_.store (seekTo);
+        }
+        b.start = position_.load();
+        b.range = stopAt_.load() >= 0 && playing_.load();
+        b.countIn = countInLeft_.load() > 0;
+        float* ptrs[2] = { b.audio.getWritePointer (0), b.audio.getWritePointer (1) };
+        renderDirect (ptrs, 2, blockSize_);
+        b.end = position_.load();
+        a.written.store (w + 1, std::memory_order_release);
+    }
+}
+
+bool RealtimePlayer::heardMoving (bool range) const noexcept
+{
+    if (ahead_ == nullptr || aheadOwner_.load() == aheadDirect)
+        return false;
+    const uint64_t state = heardState_.load();
+    return (state & 1u) != 0 && (! range || (state & 2u) != 0) && (uint32_t) (state >> 2) == ahead_->generation.load();
+}
+
+bool RealtimePlayer::isPlaying() const noexcept
+{
+    return playing_.load() || heardMoving();
+}
+
+bool RealtimePlayer::playingRange() const noexcept
+{
+    return (stopAt_.load() >= 0 && playing_.load()) || heardMoving (true);
+}
+
+void RealtimePlayer::setRenderAhead (bool on)
+{
+    if (ahead_ == nullptr)
+        return;
+    ahead_->wanted.store (on);
+    wakeAhead();
+}
+
+bool RealtimePlayer::renderAhead() const noexcept
+{
+    return ahead_ != nullptr && aheadOwner_.load() == aheadRunning;
+}
+
+int RealtimePlayer::aheadSamples() const noexcept
+{
+    if (ahead_ == nullptr || aheadOwner_.load() != aheadRunning)
+        return 0;
+    // 지금 세대의 블록만 센다 (낡은 블록은 다음 콜백이 버린다)
+    const auto& a = *ahead_;
+    const uint32_t generation = a.generation.load (std::memory_order_acquire);
+    const uint64_t w = a.written.load (std::memory_order_acquire);
+    int samples = 0;
+    for (uint64_t r = a.read.load (std::memory_order_relaxed); r < w; ++r)
+        if (a.blocks[(size_t) (r % a.blocks.size())].generation == generation)
+            samples += blockSize_;
+    if (samples > 0 && a.heardGeneration == generation)
+        samples -= a.offset;
+    return samples;
+}
+
+int64_t RealtimePlayer::dropoutSamples() const noexcept
+{
+    return ahead_ != nullptr ? ahead_->dropouts.load() : 0;
+}
+
+int RealtimePlayer::dropouts() const noexcept
+{
+    return ahead_ != nullptr ? ahead_->dropoutEvents.load() : 0;
+}
+
+void RealtimePlayer::renderDirect (float* const* out, int numChannels, int numSamples)
 {
     for (int offset = 0; offset < numSamples;)
     {
@@ -1338,6 +1699,11 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
     }
 }
 
+double RealtimePlayer::trackRenderSeconds (size_t index) const
+{
+    return tracks_.at (index)->renderSeconds.load (std::memory_order_relaxed);
+}
+
 void RealtimePlayer::renderTrack (size_t index)
 {
     auto& t = *tracks_[index];
@@ -1364,7 +1730,9 @@ void RealtimePlayer::renderTrack (size_t index)
     }
 
     t.chain.created.instrument->setTransportPlaying (chunkPlaying_);
+    const auto renderStart = std::chrono::steady_clock::now();
     t.chain.created.instrument->render (t.pre, n, t.midi, pos);
+    t.renderSeconds.store (std::chrono::duration<float> (std::chrono::steady_clock::now() - renderStart).count(), std::memory_order_relaxed);
     t.pre.applyGain (0, n, t.chain.instrumentGain);
     if (numInputs_ > 0 && (int) index == inputMonitor_.load (std::memory_order_relaxed))
         for (int ch = 0; ch < 2; ++ch)

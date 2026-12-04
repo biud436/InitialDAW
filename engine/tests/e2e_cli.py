@@ -932,6 +932,14 @@ def main():
         check("the wait does not change the sound", sha(pw) == sha(pw3))
         check("no wait is reported without loadSeconds", "pluginLoadWaitSeconds" not in pr, pr)
 
+    # 실시간 재생기의 부하 재기와 재생 버퍼 (--ahead): 오디오 콜백은 꺼내기만 하고, 버퍼가 빈 자리를 센다
+    rt, _ = run("realtime", demo, "--seconds", "2", "--from", "1", "--ahead", "100", "--output", os.path.join(OUT, "rt_ahead.wav"))
+    check("realtime --ahead reports the buffer and no dropouts", rt.get("aheadMs") == 100 and rt.get("dropouts") == 0 and rt.get("dropoutMs") == 0, rt)
+    check("realtime --ahead plays the song", rt.get("output", {}).get("peakDb", -200) > -40, rt.get("output"))
+    check("realtime reports each track's instrument time", rt.get("tracks") and all("maxMs" in t and "averageMs" in t and "slowestInLateBlocks" in t for t in rt["tracks"]), rt.get("tracks"))
+    rd, _ = run("realtime", demo, "--seconds", "0.5")
+    check("realtime without --ahead has no buffer fields", "dropouts" not in rd and "aheadMs" not in rd, rd)
+
     # NKS 프리셋 (.nksf) 의 플러그인 상태 (PCHK) 를 트랙의 plugin.state 로 싸는 도구
     tool = os.path.join(os.path.dirname(ROOT), "tools", "nks-patch-state.py")
     body = b"\x01\x00\x00\x00" + b"<state/>"

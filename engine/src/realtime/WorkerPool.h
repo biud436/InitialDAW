@@ -14,8 +14,8 @@ namespace mr
 class WorkerPool
 {
 public:
-    // workers 가 0 이면 부른 스레드가 혼자 한다
-    explicit WorkerPool (int workers);
+    // workers 가 0 이면 부른 스레드가 혼자 한다. periodSeconds 가 0 보다 크면 일꾼은 그 주기의 실시간 스레드다 (오디오 스레드처럼 다른 앱에 밀리지 않는다)
+    explicit WorkerPool (int workers, double periodSeconds = 0.0);
     ~WorkerPool();
 
     int workers() const noexcept { return (int) threads_.size(); }
@@ -26,8 +26,11 @@ public:
     // 쓸 만한 일꾼 수: 코어 수에서 하나를 빼고 8 까지
     static int defaultWorkers();
 
+    // 부른 스레드를 period 초마다 그 절반까지 일하는 실시간 스레드로 (macOS 의 시간 제약 정책). 안 되면 false
+    static bool makeCurrentThreadRealtime (double periodSeconds);
+
 private:
-    void loop();
+    void loop (double periodSeconds);
     void work();
 
     std::vector<std::thread> threads_;

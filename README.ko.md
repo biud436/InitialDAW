@@ -41,6 +41,7 @@ Grand Piano V2 기반, CC-BY 3.0)이고, 두 번째 영상의 나머지 소리�
   템포 따라가기. 트랙을 오디오로 바운스.
 - **악기.** sfizz로 재생하는 SFZ 샘플 라이브러리, 전용 패널이 있는 내장 신스(감산 합성 프리셋, 808, 드럼 키트), 자체 창을 여는 VST3,
   AU 플러그인(플러그인의 소리를 NKS 프리셋에서 가져오기: `tools/nks-patch-state.py`), 소리 하나로 악기를 만드는 퀵 샘플러, 트랙 템플릿.
+  재생 버퍼가 소리를 0.2초 앞서 만들어 플러그인 악기가 많아도 끊기지 않습니다.
 - **믹싱.** 버스, 센드, 서브그룹, VCA, 사이드체인. EQ, 컴프레서, 멀티밴드 컴프레서, 트랜지언트 셰이퍼, 디에서, 게이트, 디스토션,
   지연 없는 컨볼루션 리버브(임펄스 응답 파일), 딜레이, 필터, 덕커, 코러스, 플랜저, 페이저, 트레몰로, 피치 시프터, 스테레오(저역 모노),
   트루 피크 리미터. VST3, AU 효과. 오토메이션 그리기와 기록.
@@ -159,7 +160,7 @@ $MR import-midi sketch.mid --output sketch/sketch.json   # 표준 MIDI 파일을
 $MR export-musicxml song.json --output song.musicxml     # 악보
 $MR playable song.json                                   # 두 손으로 연주할 수 있는지 검사 (트랙 하나가 손 하나)
 $MR new orchestral-battle --output storm/storm.json --title "Storm"   # 템플릿으로 새 곡
-$MR realtime song.json --from 60 --seconds 15            # 실시간 재생기를 돌려 부하를 측정합니다
+$MR realtime song.json --from 60 --seconds 15            # 실시간 재생기를 돌려 부하를 측정합니다 (--ahead 200: 재생 버퍼를 거쳐)
 ```
 
 모든 명령은 표준 출력에 JSON 객체 하나를, 표준 오류에 로그를 출력합니다. 종료 코드는 성공 0, 잘못된 입력이나 렌더링 실패 1,

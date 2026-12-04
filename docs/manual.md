@@ -356,6 +356,14 @@ note. The file is written with one note per line, so a diff of an edited song is
 - Running a song's generator (`compose.py`) again rewrites its JSON and replaces the edits in that file. Save hand-edited versions under another name (⌘⇧S).
 - The monitor gain only affects playback. It starts at 0 dB; if the song sets a loudness target (`master.targetLufs`), the app renders the song in the background and sets the gain an export would apply, so playback is as loud as the export. Moving the slider yourself keeps your value.
 - The audio device and recent files are saved in `~/Library/Application Support/InitialDAW.settings`.
+- **Playback buffer** (Settings > Playback buffer, on by default). While a song plays, the player makes the sound 0.2 s ahead on its own
+  thread and the audio callback only copies it out, so a block that takes long (many plugin instruments starting notes together, or a
+  machine short of memory) does not break the sound. While playing, edits, mixer moves and notes you play are heard 0.2 s later; stop
+  and seek act on what you hear at once, and the playhead shows what you hear. Playback starts once the buffer is half full (a few tens
+  of milliseconds). Recording and input monitoring turn the buffer off while they run, so what you play is heard at once.
+- When the output device opens below 32 kHz the status bar says so. Bluetooth headphones switch to their call profile (about 16 kHz,
+  nothing above 8 kHz) while any app uses their microphone. A saved device state from such a time does not bring back its sample rate
+  and buffer size.
 
 The app also runs without a window, for screenshots and tests:
 
@@ -501,7 +509,8 @@ $MR chords                                            # chord table: id, symbol,
 $MR scales                                            # scale table: id, group, intervals
 $MR templates                                         # song templates: id, name, tracks, tempo, meter, loudness target, loop
 $MR new orchestral-battle --output songs/storm/storm.json --title "Storm"   # a new song from a template (never replaces a file)
-$MR realtime song.json --from 60 --seconds 15         # run the real-time player at real speed and report CPU load
+$MR realtime song.json --from 60 --seconds 15         # run the real-time player at real speed and report CPU load, late blocks and each track's instrument time
+$MR realtime song.json --block-size 320 --ahead 200   # the same through the playback buffer: counts dropouts (the buffer ran empty while playing)
 $MR plugins scan ~/Library/Audio/Plug-Ins/VST3        # find plugins and cache their metadata
 $MR plugins describe path/to/Synth.vst3               # parameters, programs, latency
 $MR plugins save-state path/to/Synth.vst3 --set Cutoff=0.4 --output synth.state

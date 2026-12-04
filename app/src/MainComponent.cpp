@@ -153,6 +153,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     recent_.setMaxNumberOfItems (12);
     recent_.restoreFromString (settings().getValue ("recentFiles"));
     autoReload_ = settings().getBoolValue ("autoReload", true);
+    renderAhead_ = settings().getBoolValue ("renderAhead", true);
     typing_.setEnabled (persist_ ? settings().getBoolValue ("typingKeyboard", true) : true);
     typing_.setBase (persist_ ? settings().getIntValue ("typingBase", 60) : 60);
     if (persist_)
@@ -425,6 +426,7 @@ void MainComponent::saveSettings()
         return;   // 스냅숏과 시험은 창의 설정(최근 파일, 장치, 믹서 보기)을 바꾸지 않는다
     settings().setValue ("recentFiles", recent_.toString());
     settings().setValue ("autoReload", autoReload_);
+    settings().setValue ("renderAhead", renderAhead_);
     settings().setValue ("mixerShown", mixerShown_);
     settings().setValue ("typingKeyboard", typing_.isEnabled());
     settings().setValue ("typingBase", typing_.base());
@@ -1549,6 +1551,19 @@ void MainComponent::applyInputMonitor()
     if (auto p = player())
         p->setInputMonitor (index);
     arrangement_.setInputMonitorTrack (index);
+    applyRenderAhead();   // 입력은 오디오 스레드가 바로 들려준다
+}
+
+void MainComponent::applyRenderAhead (bool waitForAudioThread)
+{
+    auto p = player();
+    if (p == nullptr)
+        return;
+    const bool on = renderAhead_ && ! recording_ && inputMonitorTrack() < 0;
+    p->setRenderAhead (on);
+    // 녹음을 시작할 때: 뒤 스레드가 손을 뗀 뒤에 카운트인을 시작한다 (그 전에 만든 블록은 버려진다)
+    for (int waited = 0; waitForAudioThread && ! on && p->renderAhead() && waited < 200; ++waited)
+        juce::Thread::sleep (1);
 }
 
 bool MainComponent::setInputMonitoring (size_t track, bool on)
@@ -3961,6 +3976,7 @@ void MainComponent::rebuildPlayer()
     mr::PlayerOptions options;
     options.sampleRate = audio_->sampleRate();
     options.blockSize = 512;
+    options.aheadSeconds = 0.2;   // 재생 버퍼: 한 블록이 오래 걸려도 (플러그인 악기, 메모리 부족) 끊기지 않는다
     options.prepareClipsInBackground = true;   // 오디오 클립의 늘이기와 높이 편집을 고칠 때 화면이 멈추지 않는다
 
     // 플러그인 악기는 메시지 스레드에서 만든다. 아니면 뒤에서 만든다.
@@ -4049,6 +4065,7 @@ void MainComponent::playerReady (std::shared_ptr<mr::RealtimePlayer> player, con
     if (resumePlaying)
         player->play();
     player->setInputMonitor (inputMonitorTrack());
+    player->setRenderAhead (renderAhead_ && ! recording_ && inputMonitorTrack() < 0);
     audio_->setPlayer (player);
     transport_.setTransportEnabled (true);
     auto reopen = std::move (pendingInstrumentWindows_);
@@ -4059,6 +4076,15 @@ void MainComponent::playerReady (std::shared_ptr<mr::RealtimePlayer> player, con
         if (t < project_.trackCount() && player->pluginInstance (t) != nullptr)
             openInstrumentWindow (t);
     const auto warnings = player->warnings().size();
+    if (audio_->sampleRate() < 32000.0)
+    {
+        // 블루투스 헤드폰은 어느 앱이든 그 마이크를 열면 통화용 (16 kHz 남짓) 으로 바뀐다
+        setStatus (juce::String::fromUTF8 ("출력 장치가 ") + juce::String (audio_->sampleRate() / 1000.0, 1)
+                       + juce::String::fromUTF8 (" kHz 로 열렸습니다. 블루투스 헤드폰의 마이크를 쓰는 앱이 있으면 통화용 소리가 됩니다 (8 kHz 위가 잘립니다). "
+                                                 "그 앱을 닫거나 설정 > 오디오 장치(⌘,)에서 다른 출력을 고릅니다."),
+                   true);
+        return;
+    }
     setStatus (juce::String::fromUTF8 ("재생 준비가 끝났습니다. ") + juce::String (audio_->sampleRate() / 1000.0, 1) + " kHz"
                + (warnings > 0 ? juce::String::fromUTF8 (", 경고 ") + juce::String ((int) warnings) + juce::String::fromUTF8 ("건") : juce::String()));
 }
@@ -4252,6 +4278,8 @@ bool MainComponent::startRecording()
     if (arrangement_.isAudioTrack ((size_t) t))
         return startAudioRecording ((size_t) t);
     recordTrack_ = (size_t) t;
+    recording_ = true;
+    applyRenderAhead (true);   // 녹음하는 동안은 연주가 바로 들리게 재생 버퍼를 쓰지 않는다
     mr::RecordOptions o;
     if (recordQuantize_)
         o.quantizeGrid = pianoRoll_.grid();
@@ -4307,10 +4335,11 @@ bool MainComponent::startAudioRecording (size_t track)
         setStatus (juce::String::fromUTF8 ("녹음 파일을 열지 못했습니다: ") + juce::String::fromUTF8 (error.c_str()), true);
         return false;
     }
+    recording_ = true;
+    applyRenderAhead (true);   // 입력은 재생과 같은 콜백에서 받는다 (재생 버퍼를 쓰지 않는다)
     audio_->setRecorder (&audioRecorder_);
     recordTrack_ = track;
     audioRecording_ = true;
-    recording_ = true;
     transport_.setRecording (true);
     commandsChanged();
     const auto loop = project_.loopRange();
@@ -4391,6 +4420,7 @@ bool MainComponent::stopAudioRecording (bool keep)
     const auto take = audioRecorder_.stop();
     recording_ = false;
     audioRecording_ = false;
+    applyRenderAhead();
     transport_.setRecording (false);
     arrangement_.setRecordingRegion (std::nullopt);
     commandsChanged();
@@ -4424,6 +4454,7 @@ bool MainComponent::stopRecording (bool keep)
     if (audioRecording_)
         return stopAudioRecording (keep);
     recording_ = false;
+    applyRenderAhead();
     transport_.setRecording (false);
     pianoRoll_.setRecordingNotes ({});
     commandsChanged();
@@ -5104,7 +5135,7 @@ void MainComponent::getAllCommands (juce::Array<juce::CommandID>& c)
                   loopFromSelection, clearLoop, playSeam, newTrack, duplicateTrackCommand, deleteTrackCommand, renameTrackCommand, bounceTrackCommand, stepInputCommand, inputMonitorCommand,
                   automationWriteCommand, samplerCommand, midiLearnCommand,
                   moveTrackUp, moveTrackDown, addMarkerCommand, previousMarker, nextMarker, insertTimeCommand, deleteTimeCommand, importMidiCommand,
-                  importAudioCommand, splitClipCommand, zeroCrossingCommand, clipGainCommand, attachVideoCommand, videoWindowCommand });
+                  importAudioCommand, splitClipCommand, zeroCrossingCommand, clipGainCommand, attachVideoCommand, videoWindowCommand, renderAheadCommand });
 }
 
 void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommandInfo& info)
@@ -5332,6 +5363,13 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
         case audioSettings:
             info.setInfo (juce::String::fromUTF8 ("오디오 장치..."), {}, juce::String::fromUTF8 ("설정"), 0);
             info.addDefaultKeypress (',', juce::ModifierKeys::commandModifier);
+            break;
+        case renderAheadCommand:
+            info.setInfo (juce::String::fromUTF8 ("재생 버퍼"),
+                          juce::String::fromUTF8 ("재생하는 동안 소리를 0.2초 앞서 만들어 두어, 플러그인 악기가 많거나 메모리가 모자라도 끊기지 않게 합니다. "
+                                                  "편집과 연주가 그만큼 늦게 들립니다. 녹음과 입력 모니터링 동안은 쓰지 않습니다"),
+                          juce::String::fromUTF8 ("설정"), 0);
+            info.setTicked (renderAhead_);
             break;
         case recordToggle:
             info.setInfo (juce::String::fromUTF8 (recording_ ? "녹음 끝내기" : "녹음"),
@@ -5643,6 +5681,13 @@ bool MainComponent::perform (const InvocationInfo& info)
                 timeline_.setSelectedTrack (std::min ((int) project_.trackCount() - 1, timeline_.selectedTrack() + 1));
             return true;
         case audioSettings: showAudioSettings(); return true;
+        case renderAheadCommand:
+            renderAhead_ = ! renderAhead_;
+            saveSettings();
+            applyRenderAhead();
+            menuItemsChanged();
+            setStatus (juce::String::fromUTF8 (renderAhead_ ? "재생 버퍼를 켰습니다 (소리를 0.2초 앞서 만듭니다)." : "재생 버퍼를 껐습니다 (오디오 콜백에서 바로 만듭니다)."));
+            return true;
         case recordToggle:
             if (recording_)
                 stopRecording();
@@ -5884,6 +5929,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             break;
         case 5:
             m.addCommandItem (&commands_, audioSettings);
+            m.addCommandItem (&commands_, renderAheadCommand);
             m.addSubMenu (juce::String::fromUTF8 ("MIDI 입력"), midiInputMenu());
             break;
         default:

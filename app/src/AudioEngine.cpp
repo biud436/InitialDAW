@@ -14,7 +14,19 @@ AudioEngine::~AudioEngine()
 
 juce::String AudioEngine::open (const juce::XmlElement* savedState)
 {
-    auto error = devices_.initialise (0, 2, savedState, true);
+    // 통화용 샘플레이트 (32 kHz 아래) 로 저장된 상태는 그 샘플레이트와 버퍼 크기를 버린다: 블루투스 헤드폰이 통화용일 때
+    // 저장되면 버퍼가 320 샘플 (16 kHz 의 20 ms) 로 남아, 44.1 kHz 로 돌아온 뒤 콜백마다 7 ms 안에 소리를 만들어야 했다
+    std::unique_ptr<juce::XmlElement> state;
+    if (savedState != nullptr)
+    {
+        state = std::make_unique<juce::XmlElement> (*savedState);
+        if (const double rate = state->getDoubleAttribute ("audioDeviceRate"); rate > 0.0 && rate < 32000.0)
+        {
+            state->removeAttribute ("audioDeviceRate");
+            state->removeAttribute ("audioDeviceBufferSize");
+        }
+    }
+    auto error = devices_.initialise (0, 2, state.get(), true);
     // 저장된 상태가 입력을 열었으면 닫는다: 입력은 녹음과 입력 모니터링을 시작할 때만 연다 (enableInput).
     // 블루투스 헤드폰은 마이크가 열리면 통화용 16 kHz 로 바뀌어 재생 소리가 작고 좁아진다
     if (auto* device = devices_.getCurrentAudioDevice(); device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0)

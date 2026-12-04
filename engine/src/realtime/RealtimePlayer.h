@@ -49,6 +49,9 @@ struct PlayerOptions
     int threads = -1;                       // 트랙과 버스를 나눠 처리할 일꾼 수 (-1 은 코어 수에 맞춘다, 0 은 오디오 스레드 혼자)
     // 앱: 오디오 클립을 고칠 때 늘이기와 높이 렌더를 뒤 스레드에서 한다 (준비하는 동안은 앞 소리). 오프라인 렌더와 시험은 바로 바꾼다
     bool prepareClipsInBackground = false;
+    // 재생 버퍼: 0 보다 크면 재생기의 뒤 스레드가 재생 중에 이만큼 앞서 소리를 만들어 두고 process() 는 꺼내기만 한다.
+    // 한 블록이 오래 걸려도 (플러그인 악기, 메모리가 모자란 때) 소리가 끊기지 않는다. 대신 편집과 음 들려주기가 그만큼 늦게 들린다
+    double aheadSeconds = 0.0;
 };
 
 struct StereoPeak
@@ -79,8 +82,10 @@ public:
     // ---- 오디오 스레드 ----
     // out 의 채널 1, 2 에 스테레오를 쓴다 (채널이 하나면 왼쪽만, 셋 이상이면 나머지는 비운다).
     void process (float* const* out, int numChannels, int numSamples);
-    // 입력과 함께: 입력 모니터링 트랙이 있으면 입력(앞 두 채널, 하나면 양쪽에)을 그 트랙의 악기 자리에 더한다
+    // 입력과 함께: 입력 모니터링 트랙이 있으면 입력(앞 두 채널, 하나면 양쪽에)을 그 트랙의 악기 자리에 더한다 (재생 버퍼가 켜져 있으면 입력을 쓰지 않는다)
     void process (float* const* out, int numChannels, int numSamples, const float* const* in, int numInputs);
+    // 재생 버퍼에 쌓인 샘플 (aheadSeconds, 오디오 스레드에서 읽는다)
+    int aheadSamples() const noexcept;
     // 입력 모니터링: 그 트랙(번호, -1 은 끄기)이 입력 소리를 트랙 사슬(효과, 페이더, 센드)로 낸다. 어느 스레드든
     void setInputMonitor (int track) noexcept { inputMonitor_.store (track); }
     int inputMonitor() const noexcept { return inputMonitor_.load(); }
@@ -90,15 +95,17 @@ public:
     void stop();
     // from 에서 재생해 to 샘플에서 정확히 멈춘다 (위치는 to 에 남는다). play, stop, seek 는 이 끝을 지운다.
     void playRange (int64_t from, int64_t to);
-    bool playingRange() const noexcept { return stopAt_.load() >= 0 && playing_.load(); }
-    bool isPlaying() const noexcept { return playing_.load(); }
+    // 재생 중 (재생 버퍼가 켜져 있으면 들리는 소리가: 뒤 스레드가 끝에 먼저 닿아도 쌓인 소리를 다 꺼낼 때까지)
+    bool playingRange() const noexcept;
+    bool isPlaying() const noexcept;
     bool clipsPending() const;   // 뒤 스레드가 고친 클립을 아직 준비하고 있다 (prepareClipsInBackground)
     void seek (int64_t sample);                    // 다음 블록에서 옮긴다
     void seekSeconds (double seconds) { seek ((int64_t) std::llround (seconds * sampleRate_)); }
-    int64_t position() const noexcept { return position_.load(); }
+    // 지금 들리는 곡 위치 (재생 버퍼가 켜져 있으면 버퍼에서 꺼낸 자리, 아니면 만드는 자리와 같다)
+    int64_t position() const noexcept { return aheadOwner_.load() != aheadDirect ? heard_.load() : position_.load(); }
     // 곡 위치에서 그 소리가 출력에 나오기까지의 샘플 (트랙 정렬과 마스터 효과의 지연). 녹음한 입력을 제자리에 놓을 때 뺀다
     int outputLatencySamples() const noexcept { return outputLatency_.load(); }
-    double positionSeconds() const noexcept { return (double) position_.load() / sampleRate_; }
+    double positionSeconds() const noexcept { return (double) position() / sampleRate_; }
     int64_t length() const noexcept { return length_.load(); }
     double lengthSeconds() const noexcept { return (double) length_.load() / sampleRate_; }
     double sampleRate() const noexcept { return sampleRate_; }
@@ -107,6 +114,8 @@ public:
     size_t trackCount() const noexcept { return tracks_.size(); }
     size_t busCount() const noexcept { return buses_.size(); }
     const PlayerTrackInfo& trackInfo (size_t index) const { return infos_.at (index); }
+    // 마지막 블록에서 그 트랙의 악기가 소리를 내는 데 걸린 시간 (초). 부하를 재는 명령줄이 읽는다
+    double trackRenderSeconds (size_t index) const;
     void setTrackMute (size_t index, bool mute);
     void setTrackSolo (size_t index, bool solo);
     bool trackMute (size_t index) const;
@@ -123,6 +132,14 @@ public:
     float takeMasterPeak (int channel);
 
     void setMonitorGainDb (double db);
+
+    // 재생 버퍼 (PlayerOptions::aheadSeconds) 를 켜고 끈다. 녹음과 입력 모니터링은 끄고 오디오 스레드가 바로 만든다.
+    // 바뀜은 다음 콜백에서: 재생 중에 끄면 쌓아 둔 소리를 버리고 들린 자리에서 잇는다. 아무 스레드
+    void setRenderAhead (bool on);
+    bool renderAhead() const noexcept;   // 지금 뒤 스레드가 만든다
+    // 재생 중에 재생 버퍼가 비어 무음을 낸 샘플과 그 횟수 (뒤 스레드가 따라오지 못했다)
+    int64_t dropoutSamples() const noexcept;
+    int dropouts() const noexcept;
 
     // 트랙의 음과 컨트롤러 곡선을 바꾼다 (악기와 효과는 그대로). 새 내용은 이 스레드에서 만들고, 오디오 스레드가
     // 다음 블록 처음에 바꿔 끼운다. 그때 그 트랙의 울리는 음을 끄고 컨트롤러를 지금 위치의 값으로 다시 보낸다.
@@ -205,6 +222,11 @@ private:
         bool controllers = false;   // 아티큘레이션 CC 를 보냈다
     };
 
+    struct Ahead;
+    void renderDirect (float* const* out, int numChannels, int numSamples);   // 블록으로 나눠 processChunk
+    void pullAhead (float* const* out, int numChannels, int numSamples);      // 오디오 스레드: 재생 버퍼에서 꺼낸다
+    void aheadLoop();                                                          // 재생 버퍼의 뒤 스레드
+    void wakeAhead() noexcept;
     void processChunk (float* const* out, int numChannels, int offset, int n);
     void renderTrack (size_t index);   // 악기에서 페이더 뒤까지 (합치기는 하지 않는다), 일꾼 스레드에서도 부른다
     void renderBus (size_t index);
@@ -312,6 +334,15 @@ private:
     std::atomic<uint32_t> tapWrite_ { 0 };
     bool wasPlaying_ = false;
     float monitorGain_ = 1.0f;
+
+    // 재생 버퍼. 누가 소리를 만드는지: 오디오 스레드, 뒤 스레드, 뒤 스레드가 돌려준 참 (다음 콜백에서 오디오 스레드가 받는다)
+    static constexpr int aheadDirect = 0, aheadRunning = 1, aheadReturned = 2;
+    std::atomic<int> aheadOwner_ { aheadDirect };
+    std::atomic<int64_t> heard_ { 0 };          // 버퍼에서 꺼낸 곡 위치
+    // 마지막으로 꺼낸 블록: 세대 << 2 | 구간 재생 << 1 | 위치가 움직였다 (세대가 바뀌면 낡은 값)
+    std::atomic<uint64_t> heardState_ { 0 };
+    bool heardMoving (bool range = false) const noexcept;
+    std::unique_ptr<Ahead> ahead_;              // 소멸자가 뒤 스레드를 먼저 멈춘다
 };
 
 } // namespace mr

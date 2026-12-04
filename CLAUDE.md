@@ -113,6 +113,10 @@ build/engine/music-render video-info promo.mp4; build/engine/music-render video-
   어림(`AudioEngine::estimatedPosition`)만 맡고, 녹음 한 번은 편집 하나(`humanize: false`)다. 반복 구간은 곡 JSON 의 `metadata.loop` 하나이고 눈금자에서 고친다 (⌥ 끌기).
 - 실시간 재생기는 버스 효과의 지연도 맞춘다: 트랙 직접 신호는 가장 긴 버스 지연만큼, 버스는 그 차이만큼 늦춰 마스터에서 만나고, 마스터는 그만큼 늦은 곡 위치를 읽는다
   (출력 지연에 들어간다). 버스 효과의 지연이 바뀌면 재생기를 다시 만든다.
+- 재생 버퍼(`PlayerOptions::aheadSeconds`, 앱은 0.2초)는 재생기의 뒤 스레드가 내부 블록마다 `renderDirect` 로 만든 소리를 고리에 쌓고 `process()` 는 꺼내기만 한다.
+  재생기에 넘기는 바뀜(apply, updateTrack, 들려주기, 트랜스포트)은 뒤 스레드가 다음 블록에서 받는다. `position()`, `isPlaying()`, `playingRange()` 는 들리는 소리를
+  따른다 (꺼낸 블록의 곡 위치). 멈추기와 위치 옮기기는 세대를 올려 쌓인 블록을 버리고 64 샘플에 걸쳐 잇는다. 입력을 쓰는 녹음과 입력 모니터링은
+  `setRenderAhead(false)` 로 오디오 스레드가 다시 만든다 (다음 콜백에서 들린 자리부터).
 - 재생과 내보내기는 같은 트랙 사슬(`buildTrackChain`)을 지난다. 실시간 결과가 오프라인 렌더와 같다는 시험(`test_realtime.cpp`)을 깨지 않는다.
   편집한 트랙은 `RealtimePlayer::updateTrack` 으로 악기를 다시 읽지 않고 바꿔 끼운다 (바꿔 낀 결과도 새로 만든 재생기와 샘플 단위로 같아야 한다).
 - 엔진에 없는 것을 앱에서 흉내 내지 않는다. 엔진을 먼저 넓히고 앱을 그 위에 올린다.

@@ -5,7 +5,9 @@
 #include "realtime/RealtimePlayer.h"
 #include "rendering/OfflineRenderer.h"
 
+#include <chrono>
 #include <cmath>
+#include <thread>
 
 using namespace mr;
 
@@ -114,6 +116,109 @@ TEST (realtime_playback_matches_the_offline_render)
     // 끝에 닿으면 멈춘다
     CHECK (! player.isPlaying());
     CHECK_EQ (player.position(), player.length());
+}
+
+// 재생 버퍼: 콜백마다 뒤 스레드가 그만큼 만들어 둘 때까지 기다렸다 꺼낸다 (시험이 실제 시간보다 빨리 부른다)
+juce::AudioBuffer<float> pullAhead (RealtimePlayer& p, double seconds, int callbackSize = 300)
+{
+    const int total = (int) std::llround (seconds * kRate);
+    juce::AudioBuffer<float> out (2, total);
+    out.clear();
+    for (int done = 0; done < total;)
+    {
+        const int n = std::min (callbackSize, total - done);
+        for (int waited = 0; p.renderAhead() && p.aheadSamples() < n && waited < 5000; ++waited)
+            std::this_thread::sleep_for (std::chrono::milliseconds (1));
+        float* ptrs[2] = { out.getWritePointer (0, done), out.getWritePointer (1, done) };
+        p.process (ptrs, 2, n);
+        done += n;
+    }
+    return out;
+}
+
+double maxDifference (const juce::AudioBuffer<float>& live, const juce::AudioBuffer<float>& reference, int liveFrom, int referenceFrom, int count)
+{
+    double d = 0.0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < count; ++i)
+            d = std::max (d, (double) std::abs (live.getSample (ch, liveFrom + i) - reference.getSample (ch, referenceFrom + i)));
+    return d;
+}
+
+TEST (realtime_render_ahead_matches_the_offline_render)
+{
+    const auto c = composition (mixJson);
+    const auto reference = offline (c, "rt_ahead_reference.wav");
+    auto o = playerOptions();
+    o.aheadSeconds = 0.1;
+    RealtimePlayer player (c, o);
+    CHECK (! player.renderAhead());   // 첫 콜백은 오디오 스레드가 만들고 넘긴다
+    player.play();
+    const auto live = pullAhead (player, (double) reference.getNumSamples() / kRate);
+    CHECK (player.renderAhead());
+    CHECK (rms (reference, 0.2, 2.0) > 0.01f);
+    CHECK (maxDifference (live, reference, 0, 0, reference.getNumSamples()) < 1.0e-5);
+    CHECK_EQ (player.position(), player.length());
+    CHECK_EQ (player.dropouts(), 0);
+}
+
+TEST (realtime_render_ahead_seek_and_stop_act_on_what_is_heard)
+{
+    // 0~1박과 6~7박에 음. 재생 버퍼가 0.3초 앞서 만들어도 위치는 들린 자리이고, 멈추면 그 자리에 남는다
+    const auto c = composition (R"({ "tempo": 60, "render": { "tailSeconds": 1 },
+      "tracks": [ { "name": "Keys", "instrument": "synth.piano", "notes": [
+        { "pitch": "A4", "startBeat": 0, "durationBeat": 1, "velocity": 90 }, { "pitch": "C5", "startBeat": 6, "durationBeat": 1, "velocity": 90 } ] } ] })");
+    const auto reference = offline (c, "rt_ahead_seek_reference.wav");
+    auto o = playerOptions();
+    o.aheadSeconds = 0.3;
+    RealtimePlayer player (c, o);
+    player.play();
+    pullAhead (player, 1.5);
+    CHECK (std::abs ((double) player.position() / kRate - 1.5) < 0.001);
+    // 위치를 옮기면 쌓인 소리를 버린다: 첫 64 샘플의 페이드인 뒤는 오프라인과 같다
+    player.seekSeconds (5.0);
+    CHECK_EQ (player.position(), (int64_t) (5.0 * kRate));
+    // 다시 시작할 때는 버퍼가 반쯤 찬 뒤에 내보낸다
+    for (int waited = 0; player.aheadSamples() < (int) (0.15 * kRate) && waited < 5000; ++waited)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    const auto live = pullAhead (player, 2.0);
+    CHECK (rms (live, 1.05, 1.5) > 0.01f);   // 6초의 음
+    CHECK (maxDifference (live, reference, 64, (int) (5.0 * kRate) + 64, live.getNumSamples() - 64) < 1.0e-5);
+    CHECK (std::abs ((double) player.position() / kRate - 7.0) < 0.001);
+    // 멈추면 앞서 만든 0.3초를 버리고 들린 자리 (7초) 에 남는다
+    player.stop();
+    CHECK (std::abs ((double) player.position() / kRate - 7.0) < 0.001);
+    pullAhead (player, 1.0);
+    CHECK (std::abs ((double) player.position() / kRate - 7.0) < 0.001);
+    CHECK_EQ (player.dropouts(), 0);
+}
+
+TEST (realtime_render_ahead_turns_off_and_continues_where_it_was_heard)
+{
+    const auto c = composition (R"({ "tempo": 60, "render": { "tailSeconds": 1 },
+      "tracks": [ { "name": "Keys", "instrument": "synth.piano", "notes": [
+        { "pitch": "A4", "startBeat": 0, "durationBeat": 0.5, "velocity": 90 }, { "pitch": "C5", "startBeat": 4, "durationBeat": 1, "velocity": 90 } ] } ] })");
+    const auto reference = offline (c, "rt_ahead_off_reference.wav");
+    auto o = playerOptions();
+    o.aheadSeconds = 0.3;
+    RealtimePlayer player (c, o);
+    player.play();
+    pullAhead (player, 2.0);
+    CHECK (player.renderAhead());
+    player.setRenderAhead (false);   // 녹음을 시작한다
+    for (int waited = 0; player.renderAhead() && waited < 5000; ++waited)
+        std::this_thread::sleep_for (std::chrono::milliseconds (1));
+    const auto live = pull (player, 3.0);   // 돌려받은 뒤에는 오디오 스레드가 바로 만든다
+    CHECK (! player.renderAhead());
+    CHECK_EQ (player.aheadSamples(), 0);
+    // 들린 2초에서 이었다 (앞서 만든 0.3초를 건너뛰지 않았다): 4초의 음이 오프라인과 같은 자리
+    CHECK (std::abs ((double) player.position() / kRate - 5.0) < 0.01);
+    CHECK (maxDifference (live, reference, (int) (1.9 * kRate), (int) (3.9 * kRate), (int) (1.0 * kRate)) < 1.0e-5);
+    CHECK (rms (live, 2.05, 2.5) > 0.01f);
+    // 다시 켜면 다음 콜백부터 뒤 스레드가 잇는다
+    player.setRenderAhead (true);
+    pullAhead (player, 0.1);
+    CHECK (player.renderAhead());
 }
 
 TEST (realtime_seek_continues_from_the_new_position)

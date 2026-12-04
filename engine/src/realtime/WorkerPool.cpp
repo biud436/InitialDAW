@@ -3,6 +3,9 @@
 #include <algorithm>
 
 #if defined(__APPLE__)
+ #include <mach/mach.h>
+ #include <mach/mach_time.h>
+ #include <mach/thread_policy.h>
  #include <pthread.h>
 #endif
 
@@ -15,11 +18,33 @@ int WorkerPool::defaultWorkers()
     return std::clamp (cores - 1, 0, 8);
 }
 
-WorkerPool::WorkerPool (int workers)
+bool WorkerPool::makeCurrentThreadRealtime (double periodSeconds)
+{
+   #if defined(__APPLE__)
+    if (periodSeconds <= 0.0)
+        return false;
+    mach_timebase_info_data_t timebase {};
+    mach_timebase_info (&timebase);
+    const double ticksPerSecond = 1.0e9 * (double) timebase.denom / (double) timebase.numer;
+    const double period = std::min (periodSeconds, 0.1);
+    thread_time_constraint_policy_data_t policy {};
+    policy.period = (uint32_t) (period * ticksPerSecond);
+    policy.computation = (uint32_t) (0.5 * period * ticksPerSecond);
+    policy.constraint = (uint32_t) (period * ticksPerSecond);
+    policy.preemptible = 1;
+    return thread_policy_set (pthread_mach_thread_np (pthread_self()), THREAD_TIME_CONSTRAINT_POLICY, (thread_policy_t) &policy,
+                              THREAD_TIME_CONSTRAINT_POLICY_COUNT) == KERN_SUCCESS;
+   #else
+    (void) periodSeconds;
+    return false;
+   #endif
+}
+
+WorkerPool::WorkerPool (int workers, double periodSeconds)
 {
     workers = std::clamp (workers, 0, 32);
     for (int i = 0; i < workers; ++i)
-        threads_.emplace_back ([this] { loop(); });
+        threads_.emplace_back ([this, periodSeconds] { loop (periodSeconds); });
 }
 
 WorkerPool::~WorkerPool()
@@ -30,10 +55,11 @@ WorkerPool::~WorkerPool()
         t.join();
 }
 
-void WorkerPool::loop()
+void WorkerPool::loop (double periodSeconds)
 {
    #if defined(__APPLE__)
-    pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);   // 오디오 스레드를 기다리게 하지 않도록 높은 우선순위
+    if (! makeCurrentThreadRealtime (periodSeconds))
+        pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);   // 오디오 스레드를 기다리게 하지 않도록 높은 우선순위
    #endif
     for (;;)
     {
