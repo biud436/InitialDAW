@@ -221,6 +221,58 @@ TEST (realtime_render_ahead_turns_off_and_continues_where_it_was_heard)
     CHECK (player.renderAhead());
 }
 
+// 트랙 지연: 음과 곡선이 함께 옮겨진다 (CC11 이 0 에서 127 로 뛰는 박에 음이 있다. 곡선이 그대로면 당긴 음은 닫힌 채다)
+const char* delayJson = R"({ "tempo": 120, "render": { "tailSeconds": 1 },
+  "tracks": [ { "name": "Pad", "instrument": "synth.pad", DELAY
+    "cc11": [ { "beat": 0, "value": 0, "curve": "step" }, { "beat": 2, "value": 127, "curve": "step" }, { "beat": 6, "value": 127 } ],
+    "notes": [ { "pitch": "A3", "startBeat": 2, "durationBeat": 2, "velocity": 90 } ] } ] })";
+
+Composition delayed (const std::string& field)
+{
+    std::string json = delayJson;
+    json.replace (json.find ("DELAY"), 5, field);
+    return composition (json);
+}
+
+double firstSoundSeconds (const juce::AudioBuffer<float>& b)
+{
+    for (int i = 0; i < b.getNumSamples(); ++i)
+        if (std::abs (b.getSample (0, i)) > 1.0e-5f)   // 패드는 천천히 차오른다: 처음 소리
+            return i / kRate;
+    return -1.0;
+}
+
+TEST (track_delay_moves_notes_and_their_curves)
+{
+    const auto plain = offline (delayed (""), "delay_plain.wav");
+    const auto early = offline (delayed (R"("delayMs": -250,)"), "delay_early.wav");
+    const auto late = offline (delayed (R"("delayMs": 120,)"), "delay_late.wav");
+    CHECK (std::abs (firstSoundSeconds (plain) - 1.0) < 0.01);
+    CHECK (std::abs (firstSoundSeconds (early) - 0.75) < 0.01);   // 곡선도 0.25초 먼저 열렸다
+    CHECK (std::abs (firstSoundSeconds (late) - 1.12) < 0.01);
+    CHECK (late.getNumSamples() >= plain.getNumSamples());        // 늦춘 음이 곡 끝에서 잘리지 않는다
+    CHECK_EQ (delayed (R"("delayMs": -250,)").tracks[0].delayMs, -250.0);
+
+    // 실시간 재생도 같다
+    const auto c = delayed (R"("delayMs": -250,)");
+    RealtimePlayer player (c, playerOptions());
+    player.play();
+    const auto live = pull (player, (double) early.getNumSamples() / kRate);
+    double maxDiff = 0.0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < early.getNumSamples(); ++i)
+            maxDiff = std::max (maxDiff, (double) std::abs (live.getSample (ch, i) - early.getSample (ch, i)));
+    CHECK (maxDiff < 1.0e-5);
+
+    // 지연만 바꾼 편집은 트랙을 바꿔 끼운다 (새로 만든 재생기와 같다)
+    RealtimePlayer updated (delayed (""), playerOptions());
+    updated.updateTrack (0, c.tracks[0]);
+    updated.play();
+    const auto swapped = pull (updated, (double) early.getNumSamples() / kRate);
+    CHECK (std::abs (firstSoundSeconds (swapped) - 0.75) < 0.01);
+    CHECK (! mrtest::parse (std::string (delayJson).replace (std::string (delayJson).find ("DELAY"), 5, R"("delayMs": -1500,)")).composition.has_value());
+}
+
 TEST (realtime_seek_continues_from_the_new_position)
 {
     // 0~1박과 6~7박에 음, 그 사이는 조용하다. 5초로 옮기면 6초의 음이 오프라인과 같은 자리에서 울린다.

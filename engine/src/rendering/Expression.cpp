@@ -12,6 +12,7 @@ void ExpressionStage::configure (const TrackSpec& track, const InstrumentProfile
 {
     tempo_ = &tempo;
     sampleRate_ = sampleRate;
+    delaySamples_ = (int64_t) std::llround (track.delayMs / 1000.0 * sampleRate);
     spec_ = profile.dynamics;
     brightness_ = spec_.brightnessLowHz.has_value() && spec_.brightnessHighHz.has_value();
     for (const auto& [id, lane] : track.automation)
@@ -32,7 +33,7 @@ void ExpressionStage::configure (const TrackSpec& track, const InstrumentProfile
 
 ExpressionStage::Gains ExpressionStage::valuesAt (int64_t sample) const
 {
-    const double beat = tempo_->beatAt (std::max<int64_t> (0, sample) / sampleRate_);
+    const double beat = tempo_->beatAt (std::max<int64_t> (0, sample - delaySamples_) / sampleRate_);
     double gain = 1.0;
     for (const auto* lane : gainLanes_)
     {

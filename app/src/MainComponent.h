@@ -573,9 +573,14 @@ private:
     std::optional<SampleTarget> prepareSampleTarget (const juce::File& audio, const juce::String& suffix, juce::String& error);
     juce::var withInlineInstrument (const juce::var& root, const SampleTarget& target, const juce::String& description) const;   // 입력 모니터링 중인 트랙 (이름으로: 순서가 바뀌어도 따라간다)
     void applyInputMonitor();
-    void applyRenderAhead (bool waitForAudioThread = false);   // 녹음과 입력 모니터링이 아니면 재생 버퍼를 켠다
+    void applyRenderAhead (bool waitForAudioThread = false);
+    void showTrackDelayDialog (std::vector<size_t> tracks, double current);
+public:
+    bool setTrackDelay (const std::vector<size_t>& tracks, double ms);   // 트랙 지연 (ms, 편집 하나). --edit-test 도 부른다
+private:   // 녹음과 입력 모니터링이 아니면 재생 버퍼를 켠다
     void showFolderMenu (const std::string& folder);
     std::unique_ptr<juce::AlertWindow> folderDialog_;
+    std::unique_ptr<juce::AlertWindow> delayDialog_;
 };
 
 } // namespace daw

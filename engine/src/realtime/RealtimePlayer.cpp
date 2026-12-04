@@ -199,7 +199,7 @@ bool samePerformance (const PerformanceSettings& a, const PerformanceSettings& b
 // 연주 처리한 이벤트와 표현 단계를 바꾸는 부분
 bool sameContent (const TrackSpec& a, const TrackSpec& b)
 {
-    return a.articulation == b.articulation && a.transpose == b.transpose && sameNotes (a.notes, b.notes) && sameLanes (a.automation, b.automation)
+    return a.articulation == b.articulation && a.transpose == b.transpose && a.delayMs == b.delayMs && sameNotes (a.notes, b.notes) && sameLanes (a.automation, b.automation)
            && samePerformance (a.performance, b.performance) && a.clips == b.clips;
 }
 
@@ -486,6 +486,7 @@ void RealtimePlayer::updateTrack (size_t index, const TrackSpec& track)
     spec.automation = track.automation;
     spec.articulation = track.articulation;
     spec.transpose = track.transpose;
+    spec.delayMs = track.delayMs;
     spec.performance = track.performance;
     updateLength();
     t.content.post (std::move (content));   // 아직 바꿔 끼우지 않은 앞의 내용은 버린다

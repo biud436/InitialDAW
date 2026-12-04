@@ -34,6 +34,7 @@ private:
 
     const TempoMap* tempo_ = nullptr;
     double sampleRate_ = 48000.0;
+    int64_t delaySamples_ = 0;   // 트랙 지연: 곡선도 음과 함께 옮긴다
     std::vector<const AutomationLane*> gainLanes_;
     const AutomationLane* dynamics_ = nullptr;
     const AutomationLane* pan_ = nullptr;

@@ -136,6 +136,12 @@ The structure of a song is edited in the track view, and every change is one edi
   strip becomes the folder's fader and effects. Any track can also send its output to a bus instead of the master with the
   header's Output menu (`"output": "Drums"`, a subgroup); renaming or deleting the bus follows. Folders are `"folder": "Drums"`
   on the tracks and never change the sound.
+- **Track delay.** A header's Track delay... moves the track's notes and controllers by a number of milliseconds (negative:
+  earlier, -1000 to 1000; `"delayMs": -200` on the track), one edit for every selected track. Use it to line up instruments
+  whose sound rises slowly: sample libraries' long notes are heard 200 ms or more after the note starts, so against drums that
+  sound at once they lag; a negative delay plays the whole track earlier without changing where the notes are written. The
+  engine's own controller curves (CC11 handled by the engine) move with the notes; effect and mixer curves do not. Audio clips
+  are not moved.
 - **VCA.** "+ VCA" in the mixer adds a VCA strip (name, fader, mute, member count); a track's or bus's name menu > VCA puts
   the channel in it or makes a new one. No audio passes through a VCA: its gain, and its gain curve, are added to the faders
   of its members, and its mute mutes them, while each member keeps its own fader (`"vcas": [{ "name": "Strings", "gainDb": -4 }]`

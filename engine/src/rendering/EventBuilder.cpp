@@ -175,6 +175,11 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         }
     }
 
+    // 트랙 지연: 모든 이벤트를 같은 만큼 옮긴다 (곡의 처음보다 앞은 처음에)
+    if (const int64_t delay = toSample (ctx.track.delayMs / 1000.0); delay != 0)
+        for (auto& e : events)
+            e.sample = std::max<int64_t> (0, e.sample + delay);
+
     std::sort (events.begin(), events.end(), [] (const ScheduledEvent& a, const ScheduledEvent& b)
     {
         if (a.sample != b.sample) return a.sample < b.sample;

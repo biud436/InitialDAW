@@ -2623,6 +2623,10 @@ private:
         expect (view.moveTrack (2, 0) && view.inputMonitorTrack() == 0, "monitoring follows the track when it moves");
         expect (view.deleteTrack (0) && view.inputMonitorTrack() == -1, "deleting the track turns monitoring off");
         expect (view.setInputMonitoring (1, true) && view.setInputMonitoring (1, false) && view.inputMonitorTrack() == -1, "and it turns off");
+        // 트랙 지연: 편집 하나로 곡에 적히고 실행 취소로 돌아온다
+        expect (view.setTrackDelay ({ 0 }, -150.4) && view.project().composition().tracks[0].delayMs == -150.0, "a track delay is written in whole milliseconds");
+        view.project().undoManager().undo();
+        expect (view.project().composition().tracks[0].delayMs == 0.0, "undo removes the track delay");
     }
 
     // 마스터 분석: 사인파(B5, 987.8 Hz)를 재생기로 돌려 스펙트럼의 봉우리 자리와 라우드니스 값을 본다

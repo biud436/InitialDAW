@@ -379,6 +379,12 @@
           "minimum": -48,
           "maximum": 48
         },
+        "delayMs": {
+          "type": "number",
+          "minimum": -1000,
+          "maximum": 1000,
+          "description": "track delay: notes and controllers sound this many milliseconds later (negative: earlier), to line up instruments whose sound rises slowly; audio clips are not moved"
+        },
         "output": { "type": "string", "description": "the bus that receives the track after its fader instead of the master (a subgroup)" },
         "folder": { "type": "string", "description": "the track view folder; never changes the sound" },
         "scorePart": { "type": "string", "description": "tracks with the same scorePart are notated as one part with one staff per track, in track order (the two hands of a piano); never changes the sound" },

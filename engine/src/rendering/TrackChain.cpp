@@ -125,7 +125,7 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
     PerformanceContext pctx { tempo, c.barBeats(), spec.name, spec.transpose + def.transpose, &def.profile, spec.articulation, &def.keymap, &meters };
     const auto performed = perform (spec.notes, perf, pctx);
     for (const auto& n : performed)
-        content->lastNoteEndSec = std::max (content->lastNoteEndSec, n.endSec);
+        content->lastNoteEndSec = std::max (content->lastNoteEndSec, n.endSec + std::max (0.0, spec.delayMs / 1000.0));
     content->notes = performed.size();
     if (def.type == "audio")
         for (const auto& clip : spec.clips)

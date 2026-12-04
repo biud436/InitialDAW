@@ -1251,6 +1251,9 @@ void MainComponent::showTrackMenu (size_t track)
         folders.addItem (juce::String::fromUTF8 ("폴더에서 빼기"), canEdit, false, [this, targets] { setTrackFolder (targets, {}); });
     }
     m.addSubMenu (juce::String::fromUTF8 ("폴더"), folders);
+    if (spec.instrument != "audio")
+        m.addItem (juce::String::fromUTF8 ("트랙 지연") + (spec.delayMs != 0.0 ? " (" + juce::String (spec.delayMs, 0) + " ms)" : juce::String()) + "...", canEdit, spec.delayMs != 0.0,
+                   [this, targets, current = spec.delayMs] { showTrackDelayDialog (targets, current); });
     m.addSeparator();
     m.addItem (juce::String::fromUTF8 ("악기 창 열기"), isPlugin, false, [this, track] { openInstrumentWindow (track); });
     juce::PopupMenu instruments;
@@ -1511,6 +1514,51 @@ void MainComponent::showFolderMenu (const std::string& folder)
     m.addSeparator();
     m.addItem (juce::String::fromUTF8 ("폴더 풀기 (트랙은 그대로)"), [this, tracks] { setTrackFolder (tracks, {}); });
     m.showMenuAsync (juce::PopupMenu::Options());
+}
+
+void MainComponent::showTrackDelayDialog (std::vector<size_t> tracks, double current)
+{
+    delayDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("트랙 지연"),
+                                                         juce::String::fromUTF8 ("음과 컨트롤러를 옮길 ms (음수면 당긴다, -1000~1000). 소리가 늦게 올라오는 악기를 박에 맞춥니다."),
+                                                         juce::MessageBoxIconType::NoIcon, this);
+    delayDialog_->addTextEditor ("ms", juce::String (current, 0));
+    delayDialog_->addButton (juce::String::fromUTF8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    delayDialog_->addButton (juce::String::fromUTF8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    delayDialog_->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), tracks] (int result)
+    {
+        if (safe == nullptr || safe->delayDialog_ == nullptr)
+            return;
+        const auto text = safe->delayDialog_->getTextEditorContents ("ms").trim();
+        safe->delayDialog_.reset();
+        if (result == 1)
+            safe->setTrackDelay (tracks, text.getDoubleValue());
+    }));
+}
+
+bool MainComponent::setTrackDelay (const std::vector<size_t>& tracks, double ms)
+{
+    ms = std::round (juce::jlimit (-1000.0, 1000.0, ms));
+    std::vector<Project::Change> changes;
+    for (const size_t t : tracks)
+    {
+        if (t >= project_.trackCount())
+            continue;
+        auto json = project_.trackJson (t);
+        if (ms == 0.0)
+            json.getDynamicObject()->removeProperty ("delayMs");
+        else
+            json.getDynamicObject()->setProperty ("delayMs", ms);
+        changes.push_back ({ (int) t, {}, json });
+    }
+    juce::String error;
+    if (changes.empty() || ! project_.edit (changes, juce::String::fromUTF8 ("트랙 지연 ") + juce::String (ms, 0) + " ms", error))
+    {
+        if (error.isNotEmpty())
+            setStatus (juce::String::fromUTF8 ("트랙 지연을 바꾸지 못했습니다: ") + error, true);
+        return false;
+    }
+    setStatus (juce::String::fromUTF8 ("트랙 지연: ") + juce::String (ms, 0) + " ms (" + juce::String ((int) changes.size()) + juce::String::fromUTF8 ("트랙)"));
+    return true;
 }
 
 void MainComponent::setMidiLearn (bool on)

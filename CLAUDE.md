@@ -117,6 +117,7 @@ build/engine/music-render video-info promo.mp4; build/engine/music-render video-
   재생기에 넘기는 바뀜(apply, updateTrack, 들려주기, 트랜스포트)은 뒤 스레드가 다음 블록에서 받는다. `position()`, `isPlaying()`, `playingRange()` 는 들리는 소리를
   따른다 (꺼낸 블록의 곡 위치). 멈추기와 위치 옮기기는 세대를 올려 쌓인 블록을 버리고 64 샘플에 걸쳐 잇는다. 입력을 쓰는 녹음과 입력 모니터링은
   `setRenderAhead(false)` 로 오디오 스레드가 다시 만든다 (다음 콜백에서 들린 자리부터).
+- 트랙 지연(`delayMs`)은 그 트랙의 MIDI 이벤트 (`buildTrackEvents`) 와 엔진이 처리하는 곡선 (`ExpressionStage`) 을 같은 만큼 옮긴다. 효과와 믹서의 곡선, 오디오 클립은 옮기지 않는다.
 - 재생과 내보내기는 같은 트랙 사슬(`buildTrackChain`)을 지난다. 실시간 결과가 오프라인 렌더와 같다는 시험(`test_realtime.cpp`)을 깨지 않는다.
   편집한 트랙은 `RealtimePlayer::updateTrack` 으로 악기를 다시 읽지 않고 바꿔 끼운다 (바꿔 낀 결과도 새로 만든 재생기와 샘플 단위로 같아야 한다).
 - 엔진에 없는 것을 앱에서 흉내 내지 않는다. 엔진을 먼저 넓히고 앱을 그 위에 올린다.
