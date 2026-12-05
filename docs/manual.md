@@ -149,6 +149,12 @@ The structure of a song is edited in the track view, and every change is one edi
   measures how late each articulation is heard: it renders a legato phrase on the beat and reads the pitch change for
   sustained sounds (after subtracting the transcription's own lateness, measured on a sine) and the envelope for sounds that
   die away (short and pizzicato notes), then writes a table such as `engine/instruments/calibration/bbc-delays.json`.
+  A track's articulation delay can also be a table per key (`"articulationDelayMs": { "short": { "36": -28, "37": -93, "48": -20 } }`,
+  MIDI note numbers; a key missing from the table takes the nearest key's value). Instruments whose recorded zones rise at very
+  different speeds (BBC Discover's short strings: 13 to 127 ms on the celli) scatter a fast riff around the beat with one value.
+  `measure-onsets.py --per-key` plays each key of the articulations that die away on its own, measures when it reaches
+  `--threshold` dB (default -9) below its peak, and writes the table under `keys`. Half the peak (-6 dB) comes 20 to 40 ms
+  earlier than the attack the ear takes as the beat.
 - **VCA.** "+ VCA" in the mixer adds a VCA strip (name, fader, mute, member count); a track's or bus's name menu > VCA puts
   the channel in it or makes a new one. No audio passes through a VCA: its gain, and its gain curve, are added to the faders
   of its members, and its mute mutes them, while each member keeps its own fader (`"vcas": [{ "name": "Strings", "gainDb": -4 }]`

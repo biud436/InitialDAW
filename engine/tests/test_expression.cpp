@@ -252,6 +252,19 @@ TEST (articulation_delays_move_their_notes_and_the_keyswitch_follows)
         CHECK_EQ (on[60], (int64_t) (1.0 * 48000 - 0.12 * 48000));     // 트랙이 덮은 short -100 과 트랙 지연 -20
         CHECK_EQ (on[62], (int64_t) (1.125 * 48000 - 0.27 * 48000));
     }
+    {
+        // 건반마다의 표: 60 은 표의 값, 62 는 표에 없어 가장 가까운 건반 (63) 의 값
+        auto [on, off, order] = onsets (R"("articulationDelayMs": { "short": { "60": -10, "63": -40 }, "long": { "50": -100, "70": -300 } },)");
+        CHECK_EQ (on[60], (int64_t) (1.0 * 48000 - 0.01 * 48000));
+        CHECK_EQ (on[62], (int64_t) (1.125 * 48000 - 0.3 * 48000));     // long 의 62 는 70 이 더 가깝다 (12 대 8)
+        CHECK_EQ (off[60] - on[60], (int64_t) (0.25 * 48000));          // 길이는 그대로
+    }
+    {
+        // 건반 번호가 아닌 열쇠는 오류
+        const auto bad = mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "K", "instrument": "dl",
+            "articulationDelayMs": { "short": { "C4": -10 } }, "notes": [] } ] })");
+        CHECK (! bad.diagnostics.ok());
+    }
     // 악기에 없는 아티큘레이션 이름은 경고한다
     auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "K", "instrument": "dl", "articulationDelayMs": { "legato": -100 },
         "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 80 } ] } ] })");

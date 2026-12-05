@@ -14,6 +14,10 @@
   tools/measure-onsets.py grand-piano                                    # 플러그인이 아닌 악기
 
 --output 이 있으면 그 JSON 의 "presets" 에 --key (없으면 악기 이름) 로 아티큘레이션마다 늦음과 권하는 지연 (부호를 바꾼 값) 을 더한다.
+
+--per-key 는 금방 잦아드는 아티큘레이션을 건반마다 따로 울려 (--low ~ --high, 1초 간격) 봉우리의 --threshold dB (기본 -9) 에 닿는 때를 재고,
+권하는 건반마다의 지연을 "keys" 로 더한다 (트랙의 articulationDelayMs 에 { "short": { "36": -13, ... } } 로 쓴다). 녹음 구역마다 올라오는 때가 크게 다른
+악기 (BBC Discover 의 짧은 활: 첼로 13~127 ms) 는 한 값으로 맞추면 리프가 박 둘레로 흩어진다. 봉우리의 절반 (-6 dB) 은 귀가 박으로 듣는 어택보다 이르다.
 """
 import argparse
 import json
@@ -62,6 +66,8 @@ def song(instrument, articulations, shift, state, definition=None):
             notes.append(n)
     track = {"name": "M", "instrument": instrument, "notes": notes, "cc11": [{"beat": 0, "value": 127}],
              "performance": {"timingHumanizeMs": 0, "velocityHumanize": 0, "noteLengthHumanize": 0}}
+    if any(articulations):                                                # 악기 정의의 아티큘레이션 지연 없이 잰다 (있으면 남은 차이만 잰다)
+        track["articulationDelayMs"] = {a: 0 for a in articulations if a}
     if state:
         track["plugin"] = {"state": state}
     c = {"title": "onsets", "tempo": 100, "timeSignature": [4, 4], "render": {"tailSeconds": 2},
@@ -118,6 +124,38 @@ def envelope_onsets(wav, starts):
     return result
 
 
+def per_key(instrument, art, low, high, state, threshold, folder):
+    """건반마다 따로 울린 짧은 음이 봉우리의 threshold dB 에 닿는 때 (켠 뒤 ms)"""
+    import struct
+    import numpy as np
+    notes = [{"pitch": p, "startBeat": 2.0 + 2.0 * k, "durationBeat": 0.4, "velocity": 88, "articulation": art} for k, p in enumerate(range(low, high + 1))]
+    track = {"name": "K", "instrument": instrument, "notes": notes, "articulationDelayMs": {art: 0},
+             "performance": {"timingHumanizeMs": 0, "velocityHumanize": 0, "noteLengthHumanize": 0}}
+    if state:
+        track["plugin"] = {"state": state}
+    wav = render({"title": "keys", "tempo": 120, "timeSignature": [4, 4], "render": {"tailSeconds": 1}, "tracks": [track]}, folder, "keys_" + art)
+    data = open(wav, "rb").read()
+    i, ch, sr, x = 12, 2, 48000, None
+    while i < len(data):
+        cid, size = data[i:i + 4], struct.unpack("<I", data[i + 4:i + 8])[0]
+        if cid == b"fmt ":
+            ch, sr = struct.unpack("<HI", data[i + 10:i + 16])
+        if cid == b"data":
+            x = np.frombuffer(data[i + 8:i + 8 + size], dtype=np.float32).reshape(-1, ch).mean(axis=1).astype(np.float64)
+            break
+        i += 8 + size + (size & 1)
+    w = int(0.003 * sr)
+    env = np.sqrt(np.convolve(x * x, np.ones(w) / w, "same")) + 1e-12
+    out = {}
+    for k, p in enumerate(range(low, high + 1)):
+        a = int((2.0 + 2.0 * k) * 0.5 * sr)
+        seg = env[a:a + int(0.4 * sr)]
+        if len(seg) < 100 or seg.max() < 1e-4:
+            continue                                                       # 소리가 없는 건반
+        out[str(p)] = round(float(np.argmax(seg >= seg.max() * 10 ** (threshold / 20)) / sr * 1000), 1)
+    return out
+
+
 def render(c, folder, name):
     path = os.path.join(folder, name + ".json")
     with open(path, "w") as f:
@@ -136,6 +174,8 @@ def main():
     ap.add_argument("--high", type=int, default=84, help="음역의 가장 높은 건반")
     ap.add_argument("--output", help="결과를 더할 JSON")
     ap.add_argument("--key", help="--output 에 쓸 이름 (없으면 악기 이름)")
+    ap.add_argument("--per-key", action="store_true", help="금방 잦아드는 아티큘레이션을 건반마다 재서 keys 로 더한다")
+    ap.add_argument("--threshold", type=float, default=-9.0, help="--per-key 가 재는 봉우리 아래의 dB")
     args = ap.parse_args()
 
     state = None
@@ -150,6 +190,11 @@ def main():
         wav = render(c, folder, "m")
         lags = heard_lags(wav, starts, shift)
         envs = envelope_onsets(wav, starts)
+        keyed = {}
+        if args.per_key:
+            for art in args.articulations:
+                if art and any(k in art.lower() for k in ("short", "pizz", "stacc", "spicc")):
+                    keyed[art] = per_key(args.instrument, art, args.low, args.high, state, args.threshold, folder)
     rows = {}
     for art, r, e in zip(args.articulations, lags, envs):
         detached = any(k in (art or "").lower() for k in ("short", "pizz", "stacc", "spicc")) if art else e["decaying"]
@@ -161,6 +206,11 @@ def main():
             how = "pitch"
         rows[art or "default"] = {"heardMs": med, "quartilesMs": quart, "measuredBy": how, "found": r["found"],
                                   "delayMs": None if med is None else -med}
+        if keyed.get(art):
+            rows[art]["keys"] = {k: -v for k, v in keyed[art].items()}
+            rows[art]["keysThresholdDb"] = args.threshold
+            v = sorted(keyed[art].values())
+            print(f"  건반마다 ({len(v)}): {v[0]}~{v[-1]} ms, 가운데 {v[len(v) // 2]} ms (봉우리의 {args.threshold:g} dB)")
         print(f"{args.key or args.instrument} {art or 'default'}: 늦음 {med} ms (사분위 {quart}, {'크기 곡선' if how == 'envelope' else '받아 적기'}), 음 {r['found']}/12")
     if args.output:
         table = json.load(open(args.output)) if os.path.exists(args.output) else {

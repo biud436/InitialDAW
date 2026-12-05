@@ -98,7 +98,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     {
         double ms = 0.0;
         if (auto it = ctx.track.articulationDelayMs.find (n.articulation); it != ctx.track.articulationDelayMs.end())
-            ms = it->second;
+            ms = it->second.at (n.pitch);
         else if (auto a = profile.articulations.find (n.articulation); a != profile.articulations.end())
             ms = a->second.delayMs;
         if (ms != 0.0)

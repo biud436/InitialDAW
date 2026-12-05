@@ -118,7 +118,8 @@ build/engine/music-render video-info promo.mp4; build/engine/music-render video-
   따른다 (꺼낸 블록의 곡 위치). 멈추기와 위치 옮기기는 세대를 올려 쌓인 블록을 버리고 64 샘플에 걸쳐 잇는다. 입력을 쓰는 녹음과 입력 모니터링은
   `setRenderAhead(false)` 로 오디오 스레드가 다시 만든다 (다음 콜백에서 들린 자리부터).
 - 트랙 지연(`delayMs`)은 그 트랙의 MIDI 이벤트 (`buildTrackEvents`) 와 엔진이 처리하는 곡선 (`ExpressionStage`) 을 같은 만큼 옮긴다. 효과와 믹서의 곡선, 오디오 클립은 옮기지 않는다.
-  아티큘레이션 지연 (악기 정의의 `articulations.<이름>.delayMs`, 트랙의 `articulationDelayMs` 가 덮는다) 은 그 아티큘레이션의 음만 시작과 끝을 함께 옮기고 곡선은 옮기지 않는다.
+  아티큘레이션 지연 (악기 정의의 `articulations.<이름>.delayMs`, 트랙의 `articulationDelayMs` 가 덮는다, 트랙의 값은 한 값이나 건반마다의 표 `ArticulationDelay`) 은
+  그 아티큘레이션의 음만 시작과 끝을 함께 옮기고 곡선은 옮기지 않는다.
   옮긴 음을 시작 순으로 다시 늘어놓은 뒤 키스위치를 정한다.
 - 재생과 내보내기는 같은 트랙 사슬(`buildTrackChain`)을 지난다. 실시간 결과가 오프라인 렌더와 같다는 시험(`test_realtime.cpp`)을 깨지 않는다.
   편집한 트랙은 `RealtimePlayer::updateTrack` 으로 악기를 다시 읽지 않고 바꿔 끼운다 (바꿔 낀 결과도 새로 만든 재생기와 샘플 단위로 같아야 한다).

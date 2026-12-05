@@ -387,8 +387,15 @@
         },
         "articulationDelayMs": {
           "type": "object",
-          "additionalProperties": { "type": "number", "minimum": -1000, "maximum": 1000 },
-          "description": "per articulation delay in milliseconds for this track's notes, replacing the instrument definition's articulation delayMs (curves follow delayMs only)"
+          "additionalProperties": {
+            "oneOf": [
+              { "type": "number", "minimum": -1000, "maximum": 1000 },
+              { "type": "object", "description": "per key: MIDI note number to milliseconds; a key missing from the table takes the nearest key's value",
+                "propertyNames": { "pattern": "^([0-9]{1,3}|comment)$" },
+                "additionalProperties": { "type": ["number", "string"] } }
+            ]
+          },
+          "description": "per articulation delay in milliseconds for this track's notes, replacing the instrument definition's articulation delayMs (curves follow delayMs only). A value is one number or a table per key"
         },
         "output": { "type": "string", "description": "the bus that receives the track after its fader instead of the master (a subgroup)" },
         "folder": { "type": "string", "description": "the track view folder; never changes the sound" },

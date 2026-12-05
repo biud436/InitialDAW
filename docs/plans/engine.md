@@ -402,6 +402,10 @@ BBC Discover 의 긴 음은 음을 박에 그대로 적어도 새 음이 들리�
 - [x] BBC Discover 의 프리셋 열다섯 (`engine/instruments/calibration/bbc-delays.json`): long 40~290 ms (가운데 185, 첼로 290, 호른 260, 트럼펫 250, 플루트 60, 클라리넷 65),
   short 5~63 (가운데 48, 호른 5, 클라리넷 7), pizzicato 9~103 (가운데 30), tremolo 90~120. 레지스트리의 기본값은 가운데 값 (long -185, short -48, pizzicato -30,
   tremolo -100). 프리셋마다의 값은 트랙의 `articulationDelayMs` 로. 음을 이미 손으로 당긴 곡은 트랙에 0 을 적어 소리를 지킨다
+- [x] 건반마다의 아티큘레이션 지연: 트랙의 `articulationDelayMs` 의 값이 한 값이나 건반마다의 표 (`{ "36": -28, ... }`, 표에 없는 건반은 가장 가까운 건반).
+  BBC 짧은 활은 녹음 구역마다 올라오는 때가 13~127 ms 로 달라, 한 값으로는 빠른 리프가 박 둘레로 -37~+63 ms 흩어졌다. `measure-onsets.py --per-key` 가
+  금방 잦아드는 아티큘레이션을 건반마다 울려 봉우리의 -9 dB 에 닿는 때를 `keys` 로 쓴다 (현 다섯 프리셋의 short 와 pizzicato). 측정이 악기 정의의 지연 없이
+  재도록 고쳤다 (기본 지연을 넣은 뒤로는 남은 차이만 쟀다). 시험 단위 1건 (표의 값, 가장 가까운 건반, 건반 번호가 아닌 열쇠의 오류)
 - 다른 호스트와 견줌: BBC 의 AU 판을 Apple AVAudioEngine 의 오프라인 렌더링 (JUCE 와 이 엔진을 쓰지 않는 작은 Swift 프로그램) 으로 같은 음을 울리면, 이 엔진의 VST3
   렌더와 샘플까지 같다 (차이 -240 dB). 긴 음이 늦게 들리는 것은 플러그인의 소리이고, Spitfire 도 음의 시작 앞부분을 남겨 두고 DAW 의 MIDI 오프셋으로 맞추라고 한다
 

@@ -127,8 +127,8 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
     double latest = std::max (0.0, spec.delayMs);   // 늦춘 음이 곡 끝에서 잘리지 않게 (트랙과 아티큘레이션의 지연 가운데 가장 늦은 것)
     for (const auto& [name, art] : def.profile.articulations)
         latest = std::max (latest, spec.delayMs + art.delayMs);
-    for (const auto& [name, ms] : spec.articulationDelayMs)
-        latest = std::max (latest, spec.delayMs + ms);
+    for (const auto& [name, delay] : spec.articulationDelayMs)
+        latest = std::max (latest, spec.delayMs + delay.latest());
     for (const auto& n : performed)
         content->lastNoteEndSec = std::max (content->lastNoteEndSec, n.endSec + latest / 1000.0);
     content->notes = performed.size();

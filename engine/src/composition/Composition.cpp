@@ -167,6 +167,27 @@ std::optional<int> parseNoteName (const std::string& raw)
 // 파싱
 // ---------------------------------------------------------------------------
 
+double ArticulationDelay::at (int pitch) const
+{
+    if (keys.empty())
+        return ms;
+    const auto hi = keys.lower_bound (pitch);
+    if (hi == keys.end())
+        return std::prev (hi)->second;
+    if (hi->first == pitch || hi == keys.begin())
+        return hi->second;
+    const auto lo = std::prev (hi);
+    return pitch - lo->first <= hi->first - pitch ? lo->second : hi->second;
+}
+
+double ArticulationDelay::latest() const
+{
+    double v = keys.empty() ? ms : keys.begin()->second;
+    for (const auto& [key, value] : keys)
+        v = std::max (v, value);
+    return v;
+}
+
 namespace
 {
 
@@ -399,9 +420,36 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
     {
         ObjectReader dr (*delays, r.pathOf ("articulationDelayMs"), d);
         for (const auto& key : dr.keys())
-            if (key != "comment")
-                if (const auto ms = dr.number (key, true, -1000.0, 1000.0))
-                    t.articulationDelayMs[key] = *ms;
+        {
+            if (key == "comment")
+                continue;
+            const auto* value = dr.get (key);
+            if (value != nullptr && value->isObject())
+            {
+                // 건반마다: { "36": -13, "48": -20 } (MIDI 건반 번호)
+                ObjectReader kr (*value, dr.pathOf (key), d);
+                ArticulationDelay delay;
+                for (const auto& k : kr.keys())
+                {
+                    if (k == "comment")
+                        continue;
+                    const juce::String ks (k);
+                    if (ks.isEmpty() || ! ks.containsOnly ("0123456789") || ks.getIntValue() > 127)
+                    {
+                        kr.known (k);
+                        d.error (kr.pathOf (k), "a per-key delay is keyed by a MIDI note number (0-127)");
+                        continue;
+                    }
+                    if (const auto ms = kr.number (k, true, -1000.0, 1000.0))
+                        delay.keys[ks.getIntValue()] = *ms;
+                }
+                kr.known ("comment");
+                if (! delay.keys.empty())
+                    t.articulationDelayMs[key] = delay;
+            }
+            else if (const auto ms = dr.number (key, true, -1000.0, 1000.0))
+                t.articulationDelayMs[key] = ArticulationDelay { *ms, {} };
+        }
         dr.known ("comment");
     }
     t.output = r.string ("output", false).value_or ("");
