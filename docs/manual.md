@@ -142,6 +142,13 @@ The structure of a song is edited in the track view, and every change is one edi
   sound at once they lag; a negative delay plays the whole track earlier without changing where the notes are written. The
   engine's own controller curves (CC11 handled by the engine) move with the notes; effect and mixer curves do not. Audio clips
   are not moved.
+- **Articulation delay.** An instrument definition can give each articulation its own delay (`"articulations": { "long":
+  { "keyswitch": 0, "delayMs": -200 } }`), and a track can replace it per articulation (`"articulationDelayMs": { "short":
+  -60 }`). Each note moves by its articulation's delay plus the track delay, start and end together, so a long note and a
+  short note written on the same beat are heard together; keyswitches follow the moved order. `tools/measure-onsets.py`
+  measures how late each articulation is heard: it renders a legato phrase on the beat and reads the pitch change for
+  sustained sounds (after subtracting the transcription's own lateness, measured on a sine) and the envelope for sounds that
+  die away (short and pizzicato notes), then writes a table such as `engine/instruments/calibration/bbc-delays.json`.
 - **VCA.** "+ VCA" in the mixer adds a VCA strip (name, fader, mute, member count); a track's or bus's name menu > VCA puts
   the channel in it or makes a new one. No audio passes through a VCA: its gain, and its gain curve, are added to the faders
   of its members, and its mute mutes them, while each member keeps its own fader (`"vcas": [{ "name": "Strings", "gainDb": -4 }]`

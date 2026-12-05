@@ -1216,10 +1216,10 @@
       "plugin": "/Library/Audio/Plug-Ins/VST3/BBC Symphony Orchestra.vst3",
       "loadSeconds": 3,
       "articulations": {
-        "long": { "keyswitch": 0 },
-        "short": { "keyswitch": 1, "comment": "strings: spiccato, brass and woodwinds: staccatissimo" },
-        "pizzicato": { "keyswitch": 2, "comment": "strings only" },
-        "tremolo": { "keyswitch": 3, "comment": "violins, violas and celli" }
+        "long": { "keyswitch": 0, "delayMs": -185 },
+        "short": { "keyswitch": 1, "delayMs": -48, "comment": "strings: spiccato, brass and woodwinds: staccatissimo" },
+        "pizzicato": { "keyswitch": 2, "delayMs": -30, "comment": "strings only" },
+        "tremolo": { "keyswitch": 3, "delayMs": -100, "comment": "violins, violas and celli; the delays are the medians over the presets in calibration/bbc-delays.json (tools/measure-onsets.py), a track's articulationDelayMs gives a preset its own" }
       },
       "defaultArticulation": "long",
       "controllers": {

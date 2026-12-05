@@ -25,6 +25,7 @@ struct ArticulationDef
     double lengthFactor = 1.0;           // 길이 배율 (스타카토 0.4 등)
     int velocityOffset = 0;
     bool legato = false;                 // 음을 겹쳐 잇는다 (performance.legatoOverlapMs, 없으면 40ms)
+    double delayMs = 0.0;                // 이 아티큘레이션의 음을 옮기는 ms (소리가 늦게 올라오면 음수). 트랙의 articulationDelayMs 가 덮는다
 };
 
 // native: MIDI 로 악기에 보낸다. engine: 엔진이 처리한다 (cc7, cc11 = 게인, cc10 = 팬, 다이내믹스 컨트롤러 = 게인과 밝기).

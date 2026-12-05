@@ -124,8 +124,13 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
     const auto meters = c.meters();
     PerformanceContext pctx { tempo, c.barBeats(), spec.name, spec.transpose + def.transpose, &def.profile, spec.articulation, &def.keymap, &meters };
     const auto performed = perform (spec.notes, perf, pctx);
+    double latest = std::max (0.0, spec.delayMs);   // 늦춘 음이 곡 끝에서 잘리지 않게 (트랙과 아티큘레이션의 지연 가운데 가장 늦은 것)
+    for (const auto& [name, art] : def.profile.articulations)
+        latest = std::max (latest, spec.delayMs + art.delayMs);
+    for (const auto& [name, ms] : spec.articulationDelayMs)
+        latest = std::max (latest, spec.delayMs + ms);
     for (const auto& n : performed)
-        content->lastNoteEndSec = std::max (content->lastNoteEndSec, n.endSec + std::max (0.0, spec.delayMs / 1000.0));
+        content->lastNoteEndSec = std::max (content->lastNoteEndSec, n.endSec + latest / 1000.0);
     content->notes = performed.size();
     if (def.type == "audio")
         for (const auto& clip : spec.clips)

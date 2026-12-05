@@ -203,6 +203,63 @@ TEST (keyswitches_are_sent_only_when_the_articulation_changes)
     CHECK_EQ (cc32, 1);
 }
 
+TEST (articulation_delays_move_their_notes_and_the_keyswitch_follows)
+{
+    // long 은 250 ms, short 는 50 ms 당긴다 (악기 정의). 트랙이 short 를 덮고 트랙 지연을 더한다
+    const auto reg = registryFile ("delay_registry.json", R"("dl": { "type": "synth", "preset": "sine",
+        "articulations": { "long": { "keyswitch": 24, "delayMs": -250 }, "short": { "keyswitch": 25, "delayMs": -50 } } })");
+    Registry r;
+    Diagnostics d;
+    r.addFile (reg, d);
+    REQUIRE (d.ok());
+    const auto* def = r.find ("dl");
+    REQUIRE (def != nullptr);
+    CHECK_EQ (def->profile.articulations.at ("long").delayMs, -250.0);
+
+    auto onsets = [&] (const std::string& trackExtra)
+    {
+        auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "K", "instrument": "dl", )" + trackExtra + R"( "notes": [
+            { "pitch": 60, "startBeat": 2, "durationBeat": 0.5, "velocity": 80, "articulation": "short" },
+            { "pitch": 62, "startBeat": 2.25, "durationBeat": 1, "velocity": 80, "articulation": "long" } ] } ] })");
+        const TempoMap tempo (c.tempo);
+        PerformanceContext pctx { tempo, 4.0, "K", 0, &def->profile, {} };
+        const auto performed = perform (c.tracks[0].notes, ResolvedPerformance {}, pctx);
+        const auto events = buildTrackEvents (performed, { tempo, 48000.0, *def, c.tracks[0] });
+        std::map<int, int64_t> on, off;
+        std::vector<int> order;   // 음 켜짐의 차례 (키스위치 포함)
+        for (const auto& e : events)
+        {
+            if (e.message.isNoteOn())
+            {
+                on.emplace (e.message.getNoteNumber(), e.sample);
+                order.push_back (e.message.getNoteNumber());
+            }
+            else if (e.message.isNoteOff())
+                off[e.message.getNoteNumber()] = e.sample;
+        }
+        return std::make_tuple (on, off, order);
+    };
+    {
+        auto [on, off, order] = onsets ("");
+        CHECK_EQ (on[60], (int64_t) (1.0 * 48000 - 0.05 * 48000));     // 1.0초의 short 가 50 ms 먼저
+        CHECK_EQ (on[62], (int64_t) (1.125 * 48000 - 0.25 * 48000));   // 1.125초의 long 이 250 ms 먼저 (short 보다 앞)
+        CHECK_EQ (off[62] - on[62], (int64_t) (0.5 * 48000));         // 길이는 그대로
+        // 옮긴 순서로 키스위치를 보낸다: long(24) 62, short(25) 60
+        CHECK (order == std::vector<int> ({ 24, 62, 25, 60 }));
+    }
+    {
+        auto [on, off, order] = onsets (R"("delayMs": -20, "articulationDelayMs": { "short": -100 },)");
+        CHECK_EQ (on[60], (int64_t) (1.0 * 48000 - 0.12 * 48000));     // 트랙이 덮은 short -100 과 트랙 지연 -20
+        CHECK_EQ (on[62], (int64_t) (1.125 * 48000 - 0.27 * 48000));
+    }
+    // 악기에 없는 아티큘레이션 이름은 경고한다
+    auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "K", "instrument": "dl", "articulationDelayMs": { "legato": -100 },
+        "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 80 } ] } ] })");
+    Diagnostics check;
+    checkTrackAgainstInstrument (c.tracks[0], *def, check);
+    CHECK (check.ok() && ! check.warnings.empty());
+}
+
 TEST (articulation_and_controller_validation)
 {
     const auto reg = registryFile ("art_registry.json", R"("ks": { "type": "synth", "preset": "sine",

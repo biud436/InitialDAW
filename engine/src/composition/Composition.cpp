@@ -173,7 +173,7 @@ namespace
 const std::vector<std::string> rootKeys { "$schema", "title", "comment", "description", "metadata", "tempo", "timeSignature",
                                           "performance", "instruments", "tracks", "buses", "vcas", "master", "render", "markers", "meterChanges", "key", "keyChanges",
                                           "video" };
-const std::vector<std::string> trackKeys { "name", "instrument", "articulation", "transpose", "delayMs", "notes", "automation",
+const std::vector<std::string> trackKeys { "name", "instrument", "articulation", "transpose", "delayMs", "articulationDelayMs", "notes", "automation",
                                            "performance", "mixer", "effects", "sends", "plugin", "synth", "color", "clips", "output", "folder", "scorePart", "vca", "comment" };
 const std::vector<std::string> noteKeys { "pitch", "startBeat", "durationBeat", "velocity", "channel", "articulation", "humanize", "lyric",
                                           "comment" };
@@ -395,6 +395,15 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
     t.articulation = r.string ("articulation", false).value_or ("");
     t.transpose = (int) r.integer ("transpose", false, -48, 48).value_or (0);
     t.delayMs = r.number ("delayMs", false, -1000.0, 1000.0).value_or (0.0);
+    if (const auto* delays = r.object ("articulationDelayMs", false))
+    {
+        ObjectReader dr (*delays, r.pathOf ("articulationDelayMs"), d);
+        for (const auto& key : dr.keys())
+            if (key != "comment")
+                if (const auto ms = dr.number (key, true, -1000.0, 1000.0))
+                    t.articulationDelayMs[key] = *ms;
+        dr.known ("comment");
+    }
     t.output = r.string ("output", false).value_or ("");
     t.folder = r.string ("folder", false).value_or ("");
     t.scorePart = r.string ("scorePart", false).value_or ("");

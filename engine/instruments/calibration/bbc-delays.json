@@ -1,0 +1,486 @@
+{
+ "instrument": "bbc-so-discover",
+ "method": "tools/measure-onsets.py: 이어 붙인 4분음표 열둘 (100 BPM) 의 받아 적은 시작, 사인파 기준을 뺐다",
+ "presets": {
+  "Strings_Violins_1": {
+   "articulations": {
+    "long": {
+     "heardMs": 200,
+     "quartilesMs": [
+      135,
+      250
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -200
+    },
+    "short": {
+     "heardMs": 57,
+     "quartilesMs": [
+      54,
+      63
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -57
+    },
+    "pizzicato": {
+     "heardMs": 9,
+     "quartilesMs": [
+      8,
+      9
+     ],
+     "measuredBy": "envelope",
+     "found": 11,
+     "delayMs": -9
+    },
+    "tremolo": {
+     "heardMs": 115,
+     "quartilesMs": [
+      55,
+      135
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -115
+    }
+   },
+   "shiftSemitones": 12,
+   "nks": "BBCSO_Discover_Strings_Violins_1.nksf"
+  },
+  "Strings_Violins_2": {
+   "articulations": {
+    "long": {
+     "heardMs": 185,
+     "quartilesMs": [
+      140,
+      200
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -185
+    },
+    "short": {
+     "heardMs": 60,
+     "quartilesMs": [
+      51,
+      61
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -60
+    },
+    "pizzicato": {
+     "heardMs": 30,
+     "quartilesMs": [
+      25,
+      33
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -30
+    },
+    "tremolo": {
+     "heardMs": 90,
+     "quartilesMs": [
+      75,
+      105
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -90
+    }
+   },
+   "shiftSemitones": 12,
+   "nks": "BBCSO_Discover_Strings_Violins_2.nksf"
+  },
+  "Strings_Violas": {
+   "articulations": {
+    "long": {
+     "heardMs": 195,
+     "quartilesMs": [
+      165,
+      265
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -195
+    },
+    "short": {
+     "heardMs": 61,
+     "quartilesMs": [
+      49,
+      63
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -61
+    },
+    "pizzicato": {
+     "heardMs": 30,
+     "quartilesMs": [
+      28,
+      34
+     ],
+     "measuredBy": "envelope",
+     "found": 10,
+     "delayMs": -30
+    },
+    "tremolo": {
+     "heardMs": 90,
+     "quartilesMs": [
+      75,
+      100
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -90
+    }
+   },
+   "shiftSemitones": 0,
+   "nks": "BBCSO_Discover_Strings_Violas.nksf"
+  },
+  "Strings_Celli": {
+   "articulations": {
+    "long": {
+     "heardMs": 290,
+     "quartilesMs": [
+      205,
+      330
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -290
+    },
+    "short": {
+     "heardMs": 29,
+     "quartilesMs": [
+      27,
+      50
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -29
+    },
+    "pizzicato": {
+     "heardMs": 11,
+     "quartilesMs": [
+      9,
+      13
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -11
+    },
+    "tremolo": {
+     "heardMs": 120,
+     "quartilesMs": [
+      55,
+      130
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -120
+    }
+   },
+   "shiftSemitones": 0,
+   "nks": "BBCSO_Discover_Strings_Celli.nksf"
+  },
+  "Strings_Basses": {
+   "articulations": {
+    "long": {
+     "heardMs": 160,
+     "quartilesMs": [
+      100,
+      210
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -160
+    },
+    "short": {
+     "heardMs": 63,
+     "quartilesMs": [
+      58,
+      68
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -63
+    },
+    "pizzicato": {
+     "heardMs": 103,
+     "quartilesMs": [
+      50,
+      123
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -103
+    }
+   },
+   "shiftSemitones": -24,
+   "nks": "BBCSO_Discover_Strings_Basses.nksf"
+  },
+  "Brass_Horns_a4": {
+   "articulations": {
+    "long": {
+     "heardMs": 260,
+     "quartilesMs": [
+      235,
+      350
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -260
+    },
+    "short": {
+     "heardMs": 5,
+     "quartilesMs": [
+      4,
+      5
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -5
+    }
+   },
+   "shiftSemitones": -12,
+   "nks": "BBCSO_Discover_Brass_Horns_a4.nksf"
+  },
+  "Brass_Trumpets_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 250,
+     "quartilesMs": [
+      95,
+      280
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -250
+    },
+    "short": {
+     "heardMs": 31,
+     "quartilesMs": [
+      25,
+      37
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -31
+    }
+   },
+   "shiftSemitones": 0,
+   "nks": "BBCSO_Discover_Brass_Trumpets_a3.nksf"
+  },
+  "Brass_Tenor_Trombones_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 160,
+     "quartilesMs": [
+      90,
+      200
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -160
+    },
+    "short": {
+     "heardMs": 48,
+     "quartilesMs": [
+      44,
+      51
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -48
+    }
+   },
+   "shiftSemitones": -12,
+   "nks": "BBCSO_Discover_Brass_Tenor_Trombones_a3.nksf"
+  },
+  "Brass_Bass_Trombones_a2": {
+   "articulations": {
+    "long": {
+     "heardMs": 150,
+     "quartilesMs": [
+      130,
+      215
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -150
+    },
+    "short": {
+     "heardMs": 50,
+     "quartilesMs": [
+      47,
+      57
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -50
+    }
+   },
+   "shiftSemitones": -12,
+   "nks": "BBCSO_Discover_Brass_Bass_Trombones_a2.nksf"
+  },
+  "Brass_Tuba": {
+   "articulations": {
+    "long": {
+     "heardMs": 170,
+     "quartilesMs": [
+      100,
+      195
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -170
+    },
+    "short": {
+     "heardMs": 45,
+     "quartilesMs": [
+      40,
+      54
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -45
+    }
+   },
+   "shiftSemitones": -24,
+   "nks": "BBCSO_Discover_Brass_Tuba.nksf"
+  },
+  "Woodwinds_Flutes_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 60,
+     "quartilesMs": [
+      60,
+      75
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -60
+    },
+    "short": {
+     "heardMs": 50,
+     "quartilesMs": [
+      42,
+      54
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -50
+    }
+   },
+   "shiftSemitones": 12,
+   "nks": "BBCSO_Discover_Woodwinds_Flutes_a3.nksf"
+  },
+  "Woodwinds_Piccolo": {
+   "articulations": {
+    "long": {
+     "heardMs": 40,
+     "quartilesMs": [
+      20,
+      60
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -40
+    },
+    "short": {
+     "heardMs": 22,
+     "quartilesMs": [
+      13,
+      25
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -22
+    }
+   },
+   "shiftSemitones": 24,
+   "nks": "BBCSO_Discover_Woodwinds_Piccolo.nksf"
+  },
+  "Woodwinds_Oboes_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 230,
+     "quartilesMs": [
+      50,
+      255
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -230
+    },
+    "short": {
+     "heardMs": 52,
+     "quartilesMs": [
+      31,
+      58
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -52
+    }
+   },
+   "shiftSemitones": 12,
+   "nks": "BBCSO_Discover_Woodwinds_Oboes_a3.nksf"
+  },
+  "Woodwinds_Clarinets_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 65,
+     "quartilesMs": [
+      60,
+      100
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -65
+    },
+    "short": {
+     "heardMs": 7,
+     "quartilesMs": [
+      6,
+      10
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -7
+    }
+   },
+   "shiftSemitones": 0,
+   "nks": "BBCSO_Discover_Woodwinds_Clarinets_a3.nksf"
+  },
+  "Woodwinds_Bassoons_a3": {
+   "articulations": {
+    "long": {
+     "heardMs": 210,
+     "quartilesMs": [
+      145,
+      415
+     ],
+     "measuredBy": "pitch",
+     "found": 12,
+     "delayMs": -210
+    },
+    "short": {
+     "heardMs": 12,
+     "quartilesMs": [
+      7,
+      14
+     ],
+     "measuredBy": "envelope",
+     "found": 12,
+     "delayMs": -12
+    }
+   },
+   "shiftSemitones": -12,
+   "nks": "BBCSO_Discover_Woodwinds_Bassoons_a3.nksf"
+  }
+ }
+}

@@ -64,6 +64,10 @@ void checkTrackAgainstInstrument (const TrackSpec& t, const InstrumentDef& def, 
                     d.warning (t.path + ".synth." + key, "'" + key + "' has no effect on " + def.name, "it takes: " + list);
     }
 
+    for (const auto& [name, ms] : t.articulationDelayMs)
+        if (p.articulations.find (name) == p.articulations.end())
+            d.warning (t.path + ".articulationDelayMs." + name, "instrument '" + def.name + "' has no articulation '" + name + "'");
+
     for (const auto& [id, lane] : t.automation)
     {
         if (id >= 128)
@@ -87,8 +91,27 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     auto push = [&] (int64_t sample, int priority, const juce::MidiMessage& m) { events.push_back ({ sample, priority, order++, m }); };
 
     // ---- 음과 아티큘레이션 ----
+    // 아티큘레이션마다의 지연: 음의 시작과 끝을 함께 옮긴다 (트랙의 articulationDelayMs 가 악기 정의를 덮는다). 옮긴 순서로 키스위치를 정한다
+    std::vector<PerformedNote> shifted (notes.begin(), notes.end());
+    bool anyShift = false;
+    for (auto& n : shifted)
+    {
+        double ms = 0.0;
+        if (auto it = ctx.track.articulationDelayMs.find (n.articulation); it != ctx.track.articulationDelayMs.end())
+            ms = it->second;
+        else if (auto a = profile.articulations.find (n.articulation); a != profile.articulations.end())
+            ms = a->second.delayMs;
+        if (ms != 0.0)
+        {
+            n.startSec += ms / 1000.0;
+            n.endSec += ms / 1000.0;
+            anyShift = true;
+        }
+    }
+    if (anyShift)
+        std::stable_sort (shifted.begin(), shifted.end(), [] (const PerformedNote& a, const PerformedNote& b) { return a.startSec < b.startSec; });
     std::string currentKeyswitch, currentProgram, currentCcs;
-    for (const auto& n : notes)
+    for (const auto& n : shifted)
     {
         const int64_t on = toSample (n.startSec);
         const int64_t off = std::max (on + 1, toSample (n.endSec));

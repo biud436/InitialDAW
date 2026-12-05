@@ -235,6 +235,8 @@ struct TrackSpec
     int transpose = 0;
     // 트랙 지연 (ms): 음과 컨트롤러를 이만큼 늦춘다 (음수면 당긴다). 소리가 늦게 올라오는 악기를 박에 맞춘다. 오디오 클립은 옮기지 않는다
     double delayMs = 0.0;
+    // 아티큘레이션마다의 지연 (ms): 악기 정의의 아티큘레이션 delayMs 를 덮는다. 그 아티큘레이션의 음만 옮긴다 (곡선은 delayMs 만 따른다)
+    std::map<std::string, double> articulationDelayMs;
     std::vector<Note> notes;
     std::vector<AudioClip> clips;   // 악기가 audio 인 트랙 (박 오름차순이 아니어도 된다)
     std::map<int, AutomationLane> automation;

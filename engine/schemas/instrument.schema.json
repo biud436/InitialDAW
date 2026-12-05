@@ -183,6 +183,12 @@
               "legato": {
                 "type": "boolean"
               },
+              "delayMs": {
+                "type": "number",
+                "minimum": -1000,
+                "maximum": 1000,
+                "description": "move this articulation's notes by this many milliseconds (negative when the sound rises slowly); a track's articulationDelayMs replaces it"
+              },
               "comment": {
                 "type": "string"
               }

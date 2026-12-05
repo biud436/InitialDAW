@@ -22,7 +22,8 @@ namespace
 const std::vector<std::string> entryKeys { "type", "preset", "file", "plugin", "pluginName", "environment", "loadSeconds", "parameters", "program", "state", "stateFile",
                                            "articulations", "defaultArticulation", "controllers", "dynamics", "sfzRegionOpcodes",
                                            "gainDb", "transpose", "keymap", "keyNames", "fallback", "description", "comment" };
-const std::vector<std::string> articulationKeys { "keyswitch", "keyswitchVelocity", "file", "program", "cc", "lengthFactor", "velocityOffset", "legato", "comment" };
+const std::vector<std::string> articulationKeys { "keyswitch", "keyswitchVelocity", "file", "program", "cc", "lengthFactor", "velocityOffset", "legato", "delayMs",
+                                                  "comment" };
 const std::vector<std::string> dynamicsKeys { "controller", "gainDb", "brightnessHz", "layers", "comment" };
 
 std::optional<int> readControllerNumber (const juce::var& v, const std::string& path, Diagnostics& d)
@@ -142,6 +143,7 @@ void readProfile (json::ObjectReader& r, InstrumentDef& def, const juce::File& b
             art.lengthFactor = a.number ("lengthFactor", false, 0.05, 4.0).value_or (1.0);
             art.velocityOffset = (int) a.integer ("velocityOffset", false, -64, 64).value_or (0);
             art.legato = a.boolean ("legato", false).value_or (name == "legato");
+            art.delayMs = a.number ("delayMs", false, -1000.0, 1000.0).value_or (0.0);
             a.warnUnknown (articulationKeys);
             if (art.file != juce::File() && def.type != "sfz")
                 d.error (a.pathOf ("file"), "articulation files are only for sfz instruments", "use keyswitch, program or cc for plugins");
