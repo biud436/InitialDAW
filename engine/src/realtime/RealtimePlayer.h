@@ -237,6 +237,7 @@ private:
     void releaseAll();   // 울리는 음을 모두 끄고 서스테인 페달을 뗀다 (다음 블록 처음에 보낸다)
     void releaseTrack (Track& t);
     void resyncTrack (Track& t, int64_t target);   // 커서를 옮기고 그 앞의 마지막 컨트롤러 값을 다시 보낸다
+    void chaseTrack (Track& t, int64_t pos);       // 재생하는 블록 처음에 앞당겨 켠 음을 다시 켠다 (오디오 쪽)
     void takeUpdates (int64_t pos);                // 오디오 스레드: 바꿀 내용이 있으면 바꿔 끼운다
     void updateLength();
     void pushLive (const LiveEvent& event);

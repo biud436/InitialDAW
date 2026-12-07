@@ -7,6 +7,8 @@
 #include <juce_events/juce_events.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include <array>
+#include <bitset>
 #include <climits>
 #include <cmath>
 #include <cstdlib>
@@ -471,6 +473,9 @@ public:
         instance_->prepareToPlay (sampleRate, maxBlockSize);
         const int channels = std::max ({ 2, instance_->getTotalNumInputChannels(), instance_->getTotalNumOutputChannels() });
         scratch_.setSize (channels, maxBlockSize);
+        events_.ensureSize (16384);
+        for (auto& seen : seen_)
+            seen.reset();
     }
 
     void render (juce::AudioBuffer<float>& buffer, int numSamples, const juce::MidiBuffer& midi, int64_t blockStart) override
@@ -478,8 +483,34 @@ public:
         playHead_.setPosition (blockStart);
         scratch_.clear();
         juce::AudioBuffer<float> view (scratch_.getArrayOfWritePointers(), scratch_.getNumChannels(), numSamples);
-        juce::MidiBuffer events (midi);
-        instance_->processBlock (view, events);
+        // 미리 잡아 둔 버퍼에 옮긴다 (플러그인이 MIDI 출력을 쓰는 버퍼, 블록마다 할당하지 않는다)
+        events_.clear();
+        for (const auto meta : midi)
+        {
+            const int id = firstValueId (meta.data, meta.numBytes);
+            if (id >= 0)
+            {
+                // 채널마다 컨트롤러, 피치 벤드, 애프터터치의 첫 값: 이웃 값 뒤에 한 샘플 늦게 제 값을 보낸다
+                // (BBC SO Discover 는 컨트롤러마다 처음 받은 값을 반영하지 않아, 한 번 정하고 바꾸지 않는 CC1 이 끝까지 기본값이었다)
+                auto& seen = seen_[(size_t) (meta.data[0] & 0x0f)];
+                seen.set ((size_t) id);
+                const bool wide = id == kBendId;
+                const int value = wide ? (meta.data[1] | (meta.data[2] << 7)) : meta.data[meta.numBytes - 1];
+                const int top = wide ? 16383 : 127;
+                const int other = value < top ? value + 1 : value - 1;
+                uint8_t neighbour[3] = { meta.data[0], 0, 0 };
+                if (wide) { neighbour[1] = (uint8_t) (other & 0x7f); neighbour[2] = (uint8_t) (other >> 7); }
+                else if (meta.numBytes == 3) { neighbour[1] = meta.data[1]; neighbour[2] = (uint8_t) other; }
+                else neighbour[1] = (uint8_t) other;
+                const int at = meta.samplePosition;
+                const bool room = at + 1 < numSamples;
+                events_.addEvent (neighbour, meta.numBytes, room ? at : std::max (0, at - 1));
+                events_.addEvent (meta.data, meta.numBytes, room ? at + 1 : at);
+            }
+            else
+                events_.addEvent (meta.data, meta.numBytes, meta.samplePosition);
+        }
+        instance_->processBlock (view, events_);
         const int outs = std::max (1, instance_->getTotalNumOutputChannels());
         buffer.copyFrom (0, 0, view, 0, 0, numSamples);
         buffer.copyFrom (1, 0, view, outs > 1 ? 1 : 0, 0, numSamples);
@@ -498,6 +529,32 @@ public:
 private:
     std::unique_ptr<juce::AudioPluginInstance> instance_;
     juce::PluginDescription description_;
+    juce::MidiBuffer events_;
+    static constexpr int kBendId = 128, kPressureId = 129;
+    std::array<std::bitset<130>, 16> seen_ {};   // 채널마다 값을 한 번이라도 보낸 컨트롤러 (128 피치 벤드, 129 애프터터치)
+
+    // 처음 보낼 때 이웃 값을 앞에 둘 메시지면 그 번호, 아니면 -1. 뱅크, 데이터 입력, RPN, NRPN, 채널 모드는 뺀다
+    int firstValueId (const uint8_t* data, int size) const
+    {
+        if (size < 2)
+            return -1;
+        const int status = data[0] & 0xf0;
+        int id = -1;
+        if (status == 0xb0 && size == 3)
+        {
+            const int cc = data[1];
+            if (cc == 0 || cc == 6 || cc == 32 || cc == 38 || (cc >= 96 && cc <= 101) || cc >= 120)
+                return -1;
+            id = cc;
+        }
+        else if (status == 0xe0 && size == 3)
+            id = kBendId;
+        else if (status == 0xd0 && size == 2)
+            id = kPressureId;
+        if (id < 0 || seen_[(size_t) (data[0] & 0x0f)].test ((size_t) id))
+            return -1;
+        return id;
+    }
     OfflinePlayHead playHead_;
     bool realtime_ = false;
     juce::AudioBuffer<float> scratch_;

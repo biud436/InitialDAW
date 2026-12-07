@@ -381,12 +381,13 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     {
         PerformedNote note;
         double heard = -1.0;
+        double due = -1.0;   // 앞당겨 켰으면 들려야 하는 때
     };
     std::vector<Placed> shifted;
     shifted.reserve (notes.size());
     for (size_t i = 0; i < notes.size(); ++i)
     {
-        Placed p { notes[i], -1.0 };
+        Placed p { notes[i], -1.0, -1.0 };
         if (lanes > 0)
         {
             p.note.startSec = plan.on[i];
@@ -399,6 +400,8 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
             p.note.startSec += delays[i];
             p.note.endSec += delays[i];
         }
+        if (const double due = p.heard >= 0.0 ? p.heard : notes[i].startSec; due > p.note.startSec)
+            p.due = due;
         shifted.push_back (p);
     }
     if (anyShift || lanes > 0)
@@ -442,6 +445,8 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         push (on, 3, juce::MidiMessage::noteOn (channel, n.pitch, (juce::uint8) n.velocity));
         if (placed.heard >= 0.0)
             events.back().heard = toSample (placed.heard);
+        if (placed.due >= 0.0)
+            events.back().due = toSample (placed.due);
         push (off, 1, juce::MidiMessage::noteOff (channel, n.pitch));
     }
     if (lanes > 0 && ctx.laneGains != nullptr)
@@ -511,6 +516,8 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
             e.sample = std::max<int64_t> (0, e.sample + delay);
             if (e.heard >= 0)
                 e.heard = std::max<int64_t> (0, e.heard + delay);
+            if (e.due >= 0)
+                e.due = std::max<int64_t> (0, e.due + delay);
         }
         if (ctx.laneGains != nullptr)
             ctx.laneGains->shift (delay);
@@ -522,6 +529,13 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         if (a.priority != b.priority) return a.priority < b.priority;
         return a.order < b.order;
     });
+    // 곡의 처음보다 앞으로 당긴 이벤트는 처음에 둔다 (순서는 그대로, 오프라인 렌더가 첫 블록에 보내는 차례와 같다)
+    for (auto& e : events)
+    {
+        if (e.sample >= 0)
+            break;
+        e.sample = 0;
+    }
     return events;
 }
 

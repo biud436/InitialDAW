@@ -1,6 +1,7 @@
 #include "TestFramework.h"
 #include "TestUtil.h"
 
+#include "instruments/SfzInstrument.h"
 #include "io/AudioFile.h"
 #include "realtime/RealtimePlayer.h"
 #include "rendering/OfflineRenderer.h"
@@ -1370,4 +1371,70 @@ TEST (legato_lanes_hold_the_level_across_note_changes_in_realtime_too)
     RealtimePlayer other (c, playerOptions());
     CHECK (! other.apply (legatoLine (R"("legato": { "lanes": 3 },)")));
     CHECK (! other.apply (legatoLine ("")));
+}
+
+TEST (realtime_plays_notes_pulled_before_the_start_or_the_seek_point)
+{
+    // 아티큘레이션 지연이 0박의 음을 곡의 처음보다 300 ms 앞으로, 4박의 음을 4초 앞으로 당긴다
+    const auto c = composition (R"({ "tempo": 60, "render": { "tailSeconds": 0.5 },
+      "instruments": { "early": { "type": "synth", "preset": "sine", "articulations": { "long": { "delayMs": -300 } } } },
+      "tracks": [ { "name": "Line", "instrument": "early", "notes": [
+        { "pitch": "A4", "startBeat": 0, "durationBeat": 2, "velocity": 90 }, { "pitch": "D5", "startBeat": 4, "durationBeat": 2, "velocity": 90 } ] } ] })");
+    const auto reference = offline (c, "rt_pulled_reference.wav");
+    CHECK (rms (reference, 0.1, 1.5) > 0.01f);
+
+    // 처음부터: 오프라인처럼 0 샘플에서 켠다
+    RealtimePlayer player (c, playerOptions());
+    player.play();
+    const auto live = pull (player, (double) reference.getNumSamples() / kRate);
+    CHECK (maxDifference (live, reference, 0, 0, reference.getNumSamples()) < 1.0e-5);
+
+    // 4초로 옮기면 3.7초에 켤 음을 그 자리에서 켠다
+    RealtimePlayer seeking (c, playerOptions());
+    seeking.seekSeconds (4.0);
+    seeking.play();
+    const auto after = pull (seeking, 1.5);
+    CHECK (rms (after, 0.1, 1.4) > 0.01f);
+    CHECK_NEAR (frequency (after, 0.3, 1.3), 587.33, 3.0);
+
+    // 3.7초에 켠 뒤 3.8초에 멈추면 음이 꺼진다. 같은 자리에서 다시 재생하면 다시 켠다
+    RealtimePlayer resumed (c, playerOptions());
+    resumed.seekSeconds (3.5);
+    resumed.play();
+    pull (resumed, 0.3);
+    resumed.stop();
+    pull (resumed, 0.1);
+    resumed.play();
+    const auto again = pull (resumed, 1.0);
+    CHECK (rms (again, 0.3, 0.9) > 0.01f);
+}
+
+TEST (realtime_seek_sends_the_keyswitch_of_the_new_position)
+{
+    if (! sfzAvailable())
+    {
+        std::fprintf (stderr, "    skip: built without sfizz\n");
+        return;
+    }
+    // 키스위치 24 는 A4 그대로 (440 Hz), 25 는 한 옥타브 위 (880 Hz). 1.5박의 low 는 앞 음과 주법이 같아 키스위치가 없다
+    const auto sfz = mrtest::sourceDir().getChildFile ("tests/fixtures/sfz/switch.sfz").getFullPathName().toStdString();
+    const auto c = composition (R"({ "tempo": 60, "render": { "tailSeconds": 0.2 },
+      "instruments": { "sw": { "type": "sfz", "file": ")" + sfz + R"(",
+        "articulations": { "low": { "keyswitch": 24 }, "high": { "keyswitch": 25 } } } },
+      "tracks": [ { "name": "S", "instrument": "sw", "notes": [
+        { "pitch": "A4", "startBeat": 0, "durationBeat": 1, "velocity": 100, "articulation": "low" },
+        { "pitch": "A4", "startBeat": 1.5, "durationBeat": 1, "velocity": 100, "articulation": "low" },
+        { "pitch": "A4", "startBeat": 3, "durationBeat": 1, "velocity": 100, "articulation": "high" } ] } ] })");
+    const auto reference = offline (c, "rt_keyswitch_reference.wav");
+    CHECK_NEAR (frequency (reference, 1.7, 2.4), 440.0, 2.0);
+    CHECK_NEAR (frequency (reference, 3.2, 3.9), 880.0, 3.0);
+
+    // 끝까지 재생해 high 로 바꾼 뒤 1.25초로 돌아가면 low 를 다시 보낸다
+    RealtimePlayer player (c, playerOptions());
+    player.play();
+    pull (player, 4.3);   // 곡 끝에서 멈춘다
+    player.seekSeconds (1.25);
+    player.play();
+    const auto back = pull (player, 1.3);
+    CHECK_NEAR (frequency (back, 0.45, 1.15), 440.0, 2.0);
 }

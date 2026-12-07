@@ -179,6 +179,20 @@ TEST (plugin_parameters_programs_and_state_apply)
     CHECK (problems[0].hint.find ("Level") != std::string::npos);
 }
 
+TEST (plugin_receives_a_controller_set_once_at_the_start)
+{
+    // 곡 처음에 한 번 정하고 바꾸지 않는 CC1 도 플러그인에 닿는다 (첫 값은 이웃 값 뒤에 보낸다)
+    auto c = toneOn ("testsynth");
+    c.tracks[0].automation[1].points = { { 0.0, 64.0, CurveShape::step } };
+    const auto buffer = renderWith (c, testRegistry(), "plugin_cc_start.wav");
+    CHECK_NEAR (buffer.getMagnitude (0, 30000, 30000), 0.4 * 64.0 / 127.0, 0.002);
+
+    auto later = toneOn ("testsynth");
+    later.tracks[0].automation[1].points = { { 0.0, 127.0, CurveShape::step }, { 0.5, 32.0, CurveShape::step } };
+    const auto changed = renderWith (later, testRegistry(), "plugin_cc_later.wav");
+    CHECK_NEAR (changed.getMagnitude (0, 30000, 30000), 0.4 * 32.0 / 127.0, 0.002);
+}
+
 TEST (plugin_latency_is_compensated_sample_exactly)
 {
     const auto plain = renderWith (toneOn ("testsynth"), testRegistry(), "plugin_nolatency.wav");
@@ -358,6 +372,19 @@ TEST (realtime_apply_puts_track_plugin_settings_into_the_running_plugin)
     auto redefined = inlineSong ("");
     redefined.replace (redefined.find ("\"Level\": 0.5"), 12, "\"Level\": 0.6");
     CHECK (! player.apply (parsedSong (redefined)));
+}
+TEST (realtime_plugin_receives_a_controller_set_once_at_the_start)
+{
+    // 실시간 재생도 처음에 한 번 정한 CC1 을 플러그인에 보낸다 (멈춘 채 쌓은 블록 뒤에 재생해도)
+    const auto song = parsedSong (inlineSong (R"(, "cc1": [ { "beat": 0, "value": 64, "curve": "step" } ])"));
+    PlayerOptions po;
+    po.useDefaultRegistry = false;
+    po.threads = 0;
+    RealtimePlayer player (song, po);
+    pullPlayer (player, 0.2);
+    player.play();
+    const auto heard = pullPlayer (player, 1.5);
+    CHECK_NEAR (heard.getMagnitude (0, 36000, 24000), 0.25 * 64.0 / 127.0, 0.003);
 }
 #endif
 

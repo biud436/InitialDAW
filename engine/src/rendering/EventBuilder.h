@@ -24,6 +24,7 @@ struct ScheduledEvent
     size_t order = 0;
     juce::MidiMessage message;
     int64_t heard = -1;   // 레가토로 이은 음: 들리기 시작하는 샘플 (미리 켠 음의 바꾸기 시작, 잴 때 쓴다). 아니면 -1
+    int64_t due = -1;     // 앞당겨 켠 음 (아티큘레이션 지연, 레가토 레인): 들려야 하는 샘플. 재생을 그 앞에서 시작하면 다시 켠다. 아니면 -1
 };
 
 struct EventBuildContext

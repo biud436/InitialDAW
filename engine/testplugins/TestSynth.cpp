@@ -1,6 +1,7 @@
 // music-render 의 자동 테스트용 VST3, AU 악기. 결정적인 사인파 신스다.
 //   Level (0..1), Attack (ms), Release (ms), Latency (샘플): Latency 만큼 출력을 늦추고 호스트에 알린다
 //   프로그램 둘: Default (Level 0.8), Quiet (Level 0.25). 상태는 매개변수 값이다.
+//   CC1 이 출력에 값/127 을 곱한다 (기본 127)
 
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -67,6 +68,7 @@ public:
         delayPos_ = 0;
         for (auto& v : voices_)
             v = Voice {};
+        modulation_ = 1.0f;
     }
 
     void releaseResources() override {}
@@ -92,9 +94,13 @@ public:
                                 440.0 * std::pow (2.0, (m.getNoteNumber() - 69) / 12.0) / sampleRate_ };
                 }
                 else if (m.isNoteOff())
+                {
                     for (auto& v : voices_)
                         if (v.active && ! v.released && v.note == m.getNoteNumber())
                             v.released = true;
+                }
+                else if (m.isControllerOfType (1))
+                    modulation_ = (float) m.getControllerValue() / 127.0f;
             }
             double s = 0.0;
             for (auto& v : voices_)
@@ -114,7 +120,7 @@ public:
                 if (v.phase >= 1.0)
                     v.phase -= 1.0;
             }
-            float out = (float) (s * level * 0.5);
+            float out = (float) (s * level * modulation_ * 0.5);
             if (latency_ > 0)
             {
                 const float delayed = delay_[(size_t) delayPos_];
@@ -160,6 +166,7 @@ private:
     std::vector<float> delay_;
     int delayPos_ = 0;
     int program_ = 0;
+    float modulation_ = 1.0f;
 };
 
 } // namespace

@@ -59,6 +59,7 @@ struct TrackContent
     ExpressionStage expression;
     size_t notes = 0;
     double lastNoteEndSec = 0.0;
+    int64_t maxLead = 0;                 // 앞당겨 켠 음이 들려야 하는 때보다 가장 많이 앞선 샘플 수
 };
 
 struct TrackChain

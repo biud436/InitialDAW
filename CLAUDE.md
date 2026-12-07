@@ -122,6 +122,11 @@ build/engine/music-render video-info promo.mp4; build/engine/music-render video-
   아티큘레이션 지연 (악기 정의의 `articulations.<이름>.delayMs`, 트랙의 `articulationDelayMs` 가 덮는다, 트랙의 값은 한 값이나 건반마다의 표 `ArticulationDelay`) 은
   그 아티큘레이션의 음만 시작과 끝을 함께 옮기고 곡선은 옮기지 않는다.
   옮긴 음을 시작 순으로 다시 늘어놓은 뒤 키스위치를 정한다.
+  앞당겨 켠 음(아티큘레이션 지연, 레가토 레인)은 들려야 하는 샘플을 `ScheduledEvent::due` 에 남기고, 곡의 0 보다 앞인 이벤트는 0 샘플에 둔다 (오프라인이 첫 블록에 보내는 차례).
+  실시간 재생기는 재생을 시작하거나 위치를 옮긴 블록에서 그 자리 앞에서 켰지만 아직 울려야 하는 음을 다시 켜고 (`chaseTrack`, `TrackContent::maxLead` 만큼 뒤를 본다),
+  위치를 옮기면 채널마다 마지막 키스위치를 다시 보낸다 (`resyncTrack`).
+- 플러그인 악기에는 채널마다 컨트롤러, 피치 벤드, 애프터터치의 첫 값을 이웃 값 뒤에 한 샘플 늦게 보낸다 (`PluginInstrument::render`, 뱅크, 데이터 입력, RPN, NRPN, 채널 모드는 빼고).
+  BBC SO Discover 는 컨트롤러마다 처음 받은 값을 반영하지 않아, 한 번 정하고 바꾸지 않는 CC1 이 오프라인과 실시간 모두 끝까지 기본값이었다 (11 dB 차이).
 - 트랙의 `legato` (레가토 레인) 는 같은 악기를 레인 수만큼 만들어 (`instruments/LegatoLanes`) 이어진 긴 음을 MIDI 채널로 레인에 나누고, 레인의 크기 (`LaneGains`) 는
   `buildTrackEvents` 가 정한 곡 위치만의 점 목록이다. 레인을 쓰는 트랙은 채널 1 의 음만 쓴다. 플러그인을 다루는 곳은 `plugin()` 대신 `plugins()` 로 모든 레인에 넣는다.
 - 재생과 내보내기는 같은 트랙 사슬(`buildTrackChain`)을 지난다. 실시간 결과가 오프라인 렌더와 같다는 시험(`test_realtime.cpp`)을 깨지 않는다.

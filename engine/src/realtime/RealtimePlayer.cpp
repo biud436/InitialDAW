@@ -81,6 +81,7 @@ struct RealtimePlayer::Track
     juce::MidiBuffer pending;               // 다음 블록 처음에 보낼 이벤트 (끄기, 위치를 옮긴 뒤의 컨트롤러)
     juce::MidiBuffer midi;                  // 이 블록에 악기로 보내는 이벤트
     size_t cursor = 0;
+    bool chase = false;                     // 재생하는 다음 블록에서 앞당겨 켠 음을 다시 켠다 (위치를 옮긴 뒤, 멈췄다 다시 재생)
     std::array<std::bitset<128>, 16> sounding;
     std::bitset<16> channelsUsed;
     std::array<std::array<int16_t, 128>, 16> ccState {};
@@ -1209,17 +1210,25 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
                                       [] (const ScheduledEvent& e, int64_t s) { return e.sample < s; });
     t.cursor = (size_t) std::distance (events.begin(), it);
 
-    // 새 위치 앞의 마지막 컨트롤러, 프로그램, 피치 벤드, 애프터터치를 다시 보낸다 (음은 다시 켜지 않는다)
+    // 새 위치 앞의 마지막 컨트롤러, 프로그램, 키스위치, 피치 벤드, 애프터터치를 다시 보낸다 (음은 다시 켜지 않는다)
     for (auto& row : t.ccState)
         row.fill (-1);
     t.programState.fill (-1);
     t.bendState.fill (-1);
     t.pressureState.fill (-1);
+    std::array<int16_t, 16> keyswitch;
+    std::array<uint8_t, 16> keyswitchVelocity {};
+    keyswitch.fill (-1);
     for (size_t i = 0; i < t.cursor; ++i)
     {
         const auto& m = events[i].message;
         const int ch = std::clamp (m.getChannel() - 1, 0, 15);
-        if (m.isController())
+        if (events[i].priority == 2 && m.isNoteOn())   // 아티큘레이션의 키스위치 (EventBuilder 의 차례 2)
+        {
+            keyswitch[(size_t) ch] = (int16_t) m.getNoteNumber();
+            keyswitchVelocity[(size_t) ch] = m.getVelocity();
+        }
+        else if (m.isController())
             t.ccState[(size_t) ch][(size_t) m.getControllerNumber()] = (int16_t) m.getControllerValue();
         else if (m.isProgramChange())
             t.programState[(size_t) ch] = (int16_t) m.getProgramChangeNumber();
@@ -1239,6 +1248,51 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
             t.pending.addEvent (juce::MidiMessage::pitchWheel (ch + 1, t.bendState[(size_t) ch]), 0);
         if (t.pressureState[(size_t) ch] >= 0)
             t.pending.addEvent (juce::MidiMessage::channelPressureChange (ch + 1, t.pressureState[(size_t) ch]), 0);
+        if (keyswitch[(size_t) ch] >= 0)
+        {
+            t.pending.addEvent (juce::MidiMessage::noteOn (ch + 1, keyswitch[(size_t) ch], keyswitchVelocity[(size_t) ch]), 0);
+            t.pending.addEvent (juce::MidiMessage::noteOff (ch + 1, keyswitch[(size_t) ch]), 0);
+            t.channelsUsed.set ((size_t) ch);
+        }
+    }
+    t.chase = true;
+}
+
+void RealtimePlayer::chaseTrack (Track& t, int64_t pos)
+{
+    // 새 위치 앞으로 당겨 켠 음 가운데 그 위치나 뒤에서 들려야 하는 음을 블록 처음에 켠다 (오프라인 렌더가 곡의 처음에서 하는 것과 같다)
+    const auto& events = t.chain.content->events;
+    const int64_t lead = t.chain.content->maxLead;
+    if (lead <= 0)
+        return;
+    size_t i = std::min (t.cursor, events.size());
+    while (i > 0 && events[i - 1].sample >= pos - lead)
+        --i;
+    for (; i < t.cursor; ++i)
+    {
+        const auto& e = events[i];
+        const auto& m = e.message;
+        if (e.due < pos || ! m.isNoteOn() || e.priority == 2)
+            continue;
+        const int ch = std::clamp (m.getChannel() - 1, 0, 15);
+        const int note = m.getNoteNumber();
+        if (t.sounding[(size_t) ch][(size_t) note])
+            continue;
+        bool open = false;   // 그 음의 끄기가 아직 오지 않았다
+        for (size_t j = i + 1; j < events.size(); ++j)
+        {
+            const auto& off = events[j].message;
+            if (off.isNoteOff() && off.getChannel() == m.getChannel() && off.getNoteNumber() == note)
+            {
+                open = events[j].sample >= pos;
+                break;
+            }
+        }
+        if (! open)
+            continue;
+        t.midi.addEvent (m, 0);
+        t.channelsUsed.set ((size_t) ch);
+        t.sounding[(size_t) ch].set ((size_t) note);
     }
 }
 
@@ -1568,6 +1622,9 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
     const bool playing = playing_.load() && ! countingIn;
     if (wasPlaying_ && ! playing)
         releaseAll();
+    if (playing && ! wasPlaying_)
+        for (auto& t : tracks_)
+            t->chase = true;   // 멈춘 자리에서 다시 재생하면 그 앞에서 켰던 음은 멈출 때 꺼졌다
     chunkRamp_ = wasPlaying_;   // 멈춰 있다가 바꾼 값은 바로 쓴다 (재생 전에 고친 곡이 새로 만든 재생기와 같다)
     wasPlaying_ = playing;
     const int64_t pos = position_.load();
@@ -1728,6 +1785,11 @@ void RealtimePlayer::renderTrack (size_t index)
     t.pending.clear();
     if (chunkPlaying_)
     {
+        if (t.chase)
+        {
+            chaseTrack (t, pos);
+            t.chase = false;
+        }
         const auto& events = t.chain.content->events;
         while (t.cursor < events.size() && events[t.cursor].sample < pos + n)
         {

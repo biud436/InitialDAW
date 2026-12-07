@@ -152,6 +152,9 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
     EventBuildContext ectx { tempo, o.sampleRate, def, spec };
     ectx.laneGains = &content->laneGains;
     content->events = buildTrackEvents (performed, ectx);
+    for (const auto& e : content->events)
+        if (e.due >= 0)
+            content->maxLead = std::max (content->maxLead, e.due - e.sample);
     content->expression.configure (spec, def.profile, def.type, tempo, o.sampleRate);
     return content;
 }
