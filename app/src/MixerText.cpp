@@ -142,6 +142,8 @@ juce::String parameterLabel (const std::string& type, const std::string& key)
         { "synth.spread", "스테레오 폭" }, { "synth.levelDb", "레벨" }, { "synth.decayLow", "저음 울림" }, { "synth.decayHigh", "고음 울림" },
         { "synth.filterMode", "필터 방식" }, { "synth.bendRange", "벤드 범위" }, { "synth.tune", "음높이" },
         { "synth.pitchEnv", "피치 엔벨로프" }, { "synth.pitchEnvDecay", "피치 엔벨로프 감쇠" }, { "synth.mono", "모노" }, { "synth.glide", "글라이드" },
+        { "synth.unison", "유니즌 수" }, { "synth.unisonDetune", "유니즌 디튠" }, { "synth.unisonMix", "유니즌 섞기" },
+        { "synth.unisonWidth", "유니즌 폭" }, { "synth.drift", "드리프트" }, { "synth.pitchHighpass", "피치 하이패스" },
     };
     const auto it = labels.find (type + "." + key);
     return it != labels.end() ? u8 (it->second) : juce::String::fromUTF8 (key.c_str());
@@ -209,6 +211,12 @@ juce::String parameterTooltip (const std::string& type, const std::string& key)
         { "synth.mono", "한 번에 한 음만 냅니다. 누르고 있는 음에 겹친 음은 글라이드로 미끄러지고, 띄어 친 음은 앞 음을 끊습니다." },
         { "synth.glide", "모노에서 겹친 음으로 미끄러지는 시간입니다. 0 이면 바로 바뀝니다." },
         { "synth.tune", "모든 북의 음높이를 이 반음만큼 옮깁니다. 클럽 키트의 킥은 0 에서 A1(55 Hz)입니다." },
+        { "synth.unison", "유니즌 층을 이 수의 톱니파로 펼칩니다." },
+        { "synth.unisonDetune", "유니즌 톱니파들이 어긋나는 정도입니다. 곡선을 따라 50% 에서 가장 바깥이 약 19 센트, 70% 에서 약 38 센트입니다." },
+        { "synth.unisonMix", "가운데 톱니파와 곁 톱니파의 크기 비율입니다. 클수록 곁이 커져 두터워집니다." },
+        { "synth.unisonWidth", "곁 톱니파를 좌우로 벌리는 폭입니다." },
+        { "synth.drift", "오실레이터마다 음높이가 느리게 흔들리는 폭입니다 (센트)." },
+        { "synth.pitchHighpass", "유니즌 층을 음높이에 이 비율을 곱한 주파수에서 고역 통과로 거릅니다. 0 이면 끕니다." },
     };
     const auto it = tips.find (type + "." + key);
     return it != tips.end() ? u8 (it->second) : juce::String();
@@ -293,6 +301,10 @@ juce::String formatParameter (const mr::EffectParameter& p, double v)
         return juce::String (juce::roundToInt (v)) + u8 ("°");
     if (u == "stages")
         return juce::String (juce::roundToInt (v)) + u8 ("단");
+    if (u == "voices")
+        return juce::String (juce::roundToInt (v)) + u8 ("개");
+    if (u == "times")
+        return juce::String (v, 2) + u8 ("배");
     if (p.toggle)
         return u8 (v >= 0.5 ? "켜짐" : "꺼짐");
     return juce::String (v, 2);
@@ -341,9 +353,9 @@ double roundParameter (const mr::EffectParameter& p, double v)
         r = step (v, 0.01);
     else if (u == "ratio")
         r = step (v, 0.1);
-    else if (u == "percent" || u == "pan")
+    else if (u == "percent" || u == "pan" || u == "times")
         r = step (v, 0.01);
-    else if (u == "dB/oct" || u == "degrees" || u == "stages" || p.toggle)
+    else if (u == "dB/oct" || u == "degrees" || u == "stages" || u == "voices" || p.toggle)
         r = std::round (v);
     else if (u == "beats")
         r = step (v, 1.0 / 192.0);   // 64분음표와 셋잇단이 모두 맞는다

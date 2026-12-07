@@ -21,7 +21,8 @@ namespace
 constexpr double twoPi = 6.283185307179586;
 constexpr int maxVoices = 48;
 constexpr int maxPartials = 16;
-constexpr int maxOscs = 8;
+constexpr int maxOscs = 32;
+constexpr int seededPhases = 8;   // 음마다 목소리의 난수에서 뽑는 시작 위상 (나머지는 따로 뽑아 앞 프리셋의 소리를 바꾸지 않는다)
 
 enum class Engine { subtractive, piano, pluck, drums };
 enum class Wave { sine, triangle, saw, square };
@@ -34,6 +35,7 @@ struct Osc
     double level = 1.0;
     double pan = 0.0;                  // -1..1: 유니즌을 좌우로 벌린다
     double ratio = 1.0;                // 2^(octave + detune/1200), 프리셋을 만들 때 한 번 계산한다
+    bool stack = false;                // 유니즌 층: 값을 덮을 때 unison 개의 톱니파로 펼치고, 소리는 음높이 고역 통과를 지난다
 };
 
 struct Preset
@@ -62,6 +64,12 @@ struct Preset
     double tune = 0.0;                 // drums: 북의 음높이를 옮기는 반음
     double tuneRatio = 1.0;            // 2^(tune/12), 값을 덮을 때 한 번 계산한다
     int kit = 0;                       // drums: 0 어쿠스틱에 가까운 키트, 1 전자 키트, 2 예고편 키트, 3 클럽 키트
+    int unison = 0;                    // stack 층을 펼칠 오실레이터 수 (1..16, stack 층이 없으면 0)
+    double unisonDetune = 0.0;         // 0..1: 어긋남 곡선의 손잡이 (0.5 면 가장 바깥이 ±19 센트)
+    double unisonMix = 0.0;            // 0..1: 가운데 오실레이터와 곁 오실레이터의 크기 곡선 (클수록 곁이 커진다)
+    double unisonWidth = 0.0;          // 0..1: 곁 오실레이터를 좌우로 벌리는 폭
+    double pitchHighpass = 0.0;        // stack 층의 2극 고역 통과: 음높이 × 이 값 (0 이면 끈다)
+    double drift = 0.0;                // 오실레이터마다 느리게 흔들리는 음높이 (센트, 0 이면 없다)
 };
 
 std::map<std::string, Preset> buildPresets()
@@ -173,6 +181,38 @@ std::map<std::string, Preset> buildPresets()
     edmPluck.drive = 1.0;
     edmPluck.gain = 0.34;
     p[edmPluck.name] = edmPluck;
+
+    // 하이퍼소 리드: 어긋남과 크기가 곡선을 따르는 톱니파 아홉의 유니즌에 음높이 고역 통과 (바탕음 아래의 맥놀이를 덜어 낸다),
+    // 가운데에 한 옥타브 아래 사각파의 몸통과 한 옥타브 위 톱니파의 빛, 오실레이터마다 느린 흔들림, 늦게 들어오는 비브라토
+    Preset hypersaw;
+    hypersaw.name = "hypersaw";
+    hypersaw.oscs = { { Wave::saw, 0.0, 0.0, 0.34, 0.0 }, { Wave::square, 0.0, -1.0, 0.07, 0.0 }, { Wave::saw, 0.0, 1.0, 0.06, 0.0 } };
+    hypersaw.oscs[0].stack = true;
+    hypersaw.unison = 9; hypersaw.unisonDetune = 0.45; hypersaw.unisonMix = 0.7; hypersaw.unisonWidth = 1.0;
+    hypersaw.pitchHighpass = 0.75; hypersaw.drift = 2.5;
+    hypersaw.attack = 0.004; hypersaw.decay = 0.6; hypersaw.sustain = 0.82; hypersaw.release = 0.22;
+    hypersaw.filterBaseHz = 2600.0; hypersaw.filterEnvHz = 5200.0; hypersaw.filterVelHz = 2400.0; hypersaw.filterKeytrack = 0.4;
+    hypersaw.filterEnvDecay = 0.32; hypersaw.resonance = 0.14;
+    hypersaw.vibratoRate = 5.3; hypersaw.vibratoCents = 11.0; hypersaw.vibratoDelay = 0.32;
+    hypersaw.drive = 1.15;
+    hypersaw.velocityCurve = 1.1;
+    hypersaw.gain = 0.28;
+    p[hypersaw.name] = hypersaw;
+
+    // 하이퍼 플럭: 좁은 유니즌 일곱이 필터 엔벨로프로 빨리 닫힌다 (아르페지오)
+    Preset hyperPluck;
+    hyperPluck.name = "hyper-pluck";
+    hyperPluck.oscs = { { Wave::saw, 0.0, 0.0, 0.42, 0.0 }, { Wave::square, 0.0, -1.0, 0.07, 0.0 } };
+    hyperPluck.oscs[0].stack = true;
+    hyperPluck.unison = 7; hyperPluck.unisonDetune = 0.3; hyperPluck.unisonMix = 0.6; hyperPluck.unisonWidth = 0.6;
+    hyperPluck.pitchHighpass = 0.75; hyperPluck.drift = 1.5;
+    hyperPluck.attack = 0.002; hyperPluck.decay = 0.3; hyperPluck.sustain = 0.0; hyperPluck.release = 0.18;
+    hyperPluck.filterBaseHz = 420.0; hyperPluck.filterEnvHz = 7000.0; hyperPluck.filterVelHz = 2600.0; hyperPluck.filterKeytrack = 0.45;
+    hyperPluck.filterEnvDecay = 0.1; hyperPluck.resonance = 0.22;
+    hyperPluck.drive = 1.0;
+    hyperPluck.velocityCurve = 1.2;
+    hyperPluck.gain = 0.3;
+    p[hyperPluck.name] = hyperPluck;
 
     // 서브 베이스: 사인파에 아주 조금 포화
     Preset sub;
@@ -359,10 +399,80 @@ const std::vector<ParameterInfo>& layoutFor (Engine e)
     return drums;
 }
 
+bool hasStack (const Preset& p)
+{
+    return std::any_of (p.oscs.begin(), p.oscs.end(), [] (const Osc& o) { return o.stack; });
+}
+
+// 유니즌 층이 있는 감산 프리셋만 받는 손잡이 (표에서 noise 뒤에 놓는다)
+const std::vector<ParameterInfo>& unisonLayout()
+{
+    static const std::vector<ParameterInfo> table {
+        info ("unison", 1, 16, "voices", "oscillator"), info ("unisonDetune", 0, 1, "percent", "oscillator"),
+        info ("unisonMix", 0, 1, "percent", "oscillator"), info ("unisonWidth", 0, 1, "percent", "oscillator"),
+        info ("drift", 0, 20, "cents", "oscillator"), info ("pitchHighpass", 0, 2, "times", "filter"),
+    };
+    return table;
+}
+
+// 유니즌 하나의 어긋남(센트), 크기, 좌우. 어긋남은 7 오실레이터의 비선형 주파수 차이 표를 늘이고 줄이는 11차 곡선,
+// 크기는 가운데가 줄고 곁이 커지는 두 곡선이다 (가상 아날로그 슈퍼소를 잰 분석의 값). 곁의 크기는 개수가 달라도 힘이 같게 나눈다.
+struct UnisonVoice
+{
+    double cents = 0.0, level = 1.0, pan = 0.0;
+};
+
+std::vector<UnisonVoice> unisonSpread (int count, double detune, double mix, double width)
+{
+    static constexpr std::array<double, 7> offsets { -0.11002313, -0.06288439, -0.01952356, 0.0, 0.01991221, 0.06216538, 0.10745242 };
+    static constexpr std::array<double, 12> curve { 10028.7312891634, -50818.8652045924, 111363.4808729368, -138150.6761080548,
+                                                    106649.6679158292, -53046.9642751875, 17019.9518580080, -3425.0836591318,
+                                                    404.2703938388, -24.1878824391, 0.6717417634, 0.0030115596 };
+    const double x = std::clamp (detune, 0.0, 1.0);
+    double amount = 0.0;
+    for (const double c : curve)
+        amount = amount * x + c;
+    const double m = std::clamp (mix, 0.0, 1.0);
+    const double center = -0.55366 * m + 0.99785;
+    const double side = -0.73764 * m * m + 1.2841 * m + 0.044372;
+    const int n = std::clamp (count, 1, 16);
+    std::vector<UnisonVoice> out ((size_t) n);
+    if (n == 1)
+        return out;
+    const double sideLevel = side * std::sqrt (6.0 / (n - 1));
+    const int ranks = n / 2;
+    for (int i = 0; i < n; ++i)
+    {
+        const double u = -1.0 + 2.0 * i / (n - 1);              // -1..1
+        const double at = (u + 1.0) * 3.0;                       // 표의 자리 0..6
+        const int k = std::min (5, (int) std::floor (at));
+        const double offset = offsets[(size_t) k] + (offsets[(size_t) k + 1] - offsets[(size_t) k]) * (at - k);
+        auto& v = out[(size_t) i];
+        v.cents = 1200.0 * std::log2 (1.0 + offset * amount);
+        const bool middle = n % 2 == 1 && i == n / 2;
+        v.level = middle ? center : sideLevel;
+        if (! middle)
+        {
+            // 가운데에서 몇째인가 (1..ranks). 낮은 쪽과 높은 쪽이 자리마다 좌우를 번갈아 맡는다
+            const int rank = i < n / 2 ? n / 2 - i : i - (n - 1) / 2;
+            const double side01 = (double) rank / ranks;
+            const double sign = (rank % 2 == 1) == (i < n / 2) ? -1.0 : 1.0;
+            v.pan = std::clamp (width, 0.0, 1.0) * side01 * sign;
+        }
+    }
+    return out;
+}
+
 // 프리셋에 그대로 있는 값 (매개변수의 기본값)
 double presetValue (const Preset& p, const std::string& key)
 {
     if (key == "detune") return 1.0;
+    if (key == "unison") return p.unison;
+    if (key == "unisonDetune") return p.unisonDetune;
+    if (key == "unisonMix") return p.unisonMix;
+    if (key == "unisonWidth") return p.unisonWidth;
+    if (key == "pitchHighpass") return p.pitchHighpass;
+    if (key == "drift") return p.drift;
     if (key == "noise") return p.noise;
     if (key == "filter") return p.filterBaseHz > 0.0 ? 1.0 : 0.0;
     if (key == "filterMode") return p.filterMode;
@@ -408,6 +518,37 @@ Preset applyValues (Preset p, const SynthValues& values)
         o.ratio = std::pow (2.0, o.octave + o.detuneCents / 1200.0);
     }
     p.noise = get ("noise", p.noise);
+    if (hasStack (p))
+    {
+        p.unison = std::clamp ((int) std::lround (get ("unison", p.unison)), 1, 16);
+        p.unisonDetune = get ("unisonDetune", p.unisonDetune);
+        p.unisonMix = get ("unisonMix", p.unisonMix);
+        p.unisonWidth = get ("unisonWidth", p.unisonWidth);
+        p.pitchHighpass = get ("pitchHighpass", p.pitchHighpass);
+        p.drift = get ("drift", p.drift);
+        const auto spread = unisonSpread (p.unison, p.unisonDetune, p.unisonMix, p.unisonWidth);
+        std::vector<Osc> expanded;
+        for (const auto& o : p.oscs)
+        {
+            if (! o.stack)
+            {
+                expanded.push_back (o);
+                continue;
+            }
+            for (const auto& u : spread)
+            {
+                Osc x = o;
+                x.detuneCents = o.detuneCents + u.cents * detune;
+                x.level = o.level * u.level;
+                x.pan = u.pan;
+                x.ratio = std::pow (2.0, x.octave + x.detuneCents / 1200.0);
+                expanded.push_back (x);
+            }
+        }
+        if (expanded.size() > (size_t) maxOscs)
+            expanded.resize ((size_t) maxOscs);
+        p.oscs = std::move (expanded);
+    }
     const bool filterOn = get ("filter", p.filterBaseHz > 0.0 ? 1.0 : 0.0) >= 0.5;
     p.filterBaseHz = filterOn ? get ("cutoffHz", p.filterBaseHz > 0.0 ? p.filterBaseHz : 2000.0) : 0.0;
     p.resonance = get ("resonance", p.resonance);
@@ -533,7 +674,9 @@ struct Voice
     double releaseMul = 0.999;
 
     std::array<double, maxOscs> phase {};
+    std::array<double, maxOscs> driftRate {}, driftPhase {}, driftMul {};   // 오실레이터마다 느린 흔들림 (Hz, 위상, 지금 배율)
     Svf filter, filterR;
+    Svf stackHp, stackHpR;       // stack 층의 음높이 고역 통과
     double filterEnv = 1.0;
     double filterEnvMul = 1.0;   // 표본마다 곱하는 필터 엔벨로프 감쇠
     double keytrack = 1.0;       // (음높이 / C4)^filterKeytrack
@@ -574,6 +717,7 @@ public:
         : base_ (std::move (base)), preset_ (applyValues (base_, values)), seed_ (seed),
           tempo_ (tempo != nullptr ? std::make_shared<const TempoMap> (*tempo) : nullptr)
     {
+        stacked_ = hasStack (preset_);
     }
 
     bool setSynthParameters (const SynthValues& values) override
@@ -598,6 +742,7 @@ public:
         if (auto* fresh = next_.take())
         {
             std::swap (preset_, *fresh);   // 문자열과 벡터는 옮기기만 한다 (할당 없음)
+            stacked_ = hasStack (preset_);
             next_.retire (fresh);
             retuneVoices();
         }
@@ -746,8 +891,20 @@ private:
             startDrum (v);
         else
         {
-            for (size_t i = 0; i < v.phase.size(); ++i)
+            for (size_t i = 0; i < (size_t) seededPhases; ++i)
                 v.phase[i] = preset_.resetPhase ? 0.0 : v.rng.uniform();
+            v.driftMul.fill (1.0);
+            if (preset_.oscs.size() > (size_t) seededPhases || preset_.drift > 0.0)
+            {
+                Random more (combineSeed (combineSeed (combineSeed (seed_, (uint64_t) note), (uint64_t) sample), 0x756e69736f6eull));
+                for (size_t i = (size_t) seededPhases; i < v.phase.size(); ++i)
+                    v.phase[i] = preset_.resetPhase ? 0.0 : more.uniform();
+                for (size_t i = 0; i < v.phase.size(); ++i)
+                {
+                    v.driftRate[i] = 0.12 + 0.4 * more.uniform();
+                    v.driftPhase[i] = more.uniform();
+                }
+            }
             v.filterEnvMul = std::exp (-1.0 / (preset_.filterEnvDecay * sr_));
             v.keytrack = std::pow (v.baseHz / 261.6, preset_.filterKeytrack);
             v.levelGain = std::pow (v.velocity, preset_.velocityCurve);
@@ -1058,6 +1215,50 @@ private:
     // CC74 (밝기): 127 이면 프리셋 그대로, 내릴수록 필터를 닫는다 (0 이면 6 옥타브 아래)
     double brightnessMultiplier() const { return std::pow (2.0, 6.0 * (brightness_ - 1.0)); }
 
+    // 유니즌 층이 있는 프리셋: 오실레이터마다 느린 흔들림, stack 층은 따로 모아 음높이 고역 통과를 지난 뒤 나머지 층과 더한다
+    void subtractiveStack (Voice& v, double hz, double& mixL, double& mixR)
+    {
+        if (((int) (v.time * sr_) & 15) == 0)
+        {
+            for (size_t i = 0; i < preset_.oscs.size() && i < v.phase.size(); ++i)
+                v.driftMul[i] = preset_.drift > 0.0 ? std::pow (2.0, preset_.drift * std::sin (twoPi * (v.driftRate[i] * v.time + v.driftPhase[i])) / 1200.0) : 1.0;
+            if (preset_.pitchHighpass > 0.0)
+            {
+                v.stackHp.set (hz * preset_.pitchHighpass, 0.0, sr_);
+                v.stackHpR.set (hz * preset_.pitchHighpass, 0.0, sr_);
+            }
+        }
+        double stackL = 0.0, stackR = 0.0;
+        for (size_t i = 0; i < preset_.oscs.size() && i < v.phase.size(); ++i)
+        {
+            const auto& o = preset_.oscs[i];
+            const double dt = hz * o.ratio * v.driftMul[i] / sr_;
+            const double x = o.level * oscillator (o.wave, v.phase[i], dt);
+            const double l = o.pan > 0.0 ? x * (1.0 - o.pan) : x;
+            const double r = o.pan < 0.0 ? x * (1.0 + o.pan) : x;
+            if (o.stack)
+            {
+                stackL += l;
+                stackR += r;
+            }
+            else
+            {
+                mixL += l;
+                mixR += r;
+            }
+            v.phase[i] += dt;
+            if (v.phase[i] >= 1.0)
+                v.phase[i] -= 1.0;
+        }
+        if (preset_.pitchHighpass > 0.0)
+        {
+            stackL = svfOut (v.stackHp, stackL, 1);
+            stackR = svfOut (v.stackHpR, stackR, 1);
+        }
+        mixL += stackL;
+        mixR += stackR;
+    }
+
     void subtractiveSample (Voice& v, double bend, double& outL, double& outR)
     {
         double vibrato = 1.0;
@@ -1076,17 +1277,20 @@ private:
             v.glideSemis = std::abs (v.glideSemis) > std::abs (v.glideStep) ? v.glideSemis - v.glideStep : 0.0;
         }
         double mixL = 0.0, mixR = 0.0;
-        for (size_t i = 0; i < preset_.oscs.size() && i < v.phase.size(); ++i)
-        {
-            const auto& o = preset_.oscs[i];
-            const double dt = hz * o.ratio / sr_;
-            const double x = o.level * oscillator (o.wave, v.phase[i], dt);
-            mixL += o.pan > 0.0 ? x * (1.0 - o.pan) : x;
-            mixR += o.pan < 0.0 ? x * (1.0 + o.pan) : x;
-            v.phase[i] += dt;
-            if (v.phase[i] >= 1.0)
-                v.phase[i] -= 1.0;
-        }
+        if (stacked_)
+            subtractiveStack (v, hz, mixL, mixR);
+        else
+            for (size_t i = 0; i < preset_.oscs.size() && i < v.phase.size(); ++i)
+            {
+                const auto& o = preset_.oscs[i];
+                const double dt = hz * o.ratio / sr_;
+                const double x = o.level * oscillator (o.wave, v.phase[i], dt);
+                mixL += o.pan > 0.0 ? x * (1.0 - o.pan) : x;
+                mixR += o.pan < 0.0 ? x * (1.0 + o.pan) : x;
+                v.phase[i] += dt;
+                if (v.phase[i] >= 1.0)
+                    v.phase[i] -= 1.0;
+            }
         if (preset_.noise > 0.0)
         {
             const double nz = preset_.noise * v.rng.symmetric();
@@ -1740,6 +1944,7 @@ private:
 
     Preset base_;     // 표의 프리셋 그대로 (값을 바꿀 때 여기서 다시 만든다)
     Preset preset_;   // 지금 쓰는 프리셋 (오디오 스레드)
+    bool stacked_ = false;   // 유니즌 층이 있다 (subtractiveStack 으로 낸다)
     Handoff<Preset> next_;
     uint64_t seed_ = 0;
     std::shared_ptr<const TempoMap> tempo_;   // 박 단위 효과음의 길이 (없으면 120 BPM)
@@ -1787,6 +1992,11 @@ std::vector<ParameterInfo> synthParameters (const std::string& preset, const Syn
     if (it == presets().end())
         return {};
     auto table = layoutFor (it->second.engine);
+    if (hasStack (it->second))
+    {
+        const auto at = std::find_if (table.begin(), table.end(), [] (const ParameterInfo& p) { return p.key == "noise"; });
+        table.insert (at == table.end() ? table.end() : at + 1, unisonLayout().begin(), unisonLayout().end());
+    }
     for (auto& p : table)
     {
         p.defaultValue = presetValue (it->second, p.key);
@@ -1803,6 +2013,9 @@ const ParameterInfo* findSynthParameter (const std::string& key)
         for (const auto& p : layoutFor (e))
             if (p.key == key)
                 return &p;
+    for (const auto& p : unisonLayout())
+        if (p.key == key)
+            return &p;
     return nullptr;
 }
 
@@ -1813,6 +2026,8 @@ std::vector<std::string> synthParameterKeys()
         for (const auto& p : layoutFor (e))
             if (std::find (keys.begin(), keys.end(), p.key) == keys.end())
                 keys.push_back (p.key);
+    for (const auto& p : unisonLayout())
+        keys.push_back (p.key);
     return keys;
 }
 

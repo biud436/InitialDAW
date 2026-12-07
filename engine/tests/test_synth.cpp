@@ -352,3 +352,67 @@ TEST (synth_808_realtime_matches_the_offline_render)
     CHECK (rms (offline, 0.1, 1.0) > 0.05);
     CHECK (maxDiff (live, offline) < 1.0e-6);
 }
+
+namespace
+{
+
+double sideToMid (const juce::AudioBuffer<float>& b, double from, double to)
+{
+    double side = 0.0, mid = 0.0;
+    for (int i = (int) (from * kRate); i < (int) (to * kRate); ++i)
+    {
+        const double l = b.getSample (0, i), r = b.getSample (1, i);
+        side += (l - r) * (l - r);
+        mid += (l + r) * (l + r);
+    }
+    return side / std::max (1.0e-12, mid);
+}
+
+} // namespace
+
+TEST (synth_unison_stack_spreads_and_follows_its_values)
+{
+    // 유니즌 층이 있는 프리셋만 유니즌 손잡이를 받는다
+    const auto keysOf = [] (const std::string& preset)
+    {
+        std::vector<std::string> keys;
+        for (const auto& p : synthParameters (preset))
+            keys.push_back (p.key);
+        return keys;
+    };
+    const auto hyper = keysOf ("hypersaw"), plain = keysOf ("supersaw");
+    for (const char* key : { "unison", "unisonDetune", "unisonMix", "unisonWidth", "drift", "pitchHighpass" })
+    {
+        CHECK (std::find (hyper.begin(), hyper.end(), key) != hyper.end());
+        CHECK (std::find (plain.begin(), plain.end(), key) == plain.end());
+        CHECK (findSynthParameter (key) != nullptr);
+    }
+    CHECK_EQ (hyper[2], std::string ("unison"));   // detune, noise 다음
+
+    // 오실레이터 하나면 좌우가 같고, 아홉이면 좌우로 벌어진다. 폭 0 이면 다시 가운데다
+    const auto wide = render (parsed (song ("synth.hypersaw")), "synth_hyper_wide.wav");
+    const auto single = render (parsed (song ("synth.hypersaw", R"({ "unison": 1 })")), "synth_hyper_single.wav");
+    const auto narrow = render (parsed (song ("synth.hypersaw", R"({ "unisonWidth": 0 })")), "synth_hyper_narrow.wav");
+    CHECK (sideToMid (wide, 0.2, 0.9) > 0.05);
+    CHECK (sideToMid (single, 0.2, 0.9) < 1.0e-6);
+    CHECK (sideToMid (narrow, 0.2, 0.9) < 1.0e-6);
+
+    // 음높이 고역 통과를 바탕음 두 배 위로 올리면 톱니파의 바탕음이 빠져 작아진다
+    const auto open = render (parsed (song ("synth.hypersaw", R"({ "pitchHighpass": 0 })")), "synth_hyper_hp0.wav");
+    const auto cut = render (parsed (song ("synth.hypersaw", R"({ "pitchHighpass": 2 })")), "synth_hyper_hp2.wav");
+    CHECK (rms (cut, 0.2, 0.9) < 0.85 * rms (open, 0.2, 0.9));
+    CHECK (rms (cut, 0.2, 0.9) > 0.2 * rms (open, 0.2, 0.9));
+
+    // 같은 곡은 같은 소리 (위상과 흔들림은 씨앗에서), 실시간 재생도 같다
+    const auto again = render (parsed (song ("synth.hypersaw")), "synth_hyper_again.wav");
+    CHECK_EQ (maxDiff (wide, again), 0.0);
+    PlayerOptions po;
+    po.useDefaultRegistry = false;
+    po.threads = 0;
+    RealtimePlayer player (parsed (song ("synth.hyper-pluck")), po);
+    player.play();
+    const auto live = pull (player, (double) player.length() / kRate);
+    const auto offline = render (parsed (song ("synth.hyper-pluck")), "synth_hyper_pluck.wav");
+    CHECK (rms (offline, 0.0, 0.5) > 0.005);
+    CHECK (maxDiff (live, offline) < 1.0e-6);
+}
