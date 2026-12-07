@@ -125,63 +125,6 @@ juce::PopupMenu chordMenu (int rootPitch, std::shared_ptr<HarmonyOptions> option
     return menu;
 }
 
-juce::PopupMenu scaleMenu (int rootPitch, std::shared_ptr<HarmonyOptions> options, std::function<void (const mr::ScaleType&)> insert)
-{
-    juce::PopupMenu menu;
-    const auto root = juce::String (mr::pitchClassName (rootPitch));
-    for (const auto& group : mr::scaleGroups())
-    {
-        juce::PopupMenu sub;
-        for (const auto& s : mr::scaleTypes())
-            if (s.group == group)
-            {
-                juce::StringArray notes;
-                for (const int i : s.intervals)
-                    notes.add (juce::String (mr::pitchClassName (rootPitch + i)));
-                sub.addItem (root + " " + scaleLabel (s.id) + "    " + notes.joinIntoString (" "), [insert, s] { insert (s); });
-            }
-        menu.addSubMenu (scaleGroupLabel (group), sub);
-    }
-    menu.addSeparator();
-    juce::PopupMenu direction;
-    const std::pair<mr::ScaleDirection, const char*> directions[] { { mr::ScaleDirection::up, "오르기" }, { mr::ScaleDirection::down, "내리기" },
-                                                                    { mr::ScaleDirection::upDown, "오르고 내리기" } };
-    juce::String current;
-    for (const auto& [value, text] : directions)
-    {
-        direction.addItem (u8 (text), true, options->direction == value, [options, value = value] { options->direction = value; });
-        if (options->direction == value)
-            current = u8 (text);
-    }
-    menu.addSubMenu (u8 ("방향: ") + current, direction);
-    juce::PopupMenu octaves;
-    for (int n = 1; n <= 3; ++n)
-        octaves.addItem (juce::String (n) + u8 (" 옥타브"), true, options->octaves == n, [options, n] { options->octaves = n; });
-    menu.addSubMenu (u8 ("범위: ") + juce::String (options->octaves) + u8 (" 옥타브"), octaves);
-    menu.addItem (u8 ("음 하나의 길이는 격자 한 칸입니다"), false, false, std::function<void()>());
-    return menu;
-}
-
-juce::PopupMenu scaleChoiceMenu (int rootPitch, std::function<void (const mr::ScaleType&)> choose)
-{
-    juce::PopupMenu menu;
-    const auto root = juce::String (mr::pitchClassName (rootPitch));
-    for (const auto& group : mr::scaleGroups())
-    {
-        juce::PopupMenu sub;
-        for (const auto& s : mr::scaleTypes())
-            if (s.group == group)
-            {
-                juce::StringArray notes;
-                for (const int i : s.intervals)
-                    notes.add (juce::String (mr::pitchClassName (rootPitch + i)));
-                sub.addItem (root + " " + scaleLabel (s.id) + "    " + notes.joinIntoString (" "), [choose, s] { choose (s); });
-            }
-        menu.addSubMenu (scaleGroupLabel (group), sub);
-    }
-    return menu;
-}
-
 juce::PopupMenu rootMenu (std::function<juce::PopupMenu (int rootPitch)> make)
 {
     juce::PopupMenu menu;

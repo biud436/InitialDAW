@@ -5865,8 +5865,11 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             {
                 const bool canInsert = project_.loaded() && timeline_.selectedTrack() >= 0;
                 const double at = pianoRoll_.grid() > 0.0 ? std::floor (timeline_.playheadBeat() / pianoRoll_.grid() + 1.0e-9) * pianoRoll_.grid() : 0.0;
-                m.addSubMenu (juce::String::fromUTF8 ("코드 넣기 (재생 위치)"), pianoRoll_.insertMenu (true, std::nullopt, at), canInsert);
-                m.addSubMenu (juce::String::fromUTF8 ("스케일 넣기 (재생 위치)"), pianoRoll_.insertMenu (false, std::nullopt, at), canInsert);
+                m.addSubMenu (juce::String::fromUTF8 ("코드 넣기 (재생 위치)"), pianoRoll_.chordInsertMenu (std::nullopt, at), canInsert);
+                m.addItem (juce::String::fromUTF8 ("스케일 넣기 (재생 위치)..."), canInsert, false, [this, at]
+                {
+                    pianoRoll_.showScalePicker (ScalePicker::Mode::insert, std::nullopt, at, juce::Desktop::getMousePosition());
+                });
             }
             m.addSeparator();
             m.addCommandItem (&commands_, loopFromSelection);

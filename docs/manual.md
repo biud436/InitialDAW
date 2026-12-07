@@ -77,7 +77,7 @@ the track's transposition and the note's articulation; dragging a note plays its
 | Shift + Up, Shift + Down | transpose an octave |
 | Left, Right | move the selection one grid step |
 | Q | snap note starts to the grid (the selection, or the whole track) |
-| Edit > Refine notes, or right-click a note | quantize at 25 to 100% strength, with swing, or starts and ends; widen, narrow, crescendo or diminuendo the velocities; humanize (±4 to ±14 velocity, ±6 to ±20 ms); legato or set lengths; snap to a scale; spread chords into arpeggios (up, down, up and down, one note per grid step) or strums (15 to 60 ms per note); retrograde; inversion (the selection, or the whole track; one edit each) |
+| Edit > Refine notes, or right-click a note | quantize at 25 to 100% strength, with swing, or starts and ends; widen, narrow, crescendo or diminuendo the velocities; humanize (±4 to ±14 velocity, ±6 to ±20 ms); legato or set lengths; snap to a scale (root and scale picked on the scale panel); spread chords into arpeggios (up, down, up and down, one note per grid step) or strums (15 to 60 ms per note); retrograde; inversion (the selection, or the whole track; one edit each) |
 | Edit > Step input (⌘⇧E) | while stopped, notes and chords played on the typing keyboard or a MIDI keyboard go in at the playhead, one grid step long, and the playhead moves one step; with no notes selected, Right is a rest, Left steps back and Backspace removes the last step |
 | ⌘ while dragging | ignore the grid |
 | Velocity lane | drag a bar (with several notes selected, all of them move together) |
@@ -109,16 +109,27 @@ empty cell to add a hit there (one grid step, the last velocity), drag a hit to 
 hit to delete it. The "Drum view" button on the left switches back to the full keyboard, remembered per track.
 
 **Chords and scales.** Right-click an empty spot in the piano roll: the key under the mouse is the root and the grid
-position is the start. Edit > Insert chord and Insert scale do the same at the playhead, with the root picked from C4 to B4.
-The menus hold 66 chords in nine groups (triads, sixths, sevenths, added notes, ninths, elevenths, thirteenths, altered
-dominants, augmented sixths and quartal stacks) and 54 scales in nine groups (major and church modes, minor and harmonic
-major, modes of melodic and harmonic minor, pentatonic scales including Korean pyeongjo and gyemyeonjo and Japanese
-scales, blues, symmetric scales, bebop scales, and others such as double harmonic, Hungarian and Neapolitan). Each item
-shows the chord symbol (with its Korean name) or the scale's English name, and its notes. Chords take an inversion (root position up to the third) and a length
-(one grid step, a beat, two beats or a bar, by default a bar); scales go up, down or up and down over one to three octaves,
-one grid step per note. The inserted notes are one edit (⌘Z), stay selected so they can be moved or transposed at once,
-and the chord sounds when it lands. The tables live in the engine and are listed by `music-render chords` and
-`music-render scales`.
+position is the start. Edit > Insert chord does the same at the playhead, with the root picked from C4 to B4. The chord
+menu holds 66 chords in nine groups (triads, sixths, sevenths, added notes, ninths, elevenths, thirteenths, altered
+dominants, augmented sixths and quartal stacks); each item shows the chord symbol (with its Korean name) and its notes.
+Chords take an inversion (root position up to the third) and a length (one grid step, a beat, two beats or a bar, by
+default a bar).
+
+Insert scale (in the right-click menu, and Edit > Insert scale) opens the scale panel. Twelve root keys sit at the top and
+all 54 scales below them at once, in five columns of nine groups (major and church modes, minor and harmonic major, modes
+of melodic and harmonic minor, pentatonic scales including Korean pyeongjo and gyemyeonjo and Japanese scales, blues,
+symmetric scales, bebop scales, and others such as double harmonic, Hungarian and Neapolitan). Each row shows the scale's
+English name and its notes on the current root. The scale under the mouse appears on a one-octave keyboard at the bottom
+(scale notes blue, the root yellow) with its full name, notes and semitone steps. Click a scale to insert it; the panel
+closes. From a right-click the panel starts on the key under the mouse; from the Edit menu, on the song key's tonic (C
+when the song has no key) in octave 4. The root keys keep the octave, and the - and + buttons move it. The bottom right
+picks the direction (up, down, up and down) and the range (one to three octaves), one grid step per note. When the song has
+a key (`key`, `keyChanges`), its tonic key has a dot and that root's major or natural minor row is tagged; the last scale
+you chose has a bar on its left. Esc or a click outside closes the panel. Refine notes > Snap to scale uses the same panel,
+with only the root and the scale.
+
+The inserted notes are one edit (⌘Z), stay selected so they can be moved or transposed at once, and the chord sounds when
+it lands. The tables live in the engine and are listed by `music-render chords` and `music-render scales`.
 
 ### Tracks, markers and arrangement
 

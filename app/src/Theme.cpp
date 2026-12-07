@@ -195,4 +195,19 @@ void LookAndFeel::drawStretchableLayoutResizerBar (juce::Graphics& g, int w, int
     g.fillRect (0, 0, w, h);
 }
 
+void LookAndFeel::drawCallOutBoxBackground (juce::CallOutBox& box, juce::Graphics& g, const juce::Path& path, juce::Image& cachedShadow)
+{
+    if (cachedShadow.isNull())
+    {
+        cachedShadow = { juce::Image::ARGB, box.getWidth(), box.getHeight(), true };
+        juce::Graphics shadow (cachedShadow);
+        juce::DropShadow (juce::Colours::black.withAlpha (0.7f), 14, { 0, 4 }).drawForPath (shadow, path);
+    }
+    g.drawImageAt (cachedShadow, 0, 0);
+    g.setColour (colours::panel);
+    g.fillPath (path);
+    g.setColour (colours::barLine);
+    g.strokePath (path, juce::PathStrokeType (1.5f));
+}
+
 } // namespace daw

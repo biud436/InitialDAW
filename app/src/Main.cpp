@@ -7,6 +7,7 @@
 //     오디오 장치 없이 재생기를 만들어 --at 부터 잠깐 돌린 미터 값을 보인다. --effect 는 효과 매개변수 칸을 연다.
 //     --instrument 트랙 은 그 트랙의 내장 신스 패널만 그린다. --export 는 내보내기 대화상자만, --new 는 새 곡 대화상자만 그린다.
 //     --companions 1,+3 은 피아노 롤에 1번 트랙을 흐리게 함께 보이고 3번 트랙을 함께 고치는 트랙으로 둔다.
+//     --scale-picker insert|snap 은 --track 의 스케일 고르기 패널만 그린다 (--scale dorian 은 아래 건반에 보일 음계).
 //     --video-window 는 곡의 영상에서 --at 의 곡 위치에 보이는 프레임(영상 창)만, --export-video 는 영상 형식을 고른 내보내기 대화상자만 그린다.
 //     오디오 트랙은 녹음의 음 덩어리를 재서 그린다. --audio-note 0:2 는 0번 클립의 셋째 음을 고른다 (손잡이가 보인다).
 //   InitialDAW --score-pdf 악보.pdf [--track N | --all-tracks] 프로젝트.json
@@ -1813,9 +1814,8 @@ private:
             return std::make_pair (actions, subMenus);
         };
         // 화음 메뉴: 화음마다 하나와 설정 8개 (자리바꿈 4, 길이 4), 음계 메뉴: 음계마다 하나와 설정 6개 (방향 3, 옥타브 3)
-        expect (leaves (roll.insertMenu (true, 64, 8.0)).first == (int) mr::chordTypes().size() + 8, "the chord menu holds every chord");
-        expect (leaves (roll.insertMenu (false, 64, 8.0)).first == (int) mr::scaleTypes().size() + 6, "the scale menu holds every scale");
-        expect (roll.insertMenu (true, std::nullopt, 0.0).getNumItems() == 12, "the menu bar asks for one of twelve roots");
+        expect (leaves (roll.chordInsertMenu (64, 8.0)).first == (int) mr::chordTypes().size() + 8, "the chord menu holds every chord");
+        expect (roll.chordInsertMenu (std::nullopt, 0.0).getNumItems() == 12, "the menu bar asks for one of twelve roots");
 
         auto options = roll.harmonyOptions();
         const size_t before = project.composition().tracks[0].notes.size();
@@ -1860,6 +1860,91 @@ private:
         expect (roll.selectionSize() == 29, "two octaves up and down are 29 notes");
         project.undoManager().undo();
         expect (! roll.insertChord (64, "no-such-chord", 0.0), "an unknown chord inserts nothing");
+        options->direction = mr::ScaleDirection::up;
+        options->octaves = 1;
+
+        // 스케일 고르기 패널: 모든 음계가 한 화면에 겹치지 않고 큰 칸으로, 근음과 시작 옥타브, 방향과 범위, 음계를 누르면 넣고 기억한다
+        auto click = [] (ScalePicker& picker, juce::Rectangle<int> area)
+        {
+            const auto at = area.getCentre().toFloat();
+            const auto now = juce::Time::getCurrentTime();
+            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, {}, juce::MouseInputSource::defaultPressure,
+                                      0.0f, 0.0f, 0.0f, 0.0f, &picker, &picker, now, at, now, 1, false);
+            picker.mouseMove (e);
+            picker.mouseDown (e);
+            picker.mouseUp (e);
+        };
+        {
+            auto picker = roll.makeScalePicker (ScalePicker::Mode::insert, 64, 8.0);
+            expect (picker != nullptr && picker->rootPitch() == 64, "the insert picker starts at the clicked key");
+            if (picker != nullptr)
+            {
+                std::vector<juce::Rectangle<int>> rows;
+                bool inside = true, large = true;
+                for (const auto& sc : mr::scaleTypes())
+                {
+                    const auto r = picker->area (ScalePicker::Part::scale, 0, sc.id);
+                    inside = inside && ! r.isEmpty() && picker->getLocalBounds().contains (r);
+                    large = large && r.getHeight() >= 30 && r.getWidth() >= 180;
+                    rows.push_back (r);
+                }
+                bool apart = true;
+                for (size_t a = 0; a < rows.size(); ++a)
+                    for (size_t b = a + 1; b < rows.size(); ++b)
+                        apart = apart && ! rows[a].intersects (rows[b]);
+                expect (inside && apart, "every scale has its own place on one panel");
+                expect (large, "scale rows are at least 30 px tall and 180 px wide");
+                expect (picker->getWidth() <= 1280 && picker->getHeight() <= 800, "the panel fits a laptop screen");
+                {
+                    auto low = roll.makeScalePicker (ScalePicker::Mode::insert, 64, 8.0);
+                    low->fitHeight (745);
+                    const auto row = low->area (ScalePicker::Part::scale, 0, "spanish-eight");
+                    expect (low->getHeight() <= 745 && row.getHeight() >= 32 && low->getLocalBounds().contains (row),
+                            "a low screen gets shorter rows, still inside the panel");
+                }
+                expect (picker->area (ScalePicker::Part::root, 2).getWidth() >= 40, "root keys are large");
+                click (*picker, picker->area (ScalePicker::Part::root, 2));
+                expect (picker->rootPitch() == 62, "the D key keeps the octave");
+                click (*picker, picker->area (ScalePicker::Part::octaveUp));
+                expect (picker->rootPitch() == 74, "the octave goes up");
+                click (*picker, picker->area (ScalePicker::Part::octaveDown));
+                click (*picker, picker->area (ScalePicker::Part::direction, 1));
+                click (*picker, picker->area (ScalePicker::Part::octaves, 2));
+                expect (options->direction == mr::ScaleDirection::down && options->octaves == 2, "direction and range are chosen on the panel");
+                click (*picker, picker->area (ScalePicker::Part::direction, 0));
+                click (*picker, picker->area (ScalePicker::Part::octaves, 1));
+                picker->mouseMove (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(),
+                                                     picker->area (ScalePicker::Part::scale, 0, "hirajoshi").getCentre().toFloat(), {},
+                                                     juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, picker.get(), picker.get(),
+                                                     juce::Time::getCurrentTime(), {}, juce::Time::getCurrentTime(), 0, false));
+                expect (picker->previewed() == "hirajoshi", "pointing at a scale shows it on the keyboard");
+                const size_t count = project.composition().tracks[0].notes.size();
+                click (*picker, picker->area (ScalePicker::Part::scale, 0, "dorian"));
+                std::vector<int> inserted;
+                for (const auto& n : project.composition().tracks[0].notes)
+                    if (n.startBeat >= 8.0 - 1.0e-9)
+                        inserted.push_back (n.pitch);
+                expect (project.composition().tracks[0].notes.size() == count + 8 && ! inserted.empty() && inserted.front() == 62
+                            && inserted.back() == 74,
+                        "choosing D Dorian on the panel inserts it at the clicked place");
+                expect (options->scale == "dorian", "the panel remembers the last scale");
+                project.undoManager().undo();
+            }
+        }
+        {
+            auto picker = roll.makeScalePicker (ScalePicker::Mode::snap, std::nullopt, 0.0);
+            expect (picker != nullptr && picker->rootPitch() == 0 && picker->area (ScalePicker::Part::direction, 0).isEmpty(),
+                    "the snap picker chooses a root class and has no insert settings");
+            if (picker != nullptr)
+            {
+                click (*picker, picker->area (ScalePicker::Part::root, 2));
+                expect (picker->rootPitch() == 2, "the snap root is a pitch class");
+                click (*picker, picker->area (ScalePicker::Part::scale, 0, "major"));
+                const int pitch = project.composition().tracks[0].notes.front().pitch;
+                expect (pitch == 47 || pitch == 49, "choosing D major on the panel moves C to the nearest D major note");
+                project.undoManager().undo();
+            }
+        }
     }
 
     // 퀵 샘플러: 오디오 파일이 곡 폴더의 samples/ 로 복사되고, 높이를 잰 SFZ 와 곡 안의 악기 정의와 트랙이 편집 하나로 더해진다
@@ -3950,7 +4035,7 @@ private:
         double at = 0.0, firstBar = 0.0, lastBar = 0.0;
         double split = 0.0;   // 트랙 보기의 높이 몫 (0 이면 기본)
         bool mixer = false, score = false, exportDialog = false, exportVideo = false, newDialog = false, videoWindow = false;
-        juce::String effect, companions, audioNote;
+        juce::String effect, companions, audioNote, scalePicker, scaleShown;
         int instrument = -1;
         for (int i = 0; i < args.size(); ++i)
         {
@@ -3958,6 +4043,10 @@ private:
             auto next = [&] { return i + 1 < args.size() ? args[++i] : juce::String(); };
             if (a == "--audio-note")
                 audioNote = next();
+            else if (a == "--scale-picker")
+                scalePicker = next();
+            else if (a == "--scale")
+                scaleShown = next();
             else if (a == "--snapshot")
                 out = juce::File::getCurrentWorkingDirectory().getChildFile (next());
             else if (a == "--size")
@@ -4061,6 +4150,22 @@ private:
             video.setVideo (mr::videoFileOf (view.project().composition()), info->rate, info->durationSeconds);
             video.showFrameNow (at - view.project().composition().video->offsetSeconds);
             return writePng (video, out);
+        }
+        if (scalePicker.isNotEmpty())
+        {
+            // 스케일 고르기 패널만 그린다: insert (--at 초의 자리에 넣기) 나 snap. --scale 은 가리킨 음계
+            view.selectTrack (track);
+            const bool snap = scalePicker == "snap";
+            auto picker = view.pianoRoll().makeScalePicker (snap ? ScalePicker::Mode::snap : ScalePicker::Mode::insert, std::nullopt,
+                                                            view.project().beatAtSeconds (at));
+            if (picker == nullptr)
+            {
+                std::fprintf (stderr, "--scale-picker needs a song with a track\n");
+                return 1;
+            }
+            if (scaleShown.isNotEmpty())
+                picker->preview (scaleShown.toStdString());
+            return writePng (*picker, out);
         }
         if (instrument >= 0)
         {
