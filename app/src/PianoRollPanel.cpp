@@ -1725,20 +1725,6 @@ bool PianoRollPanel::insertScale (int rootPitch, const std::string& scaleId, dou
     return true;
 }
 
-juce::PopupMenu PianoRollPanel::chordInsertMenu (std::optional<int> rootPitch, double atBeat)
-{
-    juce::Component::SafePointer<PianoRollPanel> safe (this);
-    auto make = [safe, atBeat, options = harmony_] (int root)
-    {
-        return chordMenu (root, options, [safe, root, atBeat] (const mr::ChordType& c)
-        {
-            if (safe != nullptr)
-                safe->insertChord (root, c.id, atBeat);
-        });
-    };
-    return rootPitch ? make (*rootPitch) : rootMenu (make);
-}
-
 namespace
 {
 // "3마디 2.5박"
@@ -1749,12 +1735,13 @@ juce::String barBeatText (const mr::MeterMap& meters, double beat)
 }
 } // namespace
 
-std::unique_ptr<ScalePicker> PianoRollPanel::makeScalePicker (ScalePicker::Mode mode, std::optional<int> rootPitch, double atBeat)
+std::unique_ptr<HarmonyPicker> PianoRollPanel::makeHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat)
 {
     if (track() < 0 || ! project_.loaded())
         return nullptr;
+    using Mode = HarmonyPicker::Mode;
     const auto& notes = project_.composition().tracks[(size_t) track()].notes;
-    if (mode == ScalePicker::Mode::snap)
+    if (mode == Mode::snapScale)
     {
         // 조는 고른 음 가운데 가장 앞의 자리 (없으면 곡의 처음)
         atBeat = 0.0;
@@ -1770,45 +1757,57 @@ std::unique_ptr<ScalePicker> PianoRollPanel::makeScalePicker (ScalePicker::Mode 
     }
     const auto key = mr::keyAt (project_.composition(), atBeat);
     const int tonic = key ? mr::tonicPitchClass (*key) : 0;
-    std::unique_ptr<ScalePicker> picker;
+    const auto where = barBeatText (project_.meters(), atBeat) + juce::String::fromUTF8 ("에 넣습니다");
+    std::unique_ptr<HarmonyPicker> picker;
     juce::Component::SafePointer<PianoRollPanel> safe (this);
-    if (mode == ScalePicker::Mode::insert)
+    switch (mode)
     {
-        picker = std::make_unique<ScalePicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("스케일 넣기"),
-                                                barBeatText (project_.meters(), atBeat) + juce::String::fromUTF8 ("에 넣습니다. 음 하나의 길이는 격자 한 칸입니다"));
-        picker->onChoose = [safe, atBeat] (int root, const mr::ScaleType& scale)
+        case Mode::insertScale:
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("스케일 넣기"),
+                                                      where + juce::String::fromUTF8 (". 음 하나의 길이는 격자 한 칸입니다"));
+            picker->onChoose = [safe, atBeat] (int root, const std::string& id)
+            {
+                if (safe != nullptr)
+                    safe->insertScale (root, id, atBeat);
+            };
+            break;
+        case Mode::insertChord:
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("코드 넣기"), where);
+            picker->onChoose = [safe, atBeat] (int root, const std::string& id)
+            {
+                if (safe != nullptr)
+                    safe->insertChord (root, id, atBeat);
+            };
+            break;
+        case Mode::snapScale:
         {
-            if (safe != nullptr)
-                safe->insertScale (root, scale.id, atBeat);
-        };
-    }
-    else
-    {
-        const auto which = selection_.empty() ? juce::String::fromUTF8 ("트랙의 모든 음표")
-                                              : juce::String::fromUTF8 ("고른 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개");
-        picker = std::make_unique<ScalePicker> (mode, rootPitch.value_or (tonic), harmony_, juce::String::fromUTF8 ("음계에 맞추기"),
-                                                which + juce::String::fromUTF8 (" 가운데 음계 밖의 음을 가까운 음으로 옮깁니다"));
-        picker->onChoose = [safe] (int root, const mr::ScaleType& scale)
-        {
-            if (safe != nullptr)
-                safe->snapToScale (root % 12, scale.id);
-        };
+            const auto which = selection_.empty() ? juce::String::fromUTF8 ("트랙의 모든 음표")
+                                                  : juce::String::fromUTF8 ("고른 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개");
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (tonic), harmony_, juce::String::fromUTF8 ("음계에 맞추기"),
+                                                      which + juce::String::fromUTF8 (" 가운데 음계 밖의 음을 가까운 음으로 옮깁니다"));
+            picker->onChoose = [safe] (int root, const std::string& id)
+            {
+                if (safe != nullptr)
+                    safe->snapToScale (root % 12, id);
+            };
+            break;
+        }
     }
     picker->setSongKey (key);
     return picker;
 }
 
-void PianoRollPanel::showScalePicker (ScalePicker::Mode mode, std::optional<int> rootPitch, double atBeat, juce::Point<int> anchor)
+void PianoRollPanel::showHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat, juce::Point<int> anchor)
 {
-    auto picker = makeScalePicker (mode, rootPitch, atBeat);
+    auto picker = makeHarmonyPicker (mode, rootPitch, atBeat);
     if (picker == nullptr)
         return;
     const auto bounds = getScreenBounds();
     if (! bounds.contains (anchor))
         anchor = bounds.getCentre();
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (anchor))
-        picker->fitHeight (display->userArea.getHeight() - 48);   // 말풍선의 테두리
-    juce::CallOutBox::launchAsynchronously (std::move (picker), juce::Rectangle<int> (anchor.x - 3, anchor.y - 3, 6, 6), nullptr);
+        picker->fitHeight (display->userArea.getHeight() - 8);
+    PickerWindow::show (std::move (picker), anchor);
 }
 
 void PianoRollPanel::showInsertMenu (int pitch, double beat)
@@ -1820,11 +1819,15 @@ void PianoRollPanel::showInsertMenu (int pitch, double beat)
     juce::Component::SafePointer<PianoRollPanel> safe (this);
     juce::PopupMenu m;
     m.addSectionHeader (barBeatText (project_.meters(), beat));
-    m.addSubMenu (juce::String::fromUTF8 ("코드 넣기 (근음 ") + note + ")", chordInsertMenu (pitch, beat));
+    m.addItem (juce::String::fromUTF8 ("코드 넣기 (근음 ") + note + ")...", [safe, pitch, beat, anchor]
+    {
+        if (safe != nullptr)
+            safe->showHarmonyPicker (HarmonyPicker::Mode::insertChord, pitch, beat, anchor);
+    });
     m.addItem (juce::String::fromUTF8 ("스케일 넣기 (") + note + juce::String::fromUTF8 (" 부터)..."), [safe, pitch, beat, anchor]
     {
         if (safe != nullptr)
-            safe->showScalePicker (ScalePicker::Mode::insert, pitch, beat, anchor);
+            safe->showHarmonyPicker (HarmonyPicker::Mode::insertScale, pitch, beat, anchor);
     });
     m.showMenuAsync (juce::PopupMenu::Options());
 }
@@ -2142,7 +2145,7 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
     m.addItem (juce::String::fromUTF8 ("음계에 맞추기 (밖의 음을 가까운 음으로)..."), any, false, [safe]
     {
         if (safe != nullptr)
-            safe->showScalePicker (ScalePicker::Mode::snap, std::nullopt, 0.0, juce::Desktop::getMousePosition());
+            safe->showHarmonyPicker (HarmonyPicker::Mode::snapScale, std::nullopt, 0.0, juce::Desktop::getMousePosition());
     });
 
     juce::PopupMenu chords;

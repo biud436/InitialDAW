@@ -20,7 +20,7 @@ target_sources(InitialDAW PRIVATE
   src/ToolStrip.cpp
   src/ArrangementPanel.cpp
   src/HarmonyMenu.cpp
-  src/ScalePicker.cpp
+  src/HarmonyPicker.cpp
   src/PianoRollPanel.cpp
   src/PianoRollAudio.cpp
   src/ScorePanel.cpp

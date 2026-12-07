@@ -7,7 +7,7 @@
 //     오디오 장치 없이 재생기를 만들어 --at 부터 잠깐 돌린 미터 값을 보인다. --effect 는 효과 매개변수 칸을 연다.
 //     --instrument 트랙 은 그 트랙의 내장 신스 패널만 그린다. --export 는 내보내기 대화상자만, --new 는 새 곡 대화상자만 그린다.
 //     --companions 1,+3 은 피아노 롤에 1번 트랙을 흐리게 함께 보이고 3번 트랙을 함께 고치는 트랙으로 둔다.
-//     --scale-picker insert|snap 은 --track 의 스케일 고르기 패널만 그린다 (--scale dorian 은 아래 건반에 보일 음계).
+//     --harmony-picker scale|chord|snap 은 --track 의 코드나 스케일 고르기 패널만 그린다 (--pick m7 은 아래 건반에 보일 화음이나 음계).
 //     --video-window 는 곡의 영상에서 --at 의 곡 위치에 보이는 프레임(영상 창)만, --export-video 는 영상 형식을 고른 내보내기 대화상자만 그린다.
 //     오디오 트랙은 녹음의 음 덩어리를 재서 그린다. --audio-note 0:2 는 0번 클립의 셋째 음을 고른다 (손잡이가 보인다).
 //   InitialDAW --score-pdf 악보.pdf [--track N | --all-tracks] 프로젝트.json
@@ -1800,22 +1800,6 @@ private:
         view.selectTrack (0);
         auto& roll = view.pianoRoll();
         auto& project = view.project();
-        auto leaves = [] (const juce::PopupMenu& menu)
-        {
-            int actions = 0, subMenus = 0;
-            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
-            {
-                const auto& item = it.getItem();
-                if (item.subMenu != nullptr)
-                    ++subMenus;
-                else if (item.action != nullptr)
-                    ++actions;
-            }
-            return std::make_pair (actions, subMenus);
-        };
-        // 화음 메뉴: 화음마다 하나와 설정 8개 (자리바꿈 4, 길이 4), 음계 메뉴: 음계마다 하나와 설정 6개 (방향 3, 옥타브 3)
-        expect (leaves (roll.chordInsertMenu (64, 8.0)).first == (int) mr::chordTypes().size() + 8, "the chord menu holds every chord");
-        expect (roll.chordInsertMenu (std::nullopt, 0.0).getNumItems() == 12, "the menu bar asks for one of twelve roots");
 
         auto options = roll.harmonyOptions();
         const size_t before = project.composition().tracks[0].notes.size();
@@ -1863,63 +1847,71 @@ private:
         options->direction = mr::ScaleDirection::up;
         options->octaves = 1;
 
-        // 스케일 고르기 패널: 모든 음계가 한 화면에 겹치지 않고 큰 칸으로, 근음과 시작 옥타브, 방향과 범위, 음계를 누르면 넣고 기억한다
-        auto click = [] (ScalePicker& picker, juce::Rectangle<int> area)
+        // 고르기 패널: 모든 음계와 화음이 한 화면에 겹치지 않고 큰 칸으로, 근음과 시작 옥타브, 넣기 설정, 누르면 넣고 기억한다
+        using Mode = HarmonyPicker::Mode;
+        using Part = HarmonyPicker::Part;
+        auto mouse = [] (HarmonyPicker& picker, juce::Point<float> at, juce::Point<float> down)
         {
-            const auto at = area.getCentre().toFloat();
             const auto now = juce::Time::getCurrentTime();
-            const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), at, {}, juce::MouseInputSource::defaultPressure,
-                                      0.0f, 0.0f, 0.0f, 0.0f, &picker, &picker, now, at, now, 1, false);
+            return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, {}, juce::MouseInputSource::defaultPressure,
+                                     0.0f, 0.0f, 0.0f, 0.0f, &picker, &picker, now, down, now, 1, at != down);
+        };
+        auto click = [&mouse] (HarmonyPicker& picker, juce::Rectangle<int> area)
+        {
+            const auto e = mouse (picker, area.getCentre().toFloat(), area.getCentre().toFloat());
             picker.mouseMove (e);
             picker.mouseDown (e);
             picker.mouseUp (e);
         };
+        // 항목마다 패널 안의 제 칸 (겹치지 않고 크게)
+        auto everyItemPlaced = [] (const HarmonyPicker& picker, const std::vector<std::string>& ids, int minWidth)
         {
-            auto picker = roll.makeScalePicker (ScalePicker::Mode::insert, 64, 8.0);
-            expect (picker != nullptr && picker->rootPitch() == 64, "the insert picker starts at the clicked key");
+            std::vector<juce::Rectangle<int>> rows;
+            bool ok = true;
+            for (const auto& id : ids)
+            {
+                const auto r = picker.area (Part::item, 0, id);
+                ok = ok && ! r.isEmpty() && picker.getLocalBounds().contains (r) && r.getHeight() >= 30 && r.getWidth() >= minWidth;
+                rows.push_back (r);
+            }
+            for (size_t a = 0; a < rows.size(); ++a)
+                for (size_t b = a + 1; b < rows.size(); ++b)
+                    ok = ok && ! rows[a].intersects (rows[b]);
+            return ok;
+        };
+        {
+            auto picker = roll.makeHarmonyPicker (Mode::insertScale, 64, 8.0);
+            expect (picker != nullptr && picker->rootPitch() == 64, "the scale panel starts at the clicked key");
             if (picker != nullptr)
             {
-                std::vector<juce::Rectangle<int>> rows;
-                bool inside = true, large = true;
+                std::vector<std::string> ids;
                 for (const auto& sc : mr::scaleTypes())
+                    ids.push_back (sc.id);
+                expect (everyItemPlaced (*picker, ids, 180), "every scale has its own row, at least 30 x 180 px, on one panel");
+                expect (picker->getWidth() <= 1280 && picker->getHeight() <= 800, "the scale panel fits a laptop screen");
                 {
-                    const auto r = picker->area (ScalePicker::Part::scale, 0, sc.id);
-                    inside = inside && ! r.isEmpty() && picker->getLocalBounds().contains (r);
-                    large = large && r.getHeight() >= 30 && r.getWidth() >= 180;
-                    rows.push_back (r);
-                }
-                bool apart = true;
-                for (size_t a = 0; a < rows.size(); ++a)
-                    for (size_t b = a + 1; b < rows.size(); ++b)
-                        apart = apart && ! rows[a].intersects (rows[b]);
-                expect (inside && apart, "every scale has its own place on one panel");
-                expect (large, "scale rows are at least 30 px tall and 180 px wide");
-                expect (picker->getWidth() <= 1280 && picker->getHeight() <= 800, "the panel fits a laptop screen");
-                {
-                    auto low = roll.makeScalePicker (ScalePicker::Mode::insert, 64, 8.0);
+                    auto low = roll.makeHarmonyPicker (Mode::insertScale, 64, 8.0);
                     low->fitHeight (745);
-                    const auto row = low->area (ScalePicker::Part::scale, 0, "spanish-eight");
+                    const auto row = low->area (Part::item, 0, "spanish-eight");
                     expect (low->getHeight() <= 745 && row.getHeight() >= 32 && low->getLocalBounds().contains (row),
                             "a low screen gets shorter rows, still inside the panel");
                 }
-                expect (picker->area (ScalePicker::Part::root, 2).getWidth() >= 40, "root keys are large");
-                click (*picker, picker->area (ScalePicker::Part::root, 2));
+                expect (picker->area (Part::root, 2).getWidth() >= 40, "root keys are large");
+                click (*picker, picker->area (Part::root, 2));
                 expect (picker->rootPitch() == 62, "the D key keeps the octave");
-                click (*picker, picker->area (ScalePicker::Part::octaveUp));
+                click (*picker, picker->area (Part::octaveUp));
                 expect (picker->rootPitch() == 74, "the octave goes up");
-                click (*picker, picker->area (ScalePicker::Part::octaveDown));
-                click (*picker, picker->area (ScalePicker::Part::direction, 1));
-                click (*picker, picker->area (ScalePicker::Part::octaves, 2));
+                click (*picker, picker->area (Part::octaveDown));
+                click (*picker, picker->area (Part::option1, 1));
+                click (*picker, picker->area (Part::option2, 2));
                 expect (options->direction == mr::ScaleDirection::down && options->octaves == 2, "direction and range are chosen on the panel");
-                click (*picker, picker->area (ScalePicker::Part::direction, 0));
-                click (*picker, picker->area (ScalePicker::Part::octaves, 1));
-                picker->mouseMove (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(),
-                                                     picker->area (ScalePicker::Part::scale, 0, "hirajoshi").getCentre().toFloat(), {},
-                                                     juce::MouseInputSource::defaultPressure, 0.0f, 0.0f, 0.0f, 0.0f, picker.get(), picker.get(),
-                                                     juce::Time::getCurrentTime(), {}, juce::Time::getCurrentTime(), 0, false));
+                click (*picker, picker->area (Part::option1, 0));
+                click (*picker, picker->area (Part::option2, 1));
+                const auto hover = picker->area (Part::item, 0, "hirajoshi").getCentre().toFloat();
+                picker->mouseMove (mouse (*picker, hover, hover));
                 expect (picker->previewed() == "hirajoshi", "pointing at a scale shows it on the keyboard");
                 const size_t count = project.composition().tracks[0].notes.size();
-                click (*picker, picker->area (ScalePicker::Part::scale, 0, "dorian"));
+                click (*picker, picker->area (Part::item, 0, "dorian"));
                 std::vector<int> inserted;
                 for (const auto& n : project.composition().tracks[0].notes)
                     if (n.startBeat >= 8.0 - 1.0e-9)
@@ -1932,17 +1924,70 @@ private:
             }
         }
         {
-            auto picker = roll.makeScalePicker (ScalePicker::Mode::snap, std::nullopt, 0.0);
-            expect (picker != nullptr && picker->rootPitch() == 0 && picker->area (ScalePicker::Part::direction, 0).isEmpty(),
-                    "the snap picker chooses a root class and has no insert settings");
+            auto picker = roll.makeHarmonyPicker (Mode::snapScale, std::nullopt, 0.0);
+            expect (picker != nullptr && picker->rootPitch() == 0 && picker->area (Part::option1, 0).isEmpty(),
+                    "the snap panel chooses a root class and has no insert settings");
             if (picker != nullptr)
             {
-                click (*picker, picker->area (ScalePicker::Part::root, 2));
+                click (*picker, picker->area (Part::root, 2));
                 expect (picker->rootPitch() == 2, "the snap root is a pitch class");
-                click (*picker, picker->area (ScalePicker::Part::scale, 0, "major"));
+                click (*picker, picker->area (Part::item, 0, "major"));
                 const int pitch = project.composition().tracks[0].notes.front().pitch;
                 expect (pitch == 47 || pitch == 49, "choosing D major on the panel moves C to the nearest D major note");
                 project.undoManager().undo();
+            }
+        }
+        {
+            auto picker = roll.makeHarmonyPicker (Mode::insertChord, 64, 8.0);
+            expect (picker != nullptr && picker->rootPitch() == 64, "the chord panel starts at the clicked key");
+            if (picker != nullptr)
+            {
+                std::vector<std::string> ids;
+                for (const auto& c : mr::chordTypes())
+                    ids.push_back (c.id);
+                expect (everyItemPlaced (*picker, ids, 170), "every chord has its own row, at least 30 x 170 px, on one panel");
+                expect (picker->getWidth() <= 1320 && picker->getHeight() <= 820, "the chord panel fits a laptop screen");
+                click (*picker, picker->area (Part::root, 9));
+                expect (picker->rootPitch() == 69, "the A key keeps the octave");
+                click (*picker, picker->area (Part::option1, 1));
+                click (*picker, picker->area (Part::option2, 1));
+                expect (options->inversion == 1 && options->chordLength == HarmonyOptions::ChordLength::beat,
+                        "inversion and length are chosen on the panel");
+                const size_t count = project.composition().tracks[0].notes.size();
+                click (*picker, picker->area (Part::item, 0, "m7"));
+                std::vector<int> chord;
+                for (const auto& n : project.composition().tracks[0].notes)
+                    if (std::abs (n.startBeat - 8.0) < 1.0e-9 && std::abs (n.durationBeat - 1.0) < 1.0e-9)
+                        chord.push_back (n.pitch);
+                std::sort (chord.begin(), chord.end());
+                expect (project.composition().tracks[0].notes.size() == count + 4 && chord == std::vector<int> ({ 72, 76, 79, 81 }),
+                        "choosing Am7 on the panel inserts C E G A for one beat (first inversion)");
+                expect (options->chord == "m7", "the panel remembers the last chord");
+                project.undoManager().undo();
+                options->inversion = 0;
+                options->chordLength = HarmonyOptions::ChordLength::bar;
+            }
+        }
+        {
+            // 패널의 창: 빈 곳(제목 줄)을 끌면 창이 옮겨지고, 항목에서 시작한 끌기는 창을 옮기지 않는다
+            PickerWindow window (roll.makeHarmonyPicker (Mode::insertChord, 64, 8.0));
+            window.setTopLeftPosition (100, 100);
+            auto* picker = dynamic_cast<HarmonyPicker*> (window.getChildComponent (0));
+            expect (picker != nullptr && ! picker->dragArea().isEmpty(), "the window holds the panel and its title row");
+            if (picker != nullptr)
+            {
+                const auto from = picker->dragArea().getCentre().toFloat();
+                picker->mouseDown (mouse (*picker, from, from));
+                picker->mouseDrag (mouse (*picker, from + juce::Point<float> (40.0f, 30.0f), from));
+                picker->mouseUp (mouse (*picker, from + juce::Point<float> (40.0f, 30.0f), from));
+                expect (window.getPosition() == juce::Point<int> (140, 130), "dragging the title row moves the window");
+                const size_t count = project.composition().tracks[0].notes.size();
+                const auto item = picker->area (Part::item, 0, "maj").getCentre().toFloat();
+                picker->mouseDown (mouse (*picker, item, item));
+                picker->mouseDrag (mouse (*picker, item + juce::Point<float> (300.0f, 0.0f), item));
+                picker->mouseUp (mouse (*picker, item + juce::Point<float> (300.0f, 0.0f), item));
+                expect (window.getPosition() == juce::Point<int> (140, 130) && project.composition().tracks[0].notes.size() == count,
+                        "a drag from a chord neither moves the window nor inserts");
             }
         }
     }
@@ -4043,9 +4088,9 @@ private:
             auto next = [&] { return i + 1 < args.size() ? args[++i] : juce::String(); };
             if (a == "--audio-note")
                 audioNote = next();
-            else if (a == "--scale-picker")
+            else if (a == "--harmony-picker")
                 scalePicker = next();
-            else if (a == "--scale")
+            else if (a == "--pick")
                 scaleShown = next();
             else if (a == "--snapshot")
                 out = juce::File::getCurrentWorkingDirectory().getChildFile (next());
@@ -4153,14 +4198,14 @@ private:
         }
         if (scalePicker.isNotEmpty())
         {
-            // 스케일 고르기 패널만 그린다: insert (--at 초의 자리에 넣기) 나 snap. --scale 은 가리킨 음계
+            // 고르기 패널만 그린다: scale, chord (--at 초의 자리에 넣기) 나 snap. --pick 은 아래 건반에 보일 음계나 화음
             view.selectTrack (track);
-            const bool snap = scalePicker == "snap";
-            auto picker = view.pianoRoll().makeScalePicker (snap ? ScalePicker::Mode::snap : ScalePicker::Mode::insert, std::nullopt,
-                                                            view.project().beatAtSeconds (at));
+            const auto mode = scalePicker == "snap" ? HarmonyPicker::Mode::snapScale
+                              : scalePicker == "chord" ? HarmonyPicker::Mode::insertChord : HarmonyPicker::Mode::insertScale;
+            auto picker = view.pianoRoll().makeHarmonyPicker (mode, std::nullopt, view.project().beatAtSeconds (at));
             if (picker == nullptr)
             {
-                std::fprintf (stderr, "--scale-picker needs a song with a track\n");
+                std::fprintf (stderr, "--harmony-picker needs a song with a track\n");
                 return 1;
             }
             if (scaleShown.isNotEmpty())

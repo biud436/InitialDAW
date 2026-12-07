@@ -108,25 +108,27 @@ open in the drum view: one row per named key and per key the track uses, hits dr
 empty cell to add a hit there (one grid step, the last velocity), drag a hit to move it (up and down by rows), double-click a
 hit to delete it. The "Drum view" button on the left switches back to the full keyboard, remembered per track.
 
-**Chords and scales.** Right-click an empty spot in the piano roll: the key under the mouse is the root and the grid
-position is the start. Edit > Insert chord does the same at the playhead, with the root picked from C4 to B4. The chord
-menu holds 66 chords in nine groups (triads, sixths, sevenths, added notes, ninths, elevenths, thirteenths, altered
-dominants, augmented sixths and quartal stacks); each item shows the chord symbol (with its Korean name) and its notes.
-Chords take an inversion (root position up to the third) and a length (one grid step, a beat, two beats or a bar, by
-default a bar).
+**Chords and scales.** Right-click an empty spot in the piano roll and choose Insert chord or Insert scale: a panel opens
+with the key under the mouse as the root and the grid position as the start. Edit > Insert chord and Insert scale open the
+same panel at the playhead, starting on the song key's tonic (C when the song has no key) in octave 4. Twelve root keys sit
+at the top and every chord (66) or scale (54) below them at once, in columns by group.
 
-Insert scale (in the right-click menu, and Edit > Insert scale) opens the scale panel. Twelve root keys sit at the top and
-all 54 scales below them at once, in five columns of nine groups (major and church modes, minor and harmonic major, modes
-of melodic and harmonic minor, pentatonic scales including Korean pyeongjo and gyemyeonjo and Japanese scales, blues,
-symmetric scales, bebop scales, and others such as double harmonic, Hungarian and Neapolitan). Each row shows the scale's
-English name and its notes on the current root. The scale under the mouse appears on a one-octave keyboard at the bottom
-(scale notes blue, the root yellow) with its full name, notes and semitone steps. Click a scale to insert it; the panel
-closes. From a right-click the panel starts on the key under the mouse; from the Edit menu, on the song key's tonic (C
-when the song has no key) in octave 4. The root keys keep the octave, and the - and + buttons move it. The bottom right
-picks the direction (up, down, up and down) and the range (one to three octaves), one grid step per note. When the song has
-a key (`key`, `keyChanges`), its tonic key has a dot and that root's major or natural minor row is tagged; the last scale
-you chose has a bar on its left. Esc or a click outside closes the panel. Refine notes > Snap to scale uses the same panel,
-with only the root and the scale.
+- Chords come in six columns of nine groups (triads, sixths, sevenths, added notes, ninths, elevenths, thirteenths,
+  altered dominants, augmented sixths and quartal stacks); each row shows the chord symbol, its notes (with the inversion)
+  and its Korean name.
+- Scales come in five columns of nine groups (major and church modes, minor and harmonic major, modes of melodic and
+  harmonic minor, pentatonic scales including Korean pyeongjo and gyemyeonjo and Japanese scales, blues, symmetric scales,
+  bebop scales, and others such as double harmonic, Hungarian and Neapolitan); each row shows the English name and the
+  notes on the current root.
+
+The item under the mouse appears on a keyboard at the bottom (its notes blue, the root yellow) with its full name, notes
+and semitone steps; a chord's keyboard spans the octaves its pitches reach. Click an item to insert it; the panel closes.
+The root keys keep the octave, and the - and + buttons move it. The bottom right picks a chord's inversion (root position
+up to the third) and length (one grid step, a beat, two beats or a bar, by default a bar), or a scale's direction (up,
+down, up and down) and range (one to three octaves, one grid step per note). When the song has a key (`key`,
+`keyChanges`), its tonic key has a dot and that root's major or natural minor row is tagged; the last chord and scale you
+chose have a bar on their left. Drag the title row (or any empty spot) to move the panel; the × at the top right, Esc or a
+click outside closes it. Refine notes > Snap to scale uses the same panel, with only the root and the scale.
 
 The inserted notes are one edit (⌘Z), stay selected so they can be moved or transposed at once, and the chord sounds when
 it lands. The tables live in the engine and are listed by `music-render chords` and `music-render scales`.

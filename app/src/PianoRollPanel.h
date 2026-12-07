@@ -7,7 +7,7 @@
 #include "AutomationTargets.h"
 #include "HarmonyMenu.h"
 #include "Project.h"
-#include "ScalePicker.h"
+#include "HarmonyPicker.h"
 #include "TimelineDrawing.h"
 #include "composition/NoteEdits.h"
 
@@ -136,12 +136,10 @@ public:
     // 코드와 스케일 넣기 (빈 곳 오른쪽 클릭, 편집 메뉴). 넣은 음표를 고르고 들려준다. 할 일이 없거나 넣지 못하면 false.
     bool insertChord (int rootPitch, const std::string& chordId, double atBeat);
     bool insertScale (int rootPitch, const std::string& scaleId, double atBeat);
-    // 코드 넣기 메뉴. rootPitch 가 없으면 근음(C4~B4)부터 고르는 메뉴
-    juce::PopupMenu chordInsertMenu (std::optional<int> rootPitch, double atBeat);
-    // 스케일 고르기 패널: 넣기는 atBeat 에 (rootPitch 가 없으면 곡의 조의 으뜸음, 4옥타브), 음계에 맞추기는 고른 음이나 모든 음을.
-    // show 는 화면의 anchor 를 가리키는 말풍선으로 띄운다 (피아노 롤 밖이면 피아노 롤 가운데)
-    std::unique_ptr<ScalePicker> makeScalePicker (ScalePicker::Mode mode, std::optional<int> rootPitch, double atBeat);
-    void showScalePicker (ScalePicker::Mode mode, std::optional<int> rootPitch, double atBeat, juce::Point<int> anchor);
+    // 코드와 스케일 고르기 패널: 넣기는 atBeat 에 (rootPitch 가 없으면 곡의 조의 으뜸음, 4옥타브), 음계에 맞추기는 고른 음이나 모든 음을.
+    // show 는 화면의 anchor 아래에 옮길 수 있는 창으로 띄운다 (anchor 가 피아노 롤 밖이면 피아노 롤 가운데)
+    std::unique_ptr<HarmonyPicker> makeHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat);
+    void showHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat, juce::Point<int> anchor);
     std::shared_ptr<HarmonyOptions> harmonyOptions() const { return harmony_; }
     // 아래 칸: 비면 벨로시티, 아니면 곡선의 열쇠 (cc1, mixer/gainDb, mixer/pan, sends/<버스>, effects/<번호>:<종류>/<매개변수>)
     const std::string& laneShown() const noexcept { return laneKey_; }

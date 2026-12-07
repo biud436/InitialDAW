@@ -43,11 +43,6 @@ juce::String lookup (const std::map<std::string, const char*>& names, const std:
     return it != names.end() ? u8 (it->second) : juce::String();
 }
 
-juce::String noteName (int pitch)
-{
-    return juce::String (mr::pitchClassName (pitch)) + juce::String (pitch / 12 - 1);
-}
-
 } // namespace
 
 juce::String chordGroupLabel (const std::string& group)
@@ -84,53 +79,6 @@ juce::StringArray missingHarmonyLabels()
         if (scaleLabel (s.id).isEmpty())
             missing.add ("scale " + juce::String (s.id));
     return missing;
-}
-
-juce::PopupMenu chordMenu (int rootPitch, std::shared_ptr<HarmonyOptions> options, std::function<void (const mr::ChordType&)> insert)
-{
-    juce::PopupMenu menu;
-    for (const auto& group : mr::chordGroups())
-    {
-        juce::PopupMenu sub;
-        for (const auto& c : mr::chordTypes())
-            if (c.group == group)
-            {
-                // 화음 기호, 이름, 실제 음 (자리바꿈을 따른다)
-                juce::StringArray notes;
-                for (const int p : mr::chordPitches (rootPitch, c, options->inversion))
-                    notes.add (noteName (p));
-                sub.addItem (juce::String::fromUTF8 (mr::chordSymbol (rootPitch, c).c_str()) + "    " + chordLabel (c.id) + "    "
-                                 + notes.joinIntoString (" "),
-                             [insert, c] { insert (c); });
-            }
-        menu.addSubMenu (chordGroupLabel (group), sub);
-    }
-    menu.addSeparator();
-    juce::PopupMenu inversion;
-    const char* inversions[] { "기본형", "첫째 자리바꿈 (3음이 아래)", "둘째 자리바꿈 (5음이 아래)", "셋째 자리바꿈 (7음이 아래)" };
-    for (int i = 0; i < 4; ++i)
-        inversion.addItem (u8 (inversions[i]), true, options->inversion == i, [options, i] { options->inversion = i; });
-    menu.addSubMenu (u8 ("자리바꿈: ") + u8 (inversions[options->inversion]).upToFirstOccurrenceOf (" (", false, false), inversion);
-    juce::PopupMenu length;
-    using L = HarmonyOptions::ChordLength;
-    const std::pair<L, const char*> lengths[] { { L::grid, "격자 한 칸" }, { L::beat, "한 박" }, { L::twoBeats, "두 박" }, { L::bar, "한 마디" } };
-    juce::String current;
-    for (const auto& [value, text] : lengths)
-    {
-        length.addItem (u8 (text), true, options->chordLength == value, [options, value = value] { options->chordLength = value; });
-        if (options->chordLength == value)
-            current = u8 (text);
-    }
-    menu.addSubMenu (u8 ("길이: ") + current, length);
-    return menu;
-}
-
-juce::PopupMenu rootMenu (std::function<juce::PopupMenu (int rootPitch)> make)
-{
-    juce::PopupMenu menu;
-    for (int pc = 0; pc < 12; ++pc)
-        menu.addSubMenu (juce::String (mr::pitchClassName (pc)) + "4", make (60 + pc));
-    return menu;
 }
 
 } // namespace daw
