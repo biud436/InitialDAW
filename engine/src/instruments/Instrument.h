@@ -17,6 +17,7 @@ namespace mr
 {
 
 struct AudioClip;
+struct LaneGains;
 class TempoMap;
 
 class Instrument
@@ -35,6 +36,15 @@ public:
     virtual std::string description() const = 0;
     // 플러그인 악기면 그 인스턴스 (편집기 창, 상태 저장). 아니면 nullptr.
     virtual juce::AudioPluginInstance* plugin() { return nullptr; }
+    // 플러그인 인스턴스 모두 (레가토 레인은 레인마다 하나, 설정을 모두에 넣는다)
+    virtual std::vector<juce::AudioPluginInstance*> plugins()
+    {
+        if (auto* p = plugin())
+            return { p };
+        return {};
+    }
+    // 레가토 레인의 게인 곡선 (트랙 내용이 가진다, 렌더러가 블록마다 알린다). 레인이 없는 악기는 쓰지 않는다
+    virtual void setLaneGains (const LaneGains* gains) { (void) gains; }
     // 레지스트리 설정만 넣었을 때의 플러그인 상태 (base64). 트랙 설정을 지우면 이 상태로 돌아간다.
     virtual std::string pluginBaseState() const { return {}; }
     // 내장 신스면 프리셋 위에 이 값들을 덮은 소리로 바꾼다 (한 스레드에서, 오디오 스레드는 다음 블록에서 바꿔 끼운다). 아니면 false.

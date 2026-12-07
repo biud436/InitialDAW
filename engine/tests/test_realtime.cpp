@@ -1306,3 +1306,68 @@ TEST (vcas_are_validated)
     CHECK (has (errors (vcaSong (R"("vcas": [ { "name": "G", "automation": { "pan": [ { "beat": 0, "value": 0 } ] } } ],)", "", "")), "$.vcas[0].automation.pan"));
     CHECK (errors (vcaSong (R"("vcas": [ { "name": "G", "gainDb": -4, "mute": false } ],)", R"(, "vca": "G")", R"(, "vca": "G")")).empty());
 }
+
+namespace
+{
+
+// 공격이 느리고 놓기가 빠른 소리를 300 ms 먼저 켜는 줄 (레가토가 없는 플러그인처럼 음 사이가 꺼진다)
+Composition legatoLine (const std::string& legato)
+{
+    return composition (R"({ "tempo": 60, "render": { "tailSeconds": 0.5 },
+      "instruments": { "slow": { "type": "synth", "preset": "sine", "articulations": { "long": { "delayMs": -300 } } } },
+      "tracks": [ { "name": "Line", "instrument": "slow", "synth": { "attack": 0.35, "release": 0.05 }, )" + legato + R"(
+        "notes": [ { "pitch": 60, "startBeat": 1, "durationBeat": 1, "velocity": 90 }, { "pitch": 62, "startBeat": 2, "durationBeat": 1, "velocity": 90 },
+                   { "pitch": 65, "startBeat": 3, "durationBeat": 1, "velocity": 90 }, { "pitch": 64, "startBeat": 4, "durationBeat": 1, "velocity": 90 } ] } ] })");
+}
+
+// 박 t 둘레 [t - 0.35, t + 0.3] 에서 50 ms 창의 가장 작은 RMS 를 앞 음의 이어지는 크기에 견준다
+double deepestDipDb (const juce::AudioBuffer<float>& b, double t)
+{
+    const double sustained = rms (b, t - 0.75, t - 0.45);
+    double lowest = 1.0e9;
+    for (double x = t - 0.35; x <= t + 0.3; x += 0.01)
+        lowest = std::min (lowest, (double) rms (b, x - 0.025, x + 0.025));
+    return 20.0 * std::log10 (lowest / sustained);
+}
+
+} // namespace
+
+TEST (legato_lanes_hold_the_level_across_note_changes_in_realtime_too)
+{
+    const auto plain = offline (legatoLine (""), "legato_plain.wav");
+    const auto joined = offline (legatoLine (R"("legato": { "lanes": 2, "fadeMs": 80, "preMs": 150 },)"), "legato_joined.wav");
+    for (const double t : { 2.0, 3.0, 4.0 })
+    {
+        CHECK (deepestDipDb (plain, t) < -8.0);   // 앞 음을 300 ms 일찍 끄고 새 음이 차오르는 동안 꺼진다
+        CHECK (deepestDipDb (joined, t) > -2.0);  // 레인을 번갈아 박에서 등전력으로 바꾼다
+    }
+    CHECK_NEAR (frequency (joined, 1.3, 1.7), 261.63, 2.0);
+    CHECK_NEAR (frequency (joined, 2.3, 2.7), 293.66, 2.0);   // 바꾼 뒤에는 새 음만 들린다
+
+    // 실시간 재생도 같다
+    const auto c = legatoLine (R"("legato": { "lanes": 2, "fadeMs": 80, "preMs": 150 },)");
+    RealtimePlayer player (c, playerOptions());
+    player.play();
+    const auto live = pull (player, (double) joined.getNumSamples() / kRate);
+    double maxDiff = 0.0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < joined.getNumSamples(); ++i)
+            maxDiff = std::max (maxDiff, (double) std::abs (live.getSample (ch, i) - joined.getSample (ch, i)));
+    CHECK (maxDiff < 1.0e-5);
+
+    // 바꾸기 길이만 바꾼 편집은 같은 레인에 내용을 바꿔 끼우고, 레인 수를 바꾸는 편집은 재생기를 다시 만든다
+    const auto wider = legatoLine (R"("legato": { "lanes": 2, "fadeMs": 160, "preMs": 150 },)");
+    const auto widerOffline = offline (wider, "legato_wider.wav");
+    RealtimePlayer edited (c, playerOptions());
+    CHECK (edited.apply (wider));
+    edited.play();
+    const auto swapped = pull (edited, (double) widerOffline.getNumSamples() / kRate);
+    maxDiff = 0.0;
+    for (int ch = 0; ch < 2; ++ch)
+        for (int i = 0; i < widerOffline.getNumSamples(); ++i)
+            maxDiff = std::max (maxDiff, (double) std::abs (swapped.getSample (ch, i) - widerOffline.getSample (ch, i)));
+    CHECK (maxDiff < 1.0e-5);
+    RealtimePlayer other (c, playerOptions());
+    CHECK (! other.apply (legatoLine (R"("legato": { "lanes": 3 },)")));
+    CHECK (! other.apply (legatoLine ("")));
+}

@@ -168,6 +168,19 @@ The structure of a song is edited in the track view, and every change is one edi
   `measure-onsets.py --per-key` plays each key of the articulations that die away on its own, measures when it reaches
   `--threshold` dB (default -9) below its peak, and writes the table under `keys`. Half the peak (-6 dB) comes 20 to 40 ms
   earlier than the attack the ear takes as the beat.
+- **Legato lanes.** A plugin instrument without a legato patch (BBC Discover's strings and winds) starts every new long note
+  from nothing, so the sound dips 5 to 12 dB at each bar line. With `"legato": { "lanes": 3 }` on the track (or `true` for two
+  lanes) the engine makes that many copies of the instrument and deals the joined long notes to them in turn. The next note
+  starts on a silent lane `preMs` (default 500) before its articulation delay would start it, and over `fadeMs` (default 160)
+  centred on the beat the old lane closes and the new one opens (an equal-power crossfade). Notes are joined when the previous
+  note ends within `gapMs` (default 80) of the next start; a note after a rest, the same pitch struck again, a note shorter
+  than `fadeMs`, and articulations not in `articulations` (empty: the instrument's default articulation) start a new head.
+  Chord notes that start and end together share a lane, and when a common tone is held while other voices move, only the
+  moving voices pass to a new lane. Lane levels depend only on the song position, so playback, loops and export agree, and
+  all lanes are open while stopped. Plugin state and parameters go to every lane. It works on tracks whose notes all use MIDI
+  channel 1, and each lane uses as much memory as one plugin (about 45 MB for BBC Discover). On a BBC Discover cello line of
+  long notes the dips at seven bar lines went from 6.7 dB to 3.1 dB on average (three lanes); sustained string chords from
+  4.8 to 1.4 dB and basses with bassoons from 5.6 to 0.9 dB (two lanes).
 - **VCA.** "+ VCA" in the mixer adds a VCA strip (name, fader, mute, member count); a track's or bus's name menu > VCA puts
   the channel in it or makes a new one. No audio passes through a VCA: its gain, and its gain curve, are added to the faders
   of its members, and its mute mutes them, while each member keeps its own fader (`"vcas": [{ "name": "Strings", "gainDb": -4 }]`

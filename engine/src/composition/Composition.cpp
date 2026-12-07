@@ -194,7 +194,7 @@ namespace
 const std::vector<std::string> rootKeys { "$schema", "title", "comment", "description", "metadata", "tempo", "timeSignature",
                                           "performance", "instruments", "tracks", "buses", "vcas", "master", "render", "markers", "meterChanges", "key", "keyChanges",
                                           "video" };
-const std::vector<std::string> trackKeys { "name", "instrument", "articulation", "transpose", "delayMs", "articulationDelayMs", "notes", "automation",
+const std::vector<std::string> trackKeys { "name", "instrument", "articulation", "transpose", "delayMs", "articulationDelayMs", "legato", "notes", "automation",
                                            "performance", "mixer", "effects", "sends", "plugin", "synth", "color", "clips", "output", "folder", "scorePart", "vca", "comment" };
 const std::vector<std::string> noteKeys { "pitch", "startBeat", "durationBeat", "velocity", "channel", "articulation", "humanize", "lyric",
                                           "comment" };
@@ -451,6 +451,32 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
                 t.articulationDelayMs[key] = ArticulationDelay { *ms, {} };
         }
         dr.known ("comment");
+    }
+    if (const auto* legato = r.get ("legato"))
+    {
+        const auto lpath = r.pathOf ("legato");
+        if (legato->isBool())
+            t.legato.lanes = (bool) *legato ? 2 : 0;
+        else if (legato->isObject())
+        {
+            ObjectReader lr (*legato, lpath, d);
+            lr.known ("comment");
+            t.legato.lanes = (int) lr.integer ("lanes", false, 2, 4).value_or (2);
+            t.legato.fadeMs = lr.number ("fadeMs", false, 5.0, 1000.0).value_or (t.legato.fadeMs);
+            t.legato.preMs = lr.number ("preMs", false, 0.0, 1000.0).value_or (t.legato.preMs);
+            t.legato.gapMs = lr.number ("gapMs", false, 0.0, 1000.0).value_or (t.legato.gapMs);
+            if (const auto* arts = lr.array ("articulations", false))
+                for (int i = 0; i < arts->size(); ++i)
+                {
+                    if (! (*arts)[i].isString())
+                        d.error (lpath + ".articulations[" + std::to_string (i) + "]", "expected an articulation name");
+                    else
+                        t.legato.articulations.push_back ((*arts)[i].toString().toStdString());
+                }
+            lr.warnUnknown ({ "lanes", "fadeMs", "preMs", "gapMs", "articulations", "comment" });
+        }
+        else
+            d.error (lpath, "expected true, false or an object { lanes, fadeMs, preMs, gapMs, articulations }");
     }
     t.output = r.string ("output", false).value_or ("");
     t.folder = r.string ("folder", false).value_or ("");

@@ -55,6 +55,7 @@ struct TrackContent
 {
     TrackSpec spec;                      // 표현 단계가 이 안의 곡선을 가리킨다 (만든 뒤 옮기지 않는다)
     std::vector<ScheduledEvent> events;
+    LaneGains laneGains;                 // 레가토 레인의 게인 (레인이 없으면 비었다)
     ExpressionStage expression;
     size_t notes = 0;
     double lastNoteEndSec = 0.0;

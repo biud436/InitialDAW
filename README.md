@@ -44,7 +44,8 @@ patches and the built-in synth.
 - **Instruments.** SFZ sample libraries through sfizz, a built-in synth with its own panel (subtractive presets, an 808,
   drum kits), VST3 and AU plugins in their own windows (a plugin's sound can come from its NKS preset:
   `tools/nks-patch-state.py`), a quick sampler that turns one sound into an instrument, and track templates. A playback buffer
-  renders 0.2 s ahead so many plugin instruments play without dropouts.
+  renders 0.2 s ahead so many plugin instruments play without dropouts. Legato lanes join the long notes of plugins without a
+  legato patch by crossfading between copies of the plugin (`"legato": { "lanes": 3 }` on a track).
 - **Mixing.** Buses, sends, subgroups, VCAs and sidechains; EQ, compressor, multiband compressor, transient shaper,
   de-esser, gate, distortion, zero-latency convolution reverb (impulse response files), delay, filter, ducker, chorus, flanger,
   phaser, tremolo, pitch shifter, stereo (mono lows) and a true-peak limiter; VST3 and AU effects; drawn and recorded automation; effect presets; MIDI learn; loudness and spectrum meters and a loudness

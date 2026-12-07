@@ -386,3 +386,231 @@ TEST (vsco_strings_render_when_the_samples_are_present)
     const auto b = readAudioFile (o.output).buffer;
     CHECK (b.getRMSLevel (0, (int) (2.6 * 48000), 24000) > 2.0f * b.getRMSLevel (0, (int) (0.4 * 48000), 24000));
 }
+
+TEST (legato_lanes_alternate_joined_notes_and_crossfade_at_the_beat)
+{
+    // long 은 200 ms 먼저 켠다. 레가토 레인 둘, 바꾸기 80 ms, 다음 음을 100 ms 더 먼저
+    const auto reg = registryFile ("legato_registry.json", R"("lg": { "type": "synth", "preset": "sine",
+        "articulations": { "long": { "keyswitch": 24, "delayMs": -200 }, "short": { "keyswitch": 25 } } })");
+    Registry r;
+    Diagnostics d;
+    r.addFile (reg, d);
+    REQUIRE (d.ok());
+    const auto* def = r.find ("lg");
+    REQUIRE (def != nullptr);
+
+    const std::string notes = R"("notes": [
+        { "pitch": 60, "startBeat": 2, "durationBeat": 1, "velocity": 80 },
+        { "pitch": 64, "startBeat": 3, "durationBeat": 1, "velocity": 80 },
+        { "pitch": 64, "startBeat": 4, "durationBeat": 1, "velocity": 80 },
+        { "pitch": 67, "startBeat": 6, "durationBeat": 1, "velocity": 80 },
+        { "pitch": 65, "startBeat": 7, "durationBeat": 1, "velocity": 80, "articulation": "short" } ])";
+    auto build = [&] (const std::string& legato, LaneGains& gains)
+    {
+        auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", )" + legato + notes + R"( } ] })");
+        const TempoMap tempo (c.tempo);
+        PerformanceContext pctx { tempo, 4.0, "L", 0, &def->profile, {} };
+        const auto performed = perform (c.tracks[0].notes, ResolvedPerformance {}, pctx);
+        EventBuildContext ectx { tempo, 48000.0, *def, c.tracks[0] };
+        ectx.laneGains = &gains;
+        return std::make_pair (c, buildTrackEvents (performed, ectx));
+    };
+    struct Seen { int channel; int64_t on = -1, off = -1, heard = -1; };
+    auto collect = [] (const std::vector<ScheduledEvent>& events)
+    {
+        std::vector<Seen> seen;   // 시작 순 (키스위치는 뺀다)
+        std::vector<std::pair<int, int64_t>> keyswitches;
+        for (const auto& e : events)
+        {
+            const int key = e.message.getNoteNumber();
+            if (e.message.isNoteOn() && (key == 24 || key == 25))
+                keyswitches.push_back ({ e.message.getChannel(), e.sample });
+            else if (e.message.isNoteOn())
+                seen.push_back ({ e.message.getChannel(), e.sample, -1, e.heard });
+            else if (e.message.isNoteOff() && key != 24 && key != 25)
+                for (auto& s : seen)
+                    if (s.off < 0 && s.channel == e.message.getChannel())
+                    {
+                        s.off = e.sample;
+                        break;
+                    }
+        }
+        return std::make_pair (seen, keyswitches);
+    };
+    auto sec = [] (double s) { return (int64_t) std::llround (s * 48000.0); };
+
+    LaneGains gains;
+    auto [c, events] = build (R"("legato": { "lanes": 2, "fadeMs": 80, "preMs": 100 },)", gains);
+    CHECK_EQ (c.tracks[0].legato.lanes, 2);
+    CHECK_EQ (legatoLanes (c.tracks[0], *def), 2);
+    auto [seen, keyswitches] = collect (events);
+    REQUIRE (seen.size() == 5);
+    // 60: 레인 1 의 1.0초 음을 200 ms 먼저, 64 와 바꾸기 끝 (1.54초) 까지 울린다
+    CHECK_EQ (seen[0].channel, 1);
+    CHECK_EQ (seen[0].on, sec (0.8));
+    CHECK_EQ (seen[0].off, sec (1.54));
+    // 64: 이은 음은 레인 2 에서 300 ms 먼저 켜고 (1.2초) 바꾸기 머리 (1.46초) 부터 들린다
+    CHECK_EQ (seen[1].channel, 2);
+    CHECK_EQ (seen[1].on, sec (1.2));
+    CHECK_EQ (seen[1].heard, sec (1.46));
+    CHECK (std::abs (seen[1].off - sec (1.8)) <= sec (0.002));   // 같은 높이로 다시 칠 음 앞에서 연주 처리가 조금 줄인다
+    // 같은 높이로 다시 치는 64 는 잇지 않는다 (꼬리가 먼저 잦아든 레인 1 에서 머리를 친다)
+    CHECK_EQ (seen[2].channel, 1);
+    CHECK_EQ (seen[2].on, sec (1.8));
+    CHECK_EQ (seen[2].heard, (int64_t) -1);
+    // 쉼 뒤의 67 과 잇지 않는 아티큘레이션의 65 도 머리를 친다
+    CHECK_EQ (seen[3].heard, (int64_t) -1);
+    CHECK_EQ (seen[4].heard, (int64_t) -1);
+    // 키스위치는 레인마다 따로 센다
+    CHECK (std::count_if (keyswitches.begin(), keyswitches.end(), [] (const auto& k) { return k.first == 2; }) >= 1);
+    CHECK_EQ (keyswitches[0].first, 1);
+    CHECK_EQ (keyswitches[0].second, sec (0.8));
+
+    // 레인 게인: 1.5초를 가운데로 80 ms 에 등전력으로 바꾸고, 레인 1 은 다시 치는 음에 연다
+    REQUIRE (gains.lanes.size() == 2);
+    CHECK_NEAR (gains.at (0, sec (1.3)), 1.0, 1e-6);
+    CHECK_NEAR (gains.at (1, sec (1.3)), 0.0, 1e-6);
+    CHECK_NEAR (gains.at (0, sec (1.5)), std::sqrt (0.5), 1e-3);
+    CHECK_NEAR (gains.at (1, sec (1.5)), std::sqrt (0.5), 1e-3);
+    for (double t = 1.46; t <= 1.54; t += 0.005)
+    {
+        const double a = gains.at (0, sec (t)), b = gains.at (1, sec (t));
+        CHECK_NEAR (a * a + b * b, 1.0, 0.02);
+    }
+    CHECK_NEAR (gains.at (0, sec (1.6)), 0.0, 1e-6);
+    CHECK_NEAR (gains.at (1, sec (1.6)), 1.0, 1e-6);
+    CHECK_NEAR (gains.at (0, sec (1.9)), 1.0, 1e-6);
+
+    // 끄면 모두 채널 1 이고 게인이 없다
+    LaneGains none;
+    auto [plainSong, plainEvents] = build ("", none);
+    CHECK_EQ (legatoLanes (plainSong.tracks[0], *def), 0);
+    for (const auto& e : plainEvents)
+        CHECK_EQ (e.message.getChannel(), 1);
+    CHECK (none.empty());
+
+    // 쓰는 법: true 는 레인 둘, 레인은 2..4, 모르는 칸은 경고
+    CHECK_EQ (composition (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", "legato": true, "notes": [] } ] })").tracks[0].legato.lanes, 2);
+    CHECK (! mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", "legato": { "lanes": 5 }, "notes": [] } ] })").diagnostics.ok());
+    CHECK (! mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", "legato": 2, "notes": [] } ] })").diagnostics.ok());
+    const auto typo = mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", "legato": { "fade": 50 }, "notes": [] } ] })");
+    CHECK (mrtest::hasWarning (typo.diagnostics, "$.tracks[0].legato.fade", "fadeMs"));
+    // 채널을 따로 쓰는 트랙은 레인을 만들지 않는다
+    CHECK_EQ (legatoLanes (composition (R"({ "tempo": 120, "tracks": [ { "name": "L", "instrument": "lg", "legato": true,
+        "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 80, "channel": 2 } ] } ] })").tracks[0], *def), 0);
+}
+
+TEST (legato_lanes_join_moving_voices_while_a_common_tone_holds)
+{
+    const auto reg = registryFile ("legato_held_registry.json", R"("lg": { "type": "synth", "preset": "sine",
+        "articulations": { "long": { "delayMs": -200 } } })");
+    Registry r;
+    Diagnostics d;
+    r.addFile (reg, d);
+    REQUIRE (d.ok());
+    const auto* def = r.find ("lg");
+    auto plan = [&] (const std::string& legato, const std::string& notes, LaneGains& gains)
+    {
+        auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "P", "instrument": "lg", "legato": )" + legato + R"(, "notes": [ )" + notes + " ] } ] }");
+        const TempoMap tempo (c.tempo);
+        PerformanceContext pctx { tempo, 4.0, "P", 0, &def->profile, {} };
+        const auto performed = perform (c.tracks[0].notes, ResolvedPerformance {}, pctx);
+        EventBuildContext ectx { tempo, 48000.0, *def, c.tracks[0] };
+        ectx.laneGains = &gains;
+        struct Seen { int channel = 0; int64_t on = 0, off = 0, heard = -1; };
+        std::map<int, Seen> seen;
+        for (const auto& e : buildTrackEvents (performed, ectx))
+        {
+            auto& s = seen[e.message.getNoteNumber()];
+            if (e.message.isNoteOn())
+            {
+                s.channel = e.message.getChannel();
+                s.on = e.sample;
+                s.heard = e.heard;
+            }
+            else if (e.message.isNoteOff())
+                s.off = e.sample;
+        }
+        return seen;
+    };
+    auto sec = [] (double s) { return (int64_t) std::llround (s * 48000.0); };
+    auto note = [] (int pitch, double start, double length)
+    {
+        return R"({ "pitch": )" + std::to_string (pitch) + R"(, "startBeat": )" + std::to_string (start) + R"(, "durationBeat": )" + std::to_string (length)
+               + R"(, "velocity": 80 })";
+    };
+
+    // 패드: C4 를 붙든 채 E4 G4 가 F4 A4 로 (1.5초), 이어서 셋이 함께 B3 D4 G4 로 (2.5초)
+    LaneGains gains;
+    auto seen = plan (R"({ "lanes": 3, "fadeMs": 80, "preMs": 100 })",
+                      note (60, 2, 3) + "," + note (64, 2, 1) + "," + note (67, 2, 1) + "," + note (65, 3, 2) + "," + note (69, 3, 2) + ","
+                          + note (59, 5, 1) + "," + note (62, 5, 1) + "," + note (67, 5, 1),
+                      gains);
+    CHECK (seen[60].channel != seen[64].channel);     // 끝이 다른 머리는 다른 레인
+    CHECK_EQ (seen[64].channel, seen[67].channel);    // 함께 시작해 함께 끝나는 화음은 한 레인
+    CHECK_EQ (seen[65].channel, seen[69].channel);    // 함께 움직이는 성부는 새 레인 하나에서
+    CHECK (seen[65].channel != seen[60].channel && seen[65].channel != seen[64].channel);
+    CHECK_EQ (seen[65].heard, sec (1.46));
+    CHECK_NEAR (gains.at ((size_t) seen[64].channel - 1, sec (1.6)), 0.0, 1e-6);
+    CHECK_NEAR (gains.at ((size_t) seen[60].channel - 1, sec (1.6)), 1.0, 1e-6);   // 붙든 C4 의 레인은 그대로
+    CHECK (seen[59].heard > 0 && seen[62].heard > 0);
+    CHECK_EQ (seen[59].channel, seen[62].channel);
+    CHECK_NEAR (gains.at ((size_t) seen[59].channel - 1, sec (2.6)), 1.0, 1e-6);
+
+    // 레인이 모자라 G4 가 붙든 C3 과 한 레인에 놓이면 그 레인을 닫지 않고 G4 만 박까지 늘인다
+    LaneGains shared;
+    seen = plan (R"({ "lanes": 2, "fadeMs": 80, "preMs": 100 })",
+                 note (48, 2, 4) + "," + note (64, 2, 1) + "," + note (67, 2, 2) + "," + note (65, 3, 0.25) + "," + note (69, 4, 2), shared);
+    CHECK_EQ (seen[67].channel, seen[48].channel);
+    CHECK (seen[69].channel != seen[67].channel);
+    CHECK_EQ (seen[69].heard, sec (1.96));
+    CHECK_EQ (seen[67].off, sec (2.0));
+    CHECK_NEAR (shared.at ((size_t) seen[48].channel - 1, sec (2.1)), 1.0, 1e-6);
+}
+
+TEST (legato_lanes_keep_a_voice_that_enters_with_a_joined_voice_audible)
+{
+    const auto reg = registryFile ("legato_enter_registry.json", R"("lg": { "type": "synth", "preset": "sine",
+        "articulations": { "long": { "delayMs": -200 } } })");
+    Registry r;
+    Diagnostics d;
+    r.addFile (reg, d);
+    REQUIRE (d.ok());
+    const auto* def = r.find ("lg");
+    // F4 E4 D4 C4 로 이어지는 줄 (C4 는 첫 레인을 닫으며 둘째 레인에서 열린다) 에 C4 와 함께 (12 ms 늦게) G3 이 새로 들어오고, 쉼 뒤에 A3
+    auto c = composition (R"({ "tempo": 120, "tracks": [ { "name": "P", "instrument": "lg", "legato": { "lanes": 2, "fadeMs": 80, "preMs": 100 }, "notes": [
+        { "pitch": 65, "startBeat": 2, "durationBeat": 2, "velocity": 80 },
+        { "pitch": 64, "startBeat": 4, "durationBeat": 2, "velocity": 80 },
+        { "pitch": 62, "startBeat": 6, "durationBeat": 2, "velocity": 80 },
+        { "pitch": 60, "startBeat": 8, "durationBeat": 2, "velocity": 80 },
+        { "pitch": 55, "startBeat": 8.024, "durationBeat": 1.976, "velocity": 80 },
+        { "pitch": 57, "startBeat": 10.5, "durationBeat": 1.5, "velocity": 80 } ] } ] })");
+    const TempoMap tempo (c.tempo);
+    PerformanceContext pctx { tempo, 4.0, "P", 0, &def->profile, {} };
+    const auto performed = perform (c.tracks[0].notes, ResolvedPerformance {}, pctx);
+    LaneGains gains;
+    EventBuildContext ectx { tempo, 48000.0, *def, c.tracks[0] };
+    ectx.laneGains = &gains;
+    std::map<int, std::pair<int, int64_t>> heard;   // 건반: 레인, 들리기 시작하는 샘플
+    std::map<int, int64_t> off;
+    for (const auto& e : buildTrackEvents (performed, ectx))
+    {
+        if (e.message.isNoteOn())
+            heard[e.message.getNoteNumber()] = { e.message.getChannel() - 1, e.heard >= 0 ? e.heard : e.sample };
+        else if (e.message.isNoteOff())
+            off[e.message.getNoteNumber()] = e.sample;
+    }
+    REQUIRE (heard.size() == 6);
+    CHECK_EQ (heard[60].first, 1);                 // 이어진 줄이 첫 레인을 닫는 자리
+    for (const auto& [key, h] : heard)
+    {
+        // 들리기 시작한 뒤 0.1초부터 끝나기 0.1초 앞까지 그 레인이 열려 있다
+        for (int64_t s = h.second + 4800; s < off[key] - 4800; s += 480)
+            if (gains.at ((size_t) h.first, s) < 0.99f)
+            {
+                CHECK_EQ (std::string ("muted ") + std::to_string (key), std::string ());
+                break;
+            }
+    }
+    CHECK_EQ (heard[55].first, heard[60].first);   // 함께 들어오는 새 성부는 이어진 음이 열리는 레인에
+}

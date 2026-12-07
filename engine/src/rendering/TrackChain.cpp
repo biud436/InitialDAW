@@ -2,6 +2,7 @@
 
 #include "core/Random.h"
 #include "instruments/AudioClips.h"
+#include "instruments/LegatoLanes.h"
 #include "performance/Performance.h"
 
 #include <algorithm>
@@ -36,6 +37,18 @@ TrackChain buildTrackChain (const Composition& c, const TrackSpec& track, const 
     ictx.songFolder = c.sourceFile.getParentDirectory();
     ictx.warnings = &clipWarnings;
     tc.created = createInstrument (registry, track.instrument, ictx);
+    if (const int lanes = legatoLanes (track, *tc.created.def); lanes > 0)
+    {
+        // 레가토 레인: 같은 악기를 더 만들어 한 악기로 묶는다 (음은 레인을 번갈아 울린다)
+        std::vector<std::unique_ptr<Instrument>> list;
+        list.push_back (std::move (tc.created.instrument));
+        for (int i = 1; i < lanes; ++i)
+            list.push_back (createInstrument (registry, tc.created.def->name, ictx).instrument);
+        tc.created.instrument = std::make_unique<LegatoLanes> (std::move (list), o.blockSize);
+    }
+    else if (track.legato.enabled())
+        tc.warnings.push_back ({ track.path + ".legato", "legato lanes are ignored: the track plays '" + tc.created.def->name + "' (" + tc.created.def->type
+                                 + ")", "legato lanes need a plugin or built-in synth instrument and notes on channel 1" });
     for (const auto& w : clipWarnings)
         tc.warnings.push_back ({ track.path + ".clips", w, {} });
     if (! track.clips.empty() && tc.created.def->type != "audio")
@@ -137,6 +150,7 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
             content->lastNoteEndSec = std::max (content->lastNoteEndSec, clipEndSeconds (clip, tempo, c.sourceFile.getParentDirectory()));
 
     EventBuildContext ectx { tempo, o.sampleRate, def, spec };
+    ectx.laneGains = &content->laneGains;
     content->events = buildTrackEvents (performed, ectx);
     content->expression.configure (spec, def.profile, def.type, tempo, o.sampleRate);
     return content;

@@ -199,7 +199,8 @@ bool samePerformance (const PerformanceSettings& a, const PerformanceSettings& b
 // 연주 처리한 이벤트와 표현 단계를 바꾸는 부분
 bool sameContent (const TrackSpec& a, const TrackSpec& b)
 {
-    return a.articulation == b.articulation && a.transpose == b.transpose && a.delayMs == b.delayMs && a.articulationDelayMs == b.articulationDelayMs && sameNotes (a.notes, b.notes) && sameLanes (a.automation, b.automation)
+    return a.articulation == b.articulation && a.transpose == b.transpose && a.delayMs == b.delayMs && a.articulationDelayMs == b.articulationDelayMs
+           && a.legato == b.legato && sameNotes (a.notes, b.notes) && sameLanes (a.automation, b.automation)
            && samePerformance (a.performance, b.performance) && a.clips == b.clips;
 }
 
@@ -267,6 +268,12 @@ bool sameFaderLanes (const MixerSettings& a, const MixerSettings& b)
            && (! anyLane || (a.gainDb == b.gainDb && a.vcaDb == b.vcaDb && a.pan == b.pan));
 }
 
+// 모든 음이 채널 1 인가 (레가토 레인을 만들지 정한다)
+bool sameChannels (const TrackSpec& t)
+{
+    return std::all_of (t.notes.begin(), t.notes.end(), [] (const Note& n) { return n.channel == 1; });
+}
+
 bool sameStructure (const Composition& a, const Composition& b)
 {
     const bool sameTempo = std::equal (a.tempo.begin(), a.tempo.end(), b.tempo.begin(), b.tempo.end(), [] (const TempoPoint& x, const TempoPoint& y)
@@ -284,7 +291,8 @@ bool sameStructure (const Composition& a, const Composition& b)
         if (juce::JSON::toString (a.inlineInstruments[i].table, true) != juce::JSON::toString (b.inlineInstruments[i].table, true))
             return false;
     for (size_t i = 0; i < a.tracks.size(); ++i)
-        if (a.tracks[i].name != b.tracks[i].name || a.tracks[i].instrument != b.tracks[i].instrument || a.tracks[i].output != b.tracks[i].output)
+        if (a.tracks[i].name != b.tracks[i].name || a.tracks[i].instrument != b.tracks[i].instrument || a.tracks[i].output != b.tracks[i].output
+            || a.tracks[i].legato.lanes != b.tracks[i].legato.lanes || sameChannels (a.tracks[i]) != sameChannels (b.tracks[i]))
             return false;
     for (size_t i = 0; i < a.buses.size(); ++i)
         if (a.buses[i].name != b.buses[i].name)
@@ -477,7 +485,10 @@ void RealtimePlayer::updateTrack (size_t index, const TrackSpec& track)
     collectRetired();
     auto& t = *tracks_.at (index);
     std::vector<Diagnostic> warnings;
-    auto content = buildTrackContent (composition_, track, *t.chain.created.def, tempo_, chainOptions_, warnings);
+    // 레가토 레인 수는 만든 악기를 따른다 (레인을 바꾸는 편집은 apply 가 재생기를 다시 만들게 한다)
+    auto edited = track;
+    edited.legato = composition_.tracks[index].legato;
+    auto content = buildTrackContent (composition_, edited, *t.chain.created.def, tempo_, chainOptions_, warnings);
     infos_[index].notes = content->notes;
     lastNoteEnd_[index] = content->lastNoteEndSec;
     // 오디오 스레드는 composition_ 의 트랙을 읽지 않는다 (곡 끝을 다시 재고, apply 가 비교하려고 바꿔 둔다)
@@ -637,7 +648,8 @@ bool RealtimePlayer::apply (const Composition& edited)
             if (target.stateBase64.empty() && target.stateFile == juce::File())
                 target.stateBase64 = t.chain.created.instrument->pluginBaseState();
             std::vector<Diagnostic> problems;
-            applyPluginSettings (*t.chain.created.instrument->plugin(), target, after.path + ".plugin", problems, true);
+            for (auto* plugin : t.chain.created.instrument->plugins())   // 레가토 레인은 레인마다
+                applyPluginSettings (*plugin, target, after.path + ".plugin", problems, true);
         }
         t.fader.set (after.mixer);
         if (! sameFaderLanes (composition_.tracks[i].mixer, after.mixer))
@@ -1733,6 +1745,7 @@ void RealtimePlayer::renderTrack (size_t index)
 
     t.chain.created.instrument->setTransportPlaying (chunkPlaying_);
     const auto renderStart = std::chrono::steady_clock::now();
+    t.chain.created.instrument->setLaneGains (&t.chain.content->laneGains);
     t.chain.created.instrument->render (t.pre, n, t.midi, pos);
     t.renderSeconds.store (std::chrono::duration<float> (std::chrono::steady_clock::now() - renderStart).count(), std::memory_order_relaxed);
     t.pre.applyGain (0, n, t.chain.instrumentGain);

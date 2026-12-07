@@ -183,11 +183,12 @@ MeasureReport measureReport (const Composition& c, const TempoMap& tempo, double
             if (e.message.isNoteOn())
             {
                 NoteLevel n;
-                n.beat = tempo.beatAt ((double) e.sample / sr);
+                const int64_t heard = e.heard >= 0 ? e.heard : e.sample;   // 레가토로 이은 음은 바꾸기가 시작하는 때
+                n.beat = tempo.beatAt ((double) heard / sr);
                 n.pitch = e.message.getNoteNumber();
-                n.attackDb = window (*ts.measure, e.sample, 0.03, 0.25);
-                n.earlyDb = window (*ts.measure, e.sample, 0.05, 0.1);
-                n.lateDb = window (*ts.measure, e.sample, 0.25, 0.35);
+                n.attackDb = window (*ts.measure, heard, 0.03, 0.25);
+                n.earlyDb = window (*ts.measure, heard, 0.05, 0.1);
+                n.lateDb = window (*ts.measure, heard, 0.25, 0.35);
                 open[{ e.message.getChannel(), n.pitch }].emplace_back (stem.notes.size(), e.sample);
                 stem.notes.push_back (n);
             }
@@ -583,6 +584,7 @@ RenderReport OfflineRender::run()
                 const auto& e = ts.chain.content->events[ts.cursor++];
                 midi.addEvent (e.message, (int) std::max<int64_t> (0, e.sample - start));
             }
+            ts.chain.created.instrument->setLaneGains (&ts.chain.content->laneGains);
             ts.chain.created.instrument->render (ts.pre, n, midi, start);
             ts.pre.applyGain (0, n, ts.chain.instrumentGain);
             ts.chain.content->expression.process (ts.pre, n, start - ts.chain.instrumentLatency);

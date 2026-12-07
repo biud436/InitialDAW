@@ -238,6 +238,20 @@ struct ArticulationDelay
     bool operator== (const ArticulationDelay&) const = default;
 };
 
+// 레가토 잇기: 레가토 주법이 없는 악기를 트랙 안에서 둘 이상 (레인) 만들어 이어지는 음을 번갈아 울리고 겹쳐 넘긴다.
+// 다음 음은 쉬는 레인에서 미리 켜 두었다가 박 둘레의 fadeMs 에 걸쳐 앞 음과 바꾼다. 쉼 뒤의 첫 음과 같은 높이의 음은 잇지 않는다 (머리를 친다)
+struct LegatoSettings
+{
+    int lanes = 0;                // 2..4 (0 이면 끈다)
+    double fadeMs = 160.0;        // 바꾸는 길이 (박을 가운데로)
+    double preMs = 500.0;         // 다음 음을 아티큘레이션 지연보다 더 먼저 켜는 시간 (소리가 다 올라온 뒤에 바꾼다)
+    double gapMs = 80.0;          // 앞 음의 끝과 다음 음의 시작 사이가 이만큼 안이면 잇는다
+    std::vector<std::string> articulations;   // 잇는 아티큘레이션 (비면 악기의 기본 아티큘레이션)
+
+    bool enabled() const noexcept { return lanes >= 2; }
+    bool operator== (const LegatoSettings&) const = default;
+};
+
 struct TrackSpec
 {
     std::string name;
@@ -248,6 +262,7 @@ struct TrackSpec
     double delayMs = 0.0;
     // 아티큘레이션마다의 지연 (ms, 한 값이나 건반마다): 악기 정의의 아티큘레이션 delayMs 를 덮는다. 그 아티큘레이션의 음만 옮긴다 (곡선은 delayMs 만 따른다)
     std::map<std::string, ArticulationDelay> articulationDelayMs;
+    LegatoSettings legato;
     std::vector<Note> notes;
     std::vector<AudioClip> clips;   // 악기가 audio 인 트랙 (박 오름차순이 아니어도 된다)
     std::map<int, AutomationLane> automation;

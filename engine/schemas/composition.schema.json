@@ -397,6 +397,24 @@
           },
           "description": "per articulation delay in milliseconds for this track's notes, replacing the instrument definition's articulation delayMs (curves follow delayMs only). A value is one number or a table per key"
         },
+        "legato": {
+          "description": "legato lanes for a plugin or built-in synth without a legato patch: the track plays its instrument two to four times and alternates notes that follow each other, starting the next note early on a silent lane and crossfading at its beat (equal power). A note after a rest, a repeated pitch and an articulation outside the list strike a new head. true means two lanes",
+          "oneOf": [
+            { "type": "boolean" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "lanes": { "type": "integer", "minimum": 2, "maximum": 4, "default": 2 },
+                "fadeMs": { "type": "number", "minimum": 5, "maximum": 1000, "default": 160, "description": "crossfade length, centred on the beat" },
+                "preMs": { "type": "number", "minimum": 0, "maximum": 1000, "default": 500, "description": "how much earlier than its articulation delay the next note starts on the silent lane" },
+                "gapMs": { "type": "number", "minimum": 0, "maximum": 1000, "default": 80, "description": "a note joins the note that ends within this distance of its start" },
+                "articulations": { "type": "array", "items": { "type": "string" }, "description": "articulations that join (default: the instrument's default articulation)" },
+                "comment": { "type": "string" }
+              }
+            }
+          ]
+        },
         "output": { "type": "string", "description": "the bus that receives the track after its fader instead of the master (a subgroup)" },
         "folder": { "type": "string", "description": "the track view folder; never changes the sound" },
         "scorePart": { "type": "string", "description": "tracks with the same scorePart are notated as one part with one staff per track, in track order (the two hands of a piano); never changes the sound" },

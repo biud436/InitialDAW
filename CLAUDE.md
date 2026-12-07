@@ -122,6 +122,8 @@ build/engine/music-render video-info promo.mp4; build/engine/music-render video-
   아티큘레이션 지연 (악기 정의의 `articulations.<이름>.delayMs`, 트랙의 `articulationDelayMs` 가 덮는다, 트랙의 값은 한 값이나 건반마다의 표 `ArticulationDelay`) 은
   그 아티큘레이션의 음만 시작과 끝을 함께 옮기고 곡선은 옮기지 않는다.
   옮긴 음을 시작 순으로 다시 늘어놓은 뒤 키스위치를 정한다.
+- 트랙의 `legato` (레가토 레인) 는 같은 악기를 레인 수만큼 만들어 (`instruments/LegatoLanes`) 이어진 긴 음을 MIDI 채널로 레인에 나누고, 레인의 크기 (`LaneGains`) 는
+  `buildTrackEvents` 가 정한 곡 위치만의 점 목록이다. 레인을 쓰는 트랙은 채널 1 의 음만 쓴다. 플러그인을 다루는 곳은 `plugin()` 대신 `plugins()` 로 모든 레인에 넣는다.
 - 재생과 내보내기는 같은 트랙 사슬(`buildTrackChain`)을 지난다. 실시간 결과가 오프라인 렌더와 같다는 시험(`test_realtime.cpp`)을 깨지 않는다.
   편집한 트랙은 `RealtimePlayer::updateTrack` 으로 악기를 다시 읽지 않고 바꿔 끼운다 (바꿔 낀 결과도 새로 만든 재생기와 샘플 단위로 같아야 한다).
 - 엔진에 없는 것을 앱에서 흉내 내지 않는다. 엔진을 먼저 넓히고 앱을 그 위에 올린다.

@@ -16,6 +16,7 @@ add_library(music_render_core STATIC
   src/timing/TempoMap.cpp
   src/performance/Performance.cpp
   src/instruments/SimpleSynth.cpp
+  src/instruments/LegatoLanes.cpp
   src/instruments/Registry.cpp
   src/instruments/QuickSampler.cpp
   src/analysis/PitchTrack.cpp
