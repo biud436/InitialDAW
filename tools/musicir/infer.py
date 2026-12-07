@@ -39,19 +39,19 @@ def key_candidates(data):
     return [{"key": k, "r": round(r, 2)} for r, k in scores[:2]]
 
 
-def _boundaries(data, bb, bars):
-    """4마디 격자에서 앞뒤 네 마디의 활동 트랙과 밀도가 크게 바뀌는 마디"""
+def _boundaries(data, bm, bars):
+    """4마디 격자에서 앞뒤 네 마디의 활동 트랙과 밀도가 크게 바뀌는 마디 (bm 은 model.Bars)"""
     active = [set() for _ in range(bars)]
     count = [0] * bars
     for t in data.get("tracks", []):
         for n in t.get("notes", []):
-            k = int(float(n["startBeat"]) // bb)
+            k = bm.bar_at(float(n["startBeat"])) - 1
             if 0 <= k < bars:
                 active[k].add(t["name"])
                 count[k] += 1
     tempo_bars = set()
     if isinstance(data["tempo"], list):
-        tempo_bars = {int(float(p["beat"]) // bb) + 1 for p in data["tempo"] if not p.get("ramp")}
+        tempo_bars = {bm.bar_at(float(p["beat"])) for p in data["tempo"] if not p.get("ramp")}
     out = []
     for bar in range(5, bars + 1, 4):
         k = bar - 1
@@ -101,14 +101,15 @@ def _role(track, stats, highest, lowest):
 def infer(data, json_path):
     tm = model.TempoMap(data["tempo"])
     bb = model.bar_beats(data)
+    bm = model.Bars.of(data)
     end = model.end_beat(data)
-    bars = max(1, int(-(-end // bb)))
-    cuts = _boundaries(data, bb, bars)
+    bars = bm.count(end)
+    cuts = _boundaries(data, bm, bars)
     starts = [1] + [c[0] for c in cuts]
     sections = []
     for i, first in enumerate(starts):
         last = (starts[i + 1] - 1) if i + 1 < len(starts) else bars
-        b0, b1 = (first - 1) * bb, last * bb
+        b0, b1 = bm.start(first), bm.start(last + 1)
         s = {"id": f"s{i + 1}", "name": f"구간 {i + 1}", "bars": [first, last], "beats": [b0, b1],
              "seconds": [round(tm.seconds(b0), 2), round(tm.seconds(b1), 2)], "origin": "inferred"}
         if i > 0:
@@ -145,8 +146,9 @@ def infer(data, json_path):
         "origin": "inferred",
         "song": song,
         "fingerprint": {"composition": ana["composition"], "global": ana["global"]},
-        "time": {"meter": data.get("timeSignature", [4, 4]), "barBeats": bb, "tempo": data["tempo"], "endBeat": end,
-                 "endSeconds": round(tm.seconds(end), 2), "tailSeconds": (data.get("render") or {}).get("tailSeconds", 0)},
+        "time": dict({"meter": data.get("timeSignature", [4, 4]), "barBeats": bb, "tempo": data["tempo"], "endBeat": end,
+                      "endSeconds": round(tm.seconds(end), 2), "tailSeconds": (data.get("render") or {}).get("tailSeconds", 0)},
+                     **({"meterChanges": data["meterChanges"]} if data.get("meterChanges") else {})),
         "sections": sections,
         "harmony": [],
         "tracks": tracks,

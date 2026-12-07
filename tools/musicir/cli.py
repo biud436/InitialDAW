@@ -23,6 +23,7 @@ class Ctx:
         self.ir, self.ir_file, self.json_file, self.data, self.others = ir, ir_file, json_file, data, list(others)
         self.inferred = ir.get("origin") == "inferred"
         self.bb = ir["time"]["barBeats"]
+        self.bars = model.Bars.of_time(ir["time"])
         self.tm = model.TempoMap(data["tempo"])
         self.flats = model.uses_flats(ir["song"].get("key"))
         self.sec = {s["id"]: s for s in ir["sections"]}
@@ -37,8 +38,8 @@ class Ctx:
         return self.by_name.get(t["name"] if t else tid)
 
     def where(self, beat):
-        bar = int(beat // self.bb + 1e-9) + 1
-        return f"{bar}:{beat - (bar - 1) * self.bb + 1:g}"
+        bar = self.bars.bar_at(beat)
+        return f"{bar}:{beat - self.bars.start(bar) + 1:g}"
 
     def roles(self, tid, sid=None):
         t = self.trk.get(tid, {})
@@ -204,7 +205,7 @@ def section_measure(ctx, sid):
 # ---------------------------------------------------------------------------
 def cmd_overview(ctx, args):
     ir, song, t = ctx.ir, ctx.ir["song"], ctx.ir["time"]
-    bars = int(round(t["endBeat"] / ctx.bb))
+    bars = ctx.bars.count(t["endBeat"])
     head = [song.get("title", ""), f"({song['id']})"]
     meta = [x for x in (song.get("key"), song.get("genre")) if x]
     if not meta and song.get("keyCandidates"):
@@ -522,7 +523,7 @@ def cmd_notes(ctx, args):
         hi = max(ctx.sec[s]["beats"][1] for s in sids)
     if args.bars:
         a, _, b = args.bars.partition("-")
-        lo, hi = (int(a) - 1) * ctx.bb, int(b or a) * ctx.bb
+        lo, hi = ctx.bars.start(int(a)), ctx.bars.start(int(b or a) + 1)
     lines, res = [], {}
     for tid in tids:
         t = ctx.track_json(tid)

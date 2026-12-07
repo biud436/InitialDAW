@@ -126,7 +126,7 @@ def integrity(ir, ir_file, data, script=None):
                 probs.append(("error", f"트랙 {t['id']} 의 역할이 없는 구간 {sid} 을 가리킨다"))
     by_name = {t["name"]: t for t in data.get("tracks", [])}
     id_to_name = {t["id"]: t["name"] for t in ir["tracks"]}
-    bb = ir["time"]["barBeats"]
+    bars = model.Bars.of_time(ir["time"])
     for m in ir.get("motifs", []):
         for u in m.get("uses", []):
             if u["track"] not in ids:
@@ -135,7 +135,8 @@ def integrity(ir, ir_file, data, script=None):
             track = by_name.get(id_to_name[u["track"]])
             if track is None or "match" not in u:
                 continue
-            score, _ = model.motif_match(m, track.get("notes", []), (u["bar"] - 1) * bb, u.get("transpose", 0), u.get("part"), bb)
+            score, _ = model.motif_match(m, track.get("notes", []), bars.start(u["bar"]), u.get("transpose", 0), u.get("part"),
+                                         bars.length(u["bar"]))
             if u["how"] != "varied" and score is not None and score < 0.9:
                 probs.append(("warn", f"동기 {m['id']} 이 {u['track']} {u['bar']}마디에서 {score:.2f} 만 맞는다 ({u['how']} 로 선언)"))
             elif score is not None and score < u["match"] - 0.05:

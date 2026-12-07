@@ -369,6 +369,17 @@ SONGS = ("glass-circuit", "rusted-wings", "dark-forest")
 SKIP = 77   # CTest 의 SKIP_RETURN_CODE
 
 
+def test_meters(m):
+    """박자가 바뀌는 곡의 마디 번호 (meterChanges)"""
+    bars = model.Bars((4, 4), [{"beat": 8, "timeSignature": [3, 4]}, {"beat": 14, "timeSignature": [6, 8]}])
+    ok("4/4 두 마디 뒤 3/4: 3마디는 박 8, 5마디는 박 14", bars.start(3) == 8.0 and bars.start(5) == 14.0, [bars.start(k) for k in range(1, 7)])
+    ok("6/8 의 마디는 3박: 6마디는 박 17", bars.start(6) == 17.0 and bars.length(6) == 3.0)
+    ok("박에서 마디로: 13.9 는 4마디, 14 는 5마디", bars.bar_at(13.9) == 4 and bars.bar_at(14.0) == 5)
+    ok("박 18 까지 덮는 마디는 6", bars.count(18.0) == 6, bars.count(18.0))
+    one = model.Bars((3, 4))
+    ok("박자 바뀜이 없으면 곧은 격자", one.start(11) == 30.0 and one.bar_at(29.99) == 10)
+
+
 def main():
     missing = [s for s in SONGS if not os.path.isdir(os.path.join(REPO, "songs", s))]
     if missing:
@@ -376,7 +387,7 @@ def main():
         sys.exit(SKIP)
     m = Mirror()
     try:
-        for t in (test_generator_output, test_schema, test_queries, test_integrity, test_stale, test_scope, test_preserve, test_ir_failure):
+        for t in (test_meters, test_generator_output, test_schema, test_queries, test_integrity, test_stale, test_scope, test_preserve, test_ir_failure):
             print(f"-- {t.__name__}: {t.__doc__.strip().splitlines()[0]}")
             t(m)
     finally:

@@ -54,6 +54,9 @@
       "properties": {
         "meter": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
         "barBeats": {"type": "number"},
+        "meterChanges": {"type": "array", "items": {"type": "object", "required": ["beat", "timeSignature"],
+                                                    "properties": {"beat": {"type": "number"},
+                                                                   "timeSignature": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}}}},
         "tempo": {"type": ["number", "array"]},
         "endBeat": {"type": "number"},
         "endSeconds": {"type": "number"},

@@ -127,11 +127,12 @@ class Song:
     def __init__(self, data):
         self.data = data
         self.bb = model.bar_beats(data)
+        self.bars = model.Bars.of(data)
         self.info, self.sections, self.chords, self.tracks = {}, [], [], []
         self.motifs, self.uses, self.relations, self.deps, self.code_notes = [], [], [], [], []
 
     def beat(self, bar, beat=0.0):
-        return (bar - 1) * self.bb + beat
+        return self.bars.start(bar) + beat
 
     def song(self, key=None, genre=None, summary=None):
         self.info.update({k: v for k, v in (("key", key), ("genre", genre), ("summary", summary)) if v})
@@ -305,7 +306,8 @@ def build(rec, data, song, composition_name):
             name = next((t["name"] for t in tracks if t["id"] == u["track"]), None)
             if name is None:
                 raise ValueError(f"동기 {m['id']} 의 트랙 {u['track']} 이 없다")
-            score, extra = model.motif_match(m, by_name[name].get("notes", []), start, u.get("transpose", 0), u.get("part"), bb)
+            score, extra = model.motif_match(m, by_name[name].get("notes", []), start, u.get("transpose", 0), u.get("part"),
+                                             song.bars.length(u["bar"]))
             if score is not None:
                 u["match"] = score
                 if extra:
@@ -349,8 +351,9 @@ def build(rec, data, song, composition_name):
         "song": dict({"id": rec.song_id if rec else os.path.basename(root), "title": data.get("title", ""), "composition": composition_name}, **song.info),
         "generator": {"script": os.path.basename(script), "sha256": model.file_sha(script), "inputs": inputs},
         "fingerprint": {"composition": ana["composition"], "global": ana["global"], "harmony": model.short_hash(song.chords)},
-        "time": {"meter": data.get("timeSignature", [4, 4]), "barBeats": bb, "tempo": data["tempo"], "endBeat": end,
-                 "endSeconds": round(tm.seconds(end), 2), "tailSeconds": (data.get("render") or {}).get("tailSeconds", 0)},
+        "time": dict({"meter": data.get("timeSignature", [4, 4]), "barBeats": bb, "tempo": data["tempo"], "endBeat": end,
+                      "endSeconds": round(tm.seconds(end), 2), "tailSeconds": (data.get("render") or {}).get("tailSeconds", 0)},
+                     **({"meterChanges": data["meterChanges"]} if data.get("meterChanges") else {})),
         "sections": song.sections,
         "harmony": song.chords,
         "tracks": tracks,

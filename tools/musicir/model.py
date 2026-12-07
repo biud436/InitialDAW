@@ -80,6 +80,46 @@ def bar_beats(data):
     return num * 4.0 / den
 
 
+class Bars:
+    """마디 번호와 박을 오간다: 처음 박자와 곡 중간의 박자 바뀜 (meterChanges, 앞 박자의 마디 줄). 마디는 1부터 센다"""
+
+    def __init__(self, meter=(4, 4), changes=()):
+        self.segs = [(0.0, 1, meter[0] * 4.0 / meter[1])]           # (박, 마디, 마디 길이)
+        for c in sorted(changes or [], key=lambda c: float(c["beat"])):
+            beat, (num, den) = float(c["beat"]), c["timeSignature"]
+            b0, bar0, ln = self.segs[-1]
+            bar = bar0 + int(round((beat - b0) / ln))
+            self.segs.append((beat, bar, num * 4.0 / den))
+
+    @classmethod
+    def of(cls, data):
+        return cls(data.get("timeSignature", [4, 4]), data.get("meterChanges"))
+
+    @classmethod
+    def of_time(cls, time):
+        """IR 의 time 칸에서"""
+        return cls(time.get("meter", [4, 4]), time.get("meterChanges"))
+
+    def _seg_bar(self, bar):
+        return next(s for s in reversed(self.segs) if s[1] <= bar)
+
+    def start(self, bar):
+        b0, bar0, ln = self._seg_bar(bar)
+        return b0 + (bar - bar0) * ln
+
+    def length(self, bar):
+        return self._seg_bar(bar)[2]
+
+    def bar_at(self, beat):
+        b0, bar0, ln = next(s for s in reversed(self.segs) if s[0] <= beat + EPS)
+        return bar0 + int((beat - b0) / ln + 1e-9)
+
+    def count(self, end):
+        """end 박까지 덮는 마디 수 (끝이 마디 줄이 아니면 올린다)"""
+        bar = self.bar_at(max(0.0, end - EPS))
+        return max(1, bar)
+
+
 def track_lanes(track):
     """{레인 이름: 점 목록}: 트랙에 바로 놓인 레인과 automation 안의 레인"""
     lanes = {k: v for k, v in track.items() if LANE_RE.match(k) and isinstance(v, list)}
@@ -320,8 +360,8 @@ def analyze(data, section_items, track_ids, harmony_items=None):
     돌려주는 값: {"tracks": {id: {"name", "settings", "cells": {구간: 통계}}}, "global", "composition"}"""
     sections = Sections(section_items)
     harmony = Harmony(harmony_items) if harmony_items else None
-    bb = bar_beats(data)
-    spans = {sid: (b1 - b0) / bb for sid, b0, b1 in sections.items}
+    bars = Bars.of(data)
+    spans = {sid: bars.bar_at(b1 - EPS) - bars.bar_at(b0) + 1 for sid, b0, b1 in sections.items}
     out = {}
     for t in data.get("tracks", []):
         tid = track_ids.get(t["name"], t["name"])
