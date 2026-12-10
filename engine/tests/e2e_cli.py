@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""music-render 명령행을 끝까지 돌려 본다: 결과 JSON, WAV 의 샘플 수와 형식, 결정성, 오류와 종료 코드.
+"""
+music-render 명령줄을 실행해 결과 파일까지 확인하는 엔드투엔드 테스트입니다.
 
+결과 JSON, WAV의 샘플 수와 형식, 결정성, 오류와 종료 코드를 확인합니다.
 사용법: python3 tests/e2e_cli.py <music-render 실행 파일> <출력 폴더>
 """
 import hashlib
@@ -163,7 +165,7 @@ def main():
     check("midi reports lyric events without the extensions", se.get("lyrics") == 2 and se.get("notes") == 4, se)
     check("midi carries the lyric bytes", "늦".encode() in open(os.path.join(OUT, "sung.mid"), "rb").read())
 
-    # MusicXML: 가사 곡을 악보로 (조를 적은 곡과 추정한 곡)
+    # MusicXML: 가사가 있는 곡을 악보로 내보냅니다. 조를 적은 곡과 조를 추정한 곡을 모두 확인합니다.
     xml_path = os.path.join(OUT, "sung.musicxml")
     xe, _ = run("export-musicxml", sung, "--output", xml_path)
     check("musicxml reports the score", xe.get("parts") == ["Lead"] and xe.get("measures") == 1 and xe.get("notes") == 4, xe)
@@ -184,7 +186,7 @@ def main():
     bk, _ = run("validate", os.path.join(OUT, "badkey.json"), code=1)
     check("an unknown key is a validation error", any(e.get("path") == "$.key" for e in bk.get("errors", [])), bk)
 
-    # 연주 가능성: 한 음씩의 선율은 통과하고, 함께 치는 12도는 걸린다 (종료 코드 1)
+    # 연주 가능성: 한 음씩의 선율은 통과하고 함께 치는 12도는 문제로 보고하며 종료 코드 1로 끝납니다.
     pe, _ = run("playable", sung)
     check("a single line is playable", pe.get("ok") is True and pe.get("issues") == [] and pe.get("hands", [{}])[0].get("track") == "Lead", pe)
     wide = json.load(open(sung, encoding="utf-8"))
@@ -198,7 +200,7 @@ def main():
     pw2, _ = run("playable", os.path.join(OUT, "wide.json"), "--span", "19")
     check("a wider hand span accepts it", pw2.get("ok") is True, pw2)
 
-    # 퀵 샘플러: 330 Hz 소리의 높이를 재서 SFZ 를 쓰고, 곡 안의 정의로 렌더링한다
+    # 퀵 샘플러: 330 Hz 소리의 음높이를 측정해 SFZ를 작성하고 곡 안의 악기 정의로 렌더링합니다.
     tone_dir = os.path.join(OUT, "sampler")
     os.makedirs(tone_dir)
     tone = os.path.join(tone_dir, "tone.wav")
@@ -220,7 +222,7 @@ def main():
     sr, _ = run("render", sampled, "--output", os.path.join(tone_dir, "song.wav"), "--no-default-registry")
     check("the sampled instrument renders", sr.get("ok") is True and sr.get("master", {}).get("peakDb", -200) > -40 and sr["tracks"][0].get("engine") == "sfz:tone", sr)
 
-    # 멜로디 받아 적기: 0.5~1.0초 G4, 1.0~1.5초 B4 (레가토), 2.0~2.5초 D5 를 90 BPM 의 박으로
+    # 멜로디 받아 적기: 0.5~1.0초 G4, 1.0~1.5초 B4(레가토), 2.0~2.5초 D5를 90 BPM의 박으로 받아 적습니다.
     hum = os.path.join(tone_dir, "hum.wav")
     tones = [(0.5, 1.0, 67), (1.0, 1.5, 71), (2.0, 2.5, 74)]
     frames = []
@@ -251,9 +253,9 @@ def main():
     tp, _ = run("transcribe", hum, "--output", os.path.join(tone_dir, "part.json"), "--from", "1.8", "--seconds", "1")
     part = json.load(open(os.path.join(tone_dir, "part.json")))["tracks"][0]["notes"]
     check("transcribe takes a part of the file from its start", tp.get("notes") == 1 and part[0]["pitch"] == 74 and abs(part[0]["startBeat"] - 0.4) < 0.04, part)
-    run("transcribe", hum, "--output", melody, code=1)   # 이미 있다
+    run("transcribe", hum, "--output", melody, code=1)   # 출력 파일이 이미 있습니다.
 
-    # 음마다 높이 편집: 음 목록, 둘째 음을 C5 로, 펴기와 비브라토, 지우기, 렌더한 소리의 음
+    # 피치 편집: 오디오 음표 목록, 둘째 오디오 음표를 C5로 변경, 펴기와 비브라토, 삭제, 렌더링한 소리의 음높이를 확인합니다.
     nt, _ = run("notes", hum)
     check("notes lists the pitch_song notes", [n["pitch"] for n in nt.get("notes", [])] == ["G4", "B4", "D5"]
           and all(abs(n["cents"]) < 3 for n in nt["notes"]) and abs(nt["notes"][1]["startSeconds"] - 1.0) < 0.05, nt)
@@ -284,7 +286,7 @@ def main():
     run("arrange", pitch_song, "pitch-edit", "Vocal", "--clear")
     check("--clear without a note removes every edit", "pitchEdits" not in json.load(open(pitch_song))["tracks"][0]["clips"][0])
 
-    # 템포 재기와 조각내기: 100 BPM 두 마디 루프 (8분음표마다 잡음 두드림, 박에서 크게)
+    # 템포 측정과 슬라이스: 100 BPM 두 마디 루프입니다. 8분음표마다 노이즈를 두드리고 박에서는 크게 두드립니다.
     import random
     rng = random.Random(3)
     loop_wav = os.path.join(tone_dir, "loop.wav")
@@ -318,7 +320,7 @@ def main():
     run("tempo", silent, code=1)
     run("slice", silent, "--output", os.path.join(tone_dir, "none.sfz"), code=1)
 
-    # 오디오 퀀타이즈: 100 BPM 루프를 120 BPM 곡의 8분음표 격자로 (워프 마커)
+    # 오디오 퀀타이즈: 100 BPM 루프를 120 BPM 곡의 8분음표 격자로 퀀타이즈하는 워프 마커를 확인합니다.
     warped = os.path.join(tone_dir, "warped.json")
     with open(warped, "w") as f:
         json.dump({"tempo": 120, "tracks": [{"name": "Loop", "instrument": "audio", "clips": [{"file": "loop.wav", "startBeat": 0}]}]}, f)
@@ -334,7 +336,7 @@ def main():
     unwarped = json.load(open(warped))["tracks"][0]["clips"][0]
     check("unwarp removes the markers", "warp" not in unwarped and "warpMode" not in unwarped, unwarped)
     run("arrange", warped, "quantize-audio", "Loop", "--grid", "fast", code=2)
-    # 클립 편집: 뒤집기, 페이드 모양, 나눈 두 클립의 크로스페이드 (루프는 4.8초)
+    # 클립 편집: 뒤집기, 페이드 모양, 분할한 두 클립의 크로스페이드를 확인합니다. 루프는 4.8초입니다.
     edits = os.path.join(tone_dir, "edits.json")
     with open(edits, "w") as f:
         json.dump({"tempo": 120, "tracks": [{"name": "Loop", "instrument": "audio", "clips": [
@@ -362,10 +364,10 @@ def main():
     ev, _ = run("validate", edits)
     check("the edited clips validate", ev.get("ok") is True and not ev.get("warnings"), ev)
     run("arrange", edits, "reverse", "Loop")
-    run("arrange", edits, "crossfade", "Loop", "--clip", "2", code=1)   # 뒤 클립이 없다
+    run("arrange", edits, "crossfade", "Loop", "--clip", "2", code=1)   # 뒤 클립이 없습니다.
     er, _ = run("render", edits, "--output", os.path.join(tone_dir, "edits.wav"))
     check("a song with reversed, crossfaded clips renders", er.get("ok") is True, er)
-    # 잡음 줄이기: 쉿 소리, 60 Hz 험, 클릭 셋이 섞인 녹음 (0.6 초 쉼 뒤 1.4 초 화음)
+    # 노이즈 제거: 쉿 소리, 60 Hz 험, 클릭 셋이 섞인 녹음입니다. 0.6초 쉼 뒤에 1.4초 화음이 있습니다.
     import struct
     noisy_wav = os.path.join(tone_dir, "noisy.wav")
     rng = random.Random(5)
@@ -389,8 +391,8 @@ def main():
           and abs(rr.get("humHz", 0) - 60.0) < 0.05 and len(rr.get("humNotches", [])) == 10 and rr.get("denoised") is True
           and -72 < rr.get("noiseFloorDb", 0) < -62, rs)
     check("restore writes the whole recording", abs(rs.get("seconds", 0) - 2.0) < 1e-3 and os.path.exists(os.path.join(tone_dir, "restored.wav")))
-    run("restore", noisy_wav, "--noise", "12", code=2)                                   # --output 이 없다
-    run("restore", noisy_wav, "--output", os.path.join(tone_dir, "x.wav"), code=2)      # 할 일이 없다
+    run("restore", noisy_wav, "--noise", "12", code=2)                                   # --output이 없습니다.
+    run("restore", noisy_wav, "--output", os.path.join(tone_dir, "x.wav"), code=2)      # 적용할 처리가 없습니다.
     run("restore", noisy_wav, "--output", os.path.join(tone_dir, "x.wav"), "--hum", "70", code=2)
     run("restore", noisy_wav, "--output", os.path.join(tone_dir, "x.wav"), "--profile", "soon", code=2)
     restored_song = os.path.join(tone_dir, "restore.json")
@@ -410,7 +412,7 @@ def main():
     check("a song with a restored clip renders", rre.get("ok") is True, rre)
     run("arrange", restored_song, "unrestore", "Take")
     check("unrestore removes it", "restore" not in json.load(open(restored_song))["tracks"][0]["clips"][0])
-    # 그루브: 목록, 루프에서 뽑기, 음표와 오디오 트랙에 입히기
+    # 그루브: 목록, 루프에서 추출, 음표와 오디오 트랙에 적용을 확인합니다.
     gl, _ = run("groove", "list")
     check("groove list has the factory grooves", len(gl.get("grooves", [])) >= 10 and any(g["id"] == "swing-16-66" for g in gl["grooves"]), gl)
     gfile = os.path.join(tone_dir, "loop_groove.json")
@@ -433,7 +435,7 @@ def main():
     run("arrange", warped, "unwarp", "Loop")
     run("arrange", grooved, "groove", "Hat", "--groove", "no-such-groove", code=2)
 
-    # 트랙 템플릿: 목록, 저장, 템플릿으로 트랙 더하기
+    # 트랙 템플릿: 목록, 저장, 템플릿으로 트랙 추가를 확인합니다.
     tl, _ = run("track-template", "list")
     check("track-template list has the factory templates", len(tl.get("templates", [])) >= 7 and any(t["id"] == "vocal" for t in tl["templates"]), tl)
     tfile = os.path.join(tone_dir, "hat_template.json")
@@ -447,7 +449,7 @@ def main():
     check("add-track takes a template file or id", names == ["Lead vocal", "Hat", "Hat 2"], names)
     run("arrange", grooved, "add-track", "--template", "nope", code=2)
 
-    # 박 따라가기: 루프의 박, 곡 템포를 그 연주에 맞추기
+    # 박 따라가기: 루프의 박을 찾고 곡 템포를 그 연주에 맞춥니다.
     bt, _ = run("beats", loop_wav)
     check("beats of a 100 BPM loop", bt.get("count") in (8, 9) and abs(bt.get("bpmMedian", 0) - 100) < 1.5, bt)
     followed = os.path.join(tone_dir, "followed.json")
@@ -459,7 +461,7 @@ def main():
           and all(abs(p["bpm"] - 100) < 3 for p in fs["tempo"]) and "sourceBpm" not in fs["tracks"][0]["clips"][0], fs["tempo"][:3])
     run("beats", silent, code=1)
 
-    # 음높이 교정: 조의 음으로, 지우기
+    # 피치 보정: 조의 음으로 보정하고 삭제합니다.
     run("arrange", warped, "tune", "Loop", "--key", "A minor", "--speed", "0", "--strength", "80")
     tuned = json.load(open(warped))["tracks"][0]["clips"][0].get("pitchCorrection", {})
     check("tune writes the clip's pitch correction", tuned == {"strength": 0.8, "speedMs": 0, "key": "A minor"}, tuned)
@@ -469,7 +471,7 @@ def main():
     run("arrange", warped, "untune", "Loop")
     check("untune removes it", "pitchCorrection" not in json.load(open(warped))["tracks"][0]["clips"][0])
 
-    # MIDI 가져오기: 내보낸 곡을 다시 읽으면 음, 가사, 마커, 템포, 컨트롤러가 같다
+    # MIDI 가져오기: 내보낸 곡을 다시 읽으면 음표, 가사, 마커, 템포, 컨트롤러가 같습니다.
     marked = os.path.join(OUT, "marked.json")
     song = json.load(open(sung, encoding="utf-8"))
     song["title"] = "되읽기"
@@ -498,7 +500,7 @@ def main():
     notmidi, _ = run("import-midi", marked, "--output", os.path.join(OUT, "never.json"), code=1)
     check("a file that is not MIDI is a midi error", notmidi.get("error", {}).get("code") == "midi", notmidi)
 
-    # arrange: 마디 넣기와 지우기는 서로 되돌리고, 트랙과 마커 편집은 곡 검사를 지난다
+    # arrange: 마디 삽입과 삭제는 서로를 되돌리고 트랙과 마커 편집은 곡 검사를 통과합니다.
     arranged = os.path.join(OUT, "arranged.json")
     shutil.copy(demo, arranged)
     before = json.load(open(arranged))
@@ -569,7 +571,7 @@ def main():
     hints = [e.get("hint", "") for e in bv.get("errors", [])]
     check("unknown effect suggests the right one", any("limiter" in h for h in hints), bv)
 
-    # D39: 피치 시프터, 스테레오의 저역 모노와 위상, 다른 샘플레이트의 IR 파일
+    # D39: 피치 시프터, 스테레오의 저역 모노와 위상, 샘플레이트가 다른 IR 파일을 확인합니다.
     import struct
     ir_wav = os.path.join(OUT, "ir_44k.wav")
     with wave.open(ir_wav, "wb") as w:
@@ -603,7 +605,7 @@ def main():
     fpaths = sorted(e.get("path", "") for e in fb.get("errors", []))
     check("out of range pitch and mono values are errors", fpaths == ["$.tracks[0].effects[0].semitones", "$.tracks[0].effects[1].monoBelowHz"], fb)
 
-    # format: 앱의 저장 형식으로 다시 쓴다. 뜻은 같고, 두 번 쓰면 바뀌지 않으며, --check 는 쓰지 않는다
+    # format: 앱의 저장 형식으로 다시 저장합니다. 내용은 같고 두 번 저장해도 바뀌지 않으며 --check는 파일을 저장하지 않습니다.
     fsrc = os.path.join(OUT, "format_src.json")
     with open(fsrc, "w", encoding="utf-8") as f:
         json.dump(json.load(open(demo, encoding="utf-8")), f, indent=4, ensure_ascii=False)
@@ -621,7 +623,7 @@ def main():
     check("formatted song is stable", f2.get("changed") is False, f2)
     run("format", code=2)
 
-    # 빌드업 도구: 효과 매개변수 곡선, 필터, 덕킹, 센드 곡선. 잘못된 곡선은 오류, 맞는 곡은 같은 바이트로 렌더링된다
+    # 빌드업 도구: 효과 파라미터 오토메이션, 필터, 덕킹, 센드 오토메이션을 확인합니다. 잘못된 오토메이션은 오류이고 올바른 곡은 같은 바이트로 렌더링됩니다.
     bad_lanes = os.path.join(OUT, "bad_lanes.json")
     json.dump({"tempo": 128, "buses": [{"name": "fx", "effects": [{"type": "filter", "automation": {"cutof": [{"beat": 0, "value": 100}]}}]}],
                "master": {"effects": [{"type": "compressor", "sidechain": "K", "automation": {"ratio": [{"beat": 0, "value": 2}]}},
@@ -654,7 +656,7 @@ def main():
     check("build-up render is deterministic", sha(os.path.join(OUT, "buildup.wav")) == sha(os.path.join(OUT, "buildup_again.wav")))
     check("build-up render is audible", (b1.get("master", {}).get("peakDb") or -999) > -40, b1.get("master"))
 
-    # 형식: 확장자로 고른다. FLAC 과 Ogg 는 WAV 와 샘플 수가 같고, 같은 곡은 같은 바이트다
+    # 형식: 확장자로 결정합니다. FLAC과 Ogg는 WAV와 샘플 수가 같고 같은 곡은 같은 바이트입니다.
     for ext, fmt in (("flac", "FLAC"), ("ogg", "Ogg"), ("mp3", "MP3")):
         out = os.path.join(OUT, "mastered." + ext)
         fr, _ = run("render", mastered, "--output", out, "--quiet")
@@ -674,7 +676,7 @@ def main():
     q, _ = run("render", mastered, "--output", os.path.join(OUT, "mastered_q2.ogg"), "--quality", "2", "--quiet")
     check("ogg: lower quality makes a smaller file", os.path.getsize(os.path.join(OUT, "mastered_q2.ogg")) < os.path.getsize(again), q.get("quality"))
 
-    # 반복 구간: metadata.loop 의 끝에서 자르고 표시를 남긴다
+    # 반복 구간: metadata.loop의 끝에서 자르고 반복 정보를 기록합니다.
     looped = os.path.join(OUT, "looped.json")
     song = json.load(open(mastered))
     song["title"] = "되풀이"
@@ -703,7 +705,7 @@ def main():
     no_loop, _ = run("render", mastered, "--output", os.path.join(OUT, "noloop.wav"), "--loop", code=1)
     check("loop: a song without metadata.loop is refused", "metadata.loop" in no_loop.get("error", {}).get("message", ""), no_loop)
 
-    # 마디 구간: piano_demo 는 4/4, 76 BPM 이라 2~3마디는 4박에서 12박, 끝 뒤 1초 페이드
+    # 마디 범위: piano_demo는 4/4, 76 BPM이므로 2~3마디는 4박에서 12박이고 끝 뒤에 1초 페이드가 있습니다.
     br, _ = run("render", demo, "--output", os.path.join(OUT, "bars.wav"), "--bars", "2-3", "--fade", "1", "--quiet")
     rng = br.get("range", {})
     check("bars: beats from the time signature", (rng.get("startBeat"), rng.get("endBeat")) == (4, 12), rng)
@@ -715,7 +717,7 @@ def main():
         ue, _ = run("render", demo, *args, code=2)
         check("usage error: " + " ".join(args[2:] or args[1:])[-40:], ue.get("error", {}).get("code") == "usage", ue)
 
-    # 템플릿: 목록과 새 곡 (음표 없이 검사를 통과하고, 있는 파일은 덮어쓰지 않는다)
+    # 템플릿: 목록과 새 곡을 확인합니다. 새 곡은 음표 없이 검사를 통과하고 기존 파일은 덮어쓰지 않습니다.
     tl, _ = run("templates")
     ids = [t["id"] for t in tl.get("templates", [])]
     check("templates are listed in order", ids[:3] == ["empty", "piano-solo", "orchestral-battle"] and len(ids) >= 13, ids)
@@ -737,7 +739,7 @@ def main():
     er, _ = run("render", empty_song, "--output", os.path.join(OUT, "fresh", "empty.wav"), "--quiet")
     check("an empty song renders its tail", er.get("ok") is True and er.get("master", {}).get("samples", 0) > 0, er.get("master"))
 
-    # 화음표와 음계표
+    # 화음 표와 스케일 표를 확인합니다.
     ch, _ = run("chords")
     symbols = {c["id"]: c["symbol"] for c in ch.get("chords", [])}
     check("chords: the table is complete", len(symbols) >= 60 and symbols.get("m7") == "Cm7" and symbols.get("maj") == "C", len(symbols))
@@ -754,7 +756,7 @@ def main():
     edm = next((x for x in li.get("instruments", []) if x["name"] == "synth.edm-drums"), {})
     check("built-in drum kits name their keys", edm.get("keyNames", {}).get("38") == "스네어", edm.get("keyNames"))
 
-    # 클럽 키트와 신스 값: 필터 방식은 이름으로, 박 단위 효과음은 그 박에서 끝난다
+    # 클럽 키트와 신스 값: 필터 방식은 이름으로 지정하고 박 단위 효과음은 그 박에서 끝납니다.
     clubsong = os.path.join(OUT, "club.json")
     json.dump({"tempo": 140, "render": {"tailSeconds": 1.0},
                "tracks": [{"name": "Kick", "instrument": "synth.club-drums", "synth": {"tune": -3},
@@ -793,7 +795,7 @@ def main():
     check("validate refuses a beat delay longer than 16 s at the slowest tempo",
           any(e.get("path") == "$.master.effects[0].timeBeats" and "24 s long" in e.get("message", "") for e in le.get("errors", [])), le.get("errors"))
 
-    # ---- 구간: 마커에서 다음 마커까지를 옮기고, 복제하고, 지운다 ----
+    # ---- 구간(마커에서 다음 마커까지)의 이동, 복제, 삭제 ----
     sec = os.path.join(OUT, "sections.json")
     json.dump({"tempo": [{"beat": 0, "bpm": 120}, {"beat": 8, "bpm": 90}], "timeSignature": [4, 4],
                "meterChanges": [{"beat": 8, "timeSignature": [3, 4]}, {"beat": 14, "timeSignature": [4, 4]}],
@@ -818,7 +820,7 @@ def main():
     me, _ = run("arrange", sec, "move-section", "C", "--before", "end", "--output", os.path.join(OUT, "sections_same.json"))
     check("moving the last section to the end changes nothing", me.get("changed") == [], me.get("changed"))
 
-    # ---- 영상: 시험 영상, 정보, 프레임, 장면 바뀜, 소리, 곡을 영상에 입히기 ----
+    # ---- 영상: 테스트 영상, 정보, 프레임, 장면 전환, 소리, 영상에 곡 입히기 ----
     movie = os.path.join(OUT, "pattern.mp4")
     vp, _ = run("video-pattern", "--output", movie, "--fps", "29.97", "--seconds", "6", "--size", "320x180", "--scenes", "1.5,4", "--clicks", "1")
     check("video-pattern writes a 29.97 fps movie", vp.get("frameRateExact") == "30000/1001" and vp.get("frames") == 180 and vp.get("dropFrame") is True, vp)
@@ -904,7 +906,7 @@ def main():
 
         reg = os.path.join(OUT, "plugin_registry.json")
         json.dump({"instruments": {"piano": {"type": "vst3", "plugin": PLUGIN, "stateFile": state}}}, open(reg, "w"))
-        # 빌드 폴더의 플러그인은 설치된 플러그인 폴더 밖이라, 곡과 레지스트리로는 MUSIC_RENDER_PLUGIN_PATH 에 그 폴더를 줄 때만 불러온다
+        # 빌드 폴더의 플러그인은 설치된 플러그인 폴더 밖에 있습니다. 그래서 곡과 레지스트리가 가리키는 플러그인은 MUSIC_RENDER_PLUGIN_PATH에 그 폴더를 지정할 때만 불러옵니다.
         outside, _ = run("render", demo, "--output", os.path.join(OUT, "x.wav"), "--registry", reg, "--quiet", code=1)
         check("a plugin outside the installed folders is refused", "outside the installed plugin folders" in json.dumps(outside), outside)
         bundled = os.path.join(OUT, "bundled")
@@ -923,7 +925,7 @@ def main():
         check("plugin render has the same length", pr.get("master", {}).get("samples") == m.get("samples"), (pr.get("master"), m))
         pr2, _ = run("render", demo, "--output", os.path.join(OUT, "demo_plugin2.wav"), "--registry", reg, "--quiet", env=allow)
         check("plugin rendering is deterministic", sha(pw) == sha(os.path.join(OUT, "demo_plugin2.wav")))
-        # 샘플을 뒤에서 읽는 플러그인: 정의의 loadSeconds 만큼 오프라인 렌더링이 기다리고, 소리는 기다리지 않은 렌더와 같다
+        # 샘플을 백그라운드에서 읽는 플러그인: 악기 정의의 loadSeconds만큼 오프라인 렌더링이 기다리고 소리는 기다리지 않은 렌더링과 같습니다.
         reg_wait = os.path.join(OUT, "plugin_registry_wait.json")
         json.dump({"instruments": {"piano": {"type": "vst3", "plugin": PLUGIN, "stateFile": state, "loadSeconds": 1.0}}}, open(reg_wait, "w"))
         pw3 = os.path.join(OUT, "demo_plugin3.wav")
@@ -932,7 +934,7 @@ def main():
         check("the wait does not change the sound", sha(pw) == sha(pw3))
         check("no wait is reported without loadSeconds", "pluginLoadWaitSeconds" not in pr, pr)
 
-    # 실시간 재생기의 부하 재기와 재생 버퍼 (--ahead): 오디오 콜백은 꺼내기만 하고, 버퍼가 빈 자리를 센다
+    # 실시간 재생기의 부하 측정과 재생 버퍼(--ahead): 오디오 콜백은 꺼내기만 하고 버퍼가 빈 횟수를 셉니다.
     rt, _ = run("realtime", demo, "--seconds", "2", "--from", "1", "--ahead", "100", "--output", os.path.join(OUT, "rt_ahead.wav"))
     check("realtime --ahead reports the buffer and no dropouts", rt.get("aheadMs") == 100 and rt.get("dropouts") == 0 and rt.get("dropoutMs") == 0, rt)
     check("realtime --ahead plays the song", rt.get("output", {}).get("peakDb", -200) > -40, rt.get("output"))
@@ -940,7 +942,7 @@ def main():
     rd, _ = run("realtime", demo, "--seconds", "0.5")
     check("realtime without --ahead has no buffer fields", "dropouts" not in rd and "aheadMs" not in rd, rd)
 
-    # NKS 프리셋 (.nksf) 의 플러그인 상태 (PCHK) 를 트랙의 plugin.state 로 싸는 도구
+    # NKS 프리셋(.nksf)의 플러그인 상태(PCHK)를 트랙의 plugin.state로 변환하는 도구를 확인합니다.
     tool = os.path.join(os.path.dirname(ROOT), "tools", "nks-patch-state.py")
     body = b"\x01\x00\x00\x00" + b"<state/>"
     chunk = b"PCHK" + len(body).to_bytes(4, "little") + body

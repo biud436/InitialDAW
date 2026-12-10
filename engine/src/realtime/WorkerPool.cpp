@@ -59,7 +59,7 @@ void WorkerPool::loop (double periodSeconds)
 {
    #if defined(__APPLE__)
     if (! makeCurrentThreadRealtime (periodSeconds))
-        pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);   // 오디오 스레드를 기다리게 하지 않도록 높은 우선순위
+        pthread_set_qos_class_self_np (QOS_CLASS_USER_INTERACTIVE, 0);   // 오디오 스레드를 기다리게 하지 않도록 높은 우선순위를 사용합니다.
    #endif
     for (;;)
     {
@@ -97,11 +97,11 @@ void WorkerPool::run (size_t count, void (*fn) (void*, size_t), void* context)
     next_.store (0, std::memory_order_relaxed);
     done_.store (0, std::memory_order_relaxed);
     idle_.store (0, std::memory_order_relaxed);
-    start_.release ((std::ptrdiff_t) threads_.size());   // 위의 값들이 일꾼에게 보인다 (release-acquire)
+    start_.release ((std::ptrdiff_t) threads_.size());   // release-acquire 순서로 위의 값들이 워커 스레드에 보입니다.
     work();
     while (done_.load (std::memory_order_acquire) < count)
         std::this_thread::yield();
-    // 모든 일꾼이 빠져나온 뒤에 돌아가야 다음 블록이 값을 바꿀 수 있다
+    // 모든 워커 스레드가 빠져나온 뒤에 반환해야 다음 블록이 값을 변경합니다.
     while (idle_.load (std::memory_order_acquire) < (int) threads_.size())
         std::this_thread::yield();
 }

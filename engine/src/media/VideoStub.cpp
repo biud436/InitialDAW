@@ -1,4 +1,8 @@
-// AVFoundation 이 없는 플랫폼: 영상을 열지 못한다
+/**
+ * AVFoundation이 없는 플랫폼의 구현입니다.
+ *
+ * 영상을 열지 못합니다.
+ */
 #include "media/Video.h"
 
 namespace mr::media

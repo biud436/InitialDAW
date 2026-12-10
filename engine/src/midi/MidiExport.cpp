@@ -31,7 +31,7 @@ MidiExportReport exportMidi (const Composition& c, const juce::File& output, boo
     conductor.add (midi::Event::timeSignature (c.beatsPerBar, c.beatUnit, 0));
     for (const auto& change : c.meterChanges)
         conductor.add (midi::Event::timeSignature (change.beatsPerBar, change.beatUnit, ticks (change.beat)));
-    // 조표 (FF 59)
+    // 조표(FF 59)를 기록합니다.
     if (c.key)
         conductor.add (midi::Event::keySignature (c.key->fifths, c.key->minor, 0));
     for (const auto& change : c.keyChanges)
@@ -42,7 +42,7 @@ MidiExportReport exportMidi (const Composition& c, const juce::File& output, boo
         const auto& p = c.tempo[i];
         const bool rampToNext = p.ramp && i + 1 < c.tempo.size();
         const double end = rampToNext ? c.tempo[i + 1].beat : p.beat;
-        // 램프는 16분음표마다 계단으로 적는다
+        // 램프는 16분음표마다 계단으로 기록합니다.
         for (double b = p.beat; b <= end + 1.0e-9; b += 0.25)
         {
             conductor.add (midi::Event::tempo ((int) std::lround (60000000.0 / tempo.bpmAt (b)), ticks (b)));
@@ -50,7 +50,7 @@ MidiExportReport exportMidi (const Composition& c, const juce::File& output, boo
                 break;
         }
     }
-    // 마커 (FF 06)
+    // 마커(FF 06)를 기록합니다.
     for (const auto& marker : c.markers)
     {
         conductor.add (midi::Event::textMeta (6, marker.name, ticks (marker.beat)));
@@ -68,7 +68,7 @@ MidiExportReport exportMidi (const Composition& c, const juce::File& output, boo
         const auto perf = resolvePerformance (c.performance, t.performance, seed);
         PerformanceContext ctx { tempo, c.barBeats(), t.name, t.transpose };
         ctx.meters = &meters;
-        // 가사 메타 이벤트(FF 05, UTF-8)를 음 켜짐 앞에 둔다. 이어 부르는 "-" 는 적지 않는다
+        // 가사 메타 이벤트(FF 05, UTF-8)를 음 켜짐 앞에 둡니다. 이어 부르는 "-"는 기록하지 않습니다.
         auto addLyric = [&seq, &report] (const std::string& lyric, double tick)
         {
             if (lyric.empty() || isLyricExtension (lyric))
@@ -101,7 +101,7 @@ MidiExportReport exportMidi (const Composition& c, const juce::File& output, boo
                 ++report.notes;
             }
         }
-        // 컨트롤러 곡선: 32분음표마다와 꺾이는 점에서 읽어 값이 바뀔 때 적는다
+        // 컨트롤러 오토메이션은 32분음표마다와 꺾이는 포인트에서 읽고 값이 바뀔 때 기록합니다.
         for (const auto& [id, lane] : t.automation)
         {
             if (lane.empty())

@@ -22,7 +22,11 @@ namespace mr::codec
 
 namespace
 {
-// 인코더에 한 번에 넣는 프레임 수 (이전 쓰기와 같다: 4096 칸을 채널 수로 나눈다)
+/**
+ * 인코더에 한 번에 입력하는 프레임 수를 반환합니다.
+ *
+ * 이전 저장 방식과 같이 4096개 값을 채널 수로 나눕니다.
+ */
 int chunkFrames (int numChannels) { return 4096 / std::max (1, numChannels); }
 
 std::optional<std::vector<uint8_t>> readAll (const std::string& path)
@@ -42,11 +46,19 @@ void put16 (std::vector<uint8_t>& o, uint32_t v) { o.push_back ((uint8_t) v); o.
 void put32 (std::vector<uint8_t>& o, uint32_t v) { for (int i = 0; i < 4; ++i) o.push_back ((uint8_t) (v >> (8 * i))); }
 void putTag (std::vector<uint8_t>& o, const char* tag) { o.insert (o.end(), tag, tag + 4); }
 
-// 정수 샘플(왼쪽 정렬 32비트)을 float 로: 2^-31 을 곱한다
+/**
+ * 정수 샘플(왼쪽 정렬 32비트)을 float로 변환합니다.
+ *
+ * 2^-31을 곱합니다.
+ */
 inline float fixedToFloat (int32_t v) noexcept { return (float) v * (1.0f / 2147483648.0f); }
 
 // ---- WAV ----
-// 머리: RIFF, WAVE, JUNK 52 바이트 (RF64 로 바꿀 자리), fmt 16 바이트, [smpl], data
+/**
+ * WAV 헤더를 생성합니다.
+ *
+ * 헤더는 RIFF, WAVE, JUNK 52바이트(RF64로 변경할 자리), fmt 16바이트, [smpl], data입니다.
+ */
 std::vector<uint8_t> wavHeader (int numChannels, double sampleRate, int bitDepth, uint64_t dataBytes, const std::optional<WavLoop>& loop)
 {
     const uint32_t bytesPerFrame = (uint32_t) (numChannels * bitDepth / 8);
@@ -163,7 +175,7 @@ std::optional<Decoded> decodePcm (const uint8_t* data, uint64_t bytes, int chann
             }
             else
             {
-                // 왼쪽 정렬 32비트 정수로 모은 뒤 2^-31 을 곱한다
+                // 왼쪽 정렬 32비트 정수로 모은 뒤 2^-31을 곱합니다.
                 uint32_t u = 0;
                 for (int k = 0; k < bytesPer; ++k)
                 {
@@ -172,7 +184,7 @@ std::optional<Decoded> decodePcm (const uint8_t* data, uint64_t bytes, int chann
                 }
                 u <<= (32 - 8 * bytesPer);
                 if (bytesPer == 1 && ! bigEndian)
-                    u ^= 0x80000000u;   // WAV 의 8비트는 부호 없는 수
+                    u ^= 0x80000000u;   // WAV의 8비트는 부호 없는 수입니다.
                 s = fixedToFloat ((int32_t) u);
             }
             d.channels[(size_t) c][(size_t) i] = s;
@@ -204,7 +216,7 @@ std::optional<Decoded> decodeWav (const std::vector<uint8_t>& b, bool headerOnly
             rate = (double) le32 (body + 4);
             bits = le16 (body + 14);
             if (tag == 0xfffe && size >= 40 && available >= 40)
-                tag = le16 (body + 24);   // 확장 형식의 하위 형식 GUID 첫 두 바이트
+                tag = le16 (body + 24);   // 확장 형식에서는 하위 형식 GUID의 첫 두 바이트를 사용합니다.
         }
         else if (std::memcmp (id, "data", 4) == 0)
         {
@@ -231,7 +243,9 @@ std::optional<Decoded> decodeWav (const std::vector<uint8_t>& b, bool headerOnly
     return decodePcm (data, dataBytes, channels, bits, tag == 3, false, rate, "WAV file");
 }
 
-// AIFF 의 80비트 확장 정밀도 수
+/**
+ * AIFF의 80비트 확장 정밀도 수를 읽습니다.
+ */
 double readExtended (const uint8_t* p)
 {
     const int exponent = ((p[0] & 0x7f) << 8) | p[1];
@@ -379,7 +393,7 @@ std::optional<Decoded> decodeFlac (const std::vector<uint8_t>& b, bool headerOnl
         return std::nullopt;
     if (! headerOnly)
     {
-        // 머리에 적힌 길이에 맞춘다 (모자라면 0)
+        // 헤더에 적힌 길이에 맞추고 모자라면 0으로 채웁니다.
         for (auto& c : s.out.channels)
             c.resize ((size_t) s.out.frames, 0.0f);
     }
@@ -571,7 +585,11 @@ FLAC__StreamEncoderTellStatus flacEncodeTell (const FLAC__StreamEncoder*, FLAC__
     return FLAC__STREAM_ENCODER_TELL_STATUS_OK;
 }
 
-// 인코딩이 끝나면 STREAMINFO (최소 최대 프레임 크기, 샘플 수, MD5)를 맨 앞 블록 자리에 다시 쓴다
+/**
+ * 인코딩이 끝나면 STREAMINFO를 맨 앞 블록 위치에 다시 기록합니다.
+ *
+ * STREAMINFO는 최소, 최대 프레임 크기, 샘플 수, MD5를 담습니다.
+ */
 void flacEncodeMetadata (const FLAC__StreamEncoder*, const FLAC__StreamMetadata* m, void* client)
 {
     auto& s = *static_cast<FlacWriteState*> (client);
@@ -579,7 +597,7 @@ void flacEncodeMetadata (const FLAC__StreamEncoder*, const FLAC__StreamMetadata*
         return;
     const auto& info = m->data.stream_info;
     uint8_t b[4 + 34] = {};
-    packBig (b, 34, 4);   // 블록 머리: 마지막 아님, 종류 0, 길이 34
+    packBig (b, 34, 4);   // 블록 헤더는 마지막 블록이 아니고 종류 0, 길이 34입니다.
     uint8_t* p = b + 4;
     packBig (p, info.min_blocksize, 2);
     packBig (p + 2, info.max_blocksize, 2);
@@ -681,7 +699,7 @@ std::vector<uint8_t> encodeFlac (const float* const* channels, int numChannels, 
     auto* encoder = FLAC__stream_encoder_new();
     if (encoder == nullptr)
         return {};
-    // 압축 단계를 먼저 정하고 스테레오 설정을 덮어쓴다 (이전 쓰기와 같은 순서)
+    // 압축 단계를 먼저 설정하고 스테레오 설정을 덮어씁니다. 이전 저장 방식과 같은 순서입니다.
     if (compression > 0)
         FLAC__stream_encoder_set_compression_level (encoder, (uint32_t) std::min (8, compression));
     FLAC__stream_encoder_set_do_mid_side_stereo (encoder, numChannels == 2);
@@ -748,7 +766,7 @@ std::vector<uint8_t> encodeVorbis (const float* const* channels, int numChannels
     while (ogg_stream_flush (&os, &page) != 0)
         writePage (page);
 
-    // 정수로 바꿨다가 2^-31 을 곱해 되돌린 값을 넣는다 (이전 쓰기와 같은 입력)
+    // 정수로 변환했다가 2^-31을 곱해 되돌린 값을 입력합니다. 이전 저장 방식과 같은 입력입니다.
     auto analyse = [&] (int n)
     {
         vorbis_analysis_wrote (&vd, n);

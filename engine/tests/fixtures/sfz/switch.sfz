@@ -1,4 +1,4 @@
-// 테스트용: 키스위치 24 는 건반의 높이, 25 는 한 옥타브 위 (사인파)
+// 테스트용 사인파입니다. 키스위치 24는 건반의 음높이이고 25는 한 옥타브 위입니다.
 <global> sw_lokey=24 sw_hikey=25 sw_default=24
 <region> sw_last=24 sample=*sine pitch_keycenter=69 ampeg_release=0.03
 <region> sw_last=25 sample=*sine pitch_keycenter=69 transpose=12 ampeg_release=0.03

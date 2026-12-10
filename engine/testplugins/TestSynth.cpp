@@ -1,7 +1,7 @@
-// music-render 의 자동 테스트용 VST3, AU 악기. 결정적인 사인파 신스다.
-//   Level (0..1), Attack (ms), Release (ms), Latency (샘플): Latency 만큼 출력을 늦추고 호스트에 알린다
-//   프로그램 둘: Default (Level 0.8), Quiet (Level 0.25). 상태는 매개변수 값이다.
-//   CC1 이 출력에 값/127 을 곱한다 (기본 127)
+// music-render의 자동 테스트용 VST3, AU 악기입니다. 결과가 결정적인 사인파 신스입니다.
+//   파라미터는 Level (0..1), Attack (ms), Release (ms), Latency (샘플)입니다. Latency만큼 출력을 늦추고 호스트에 알립니다.
+//   프로그램은 Default (Level 0.8)와 Quiet (Level 0.25) 둘입니다. 상태는 파라미터 값입니다.
+//   CC1이 출력에 값/127을 곱합니다. 기본값은 127입니다.
 
 #include <juce_audio_processors/juce_audio_processors.h>
 

@@ -19,7 +19,7 @@ void LoudnessMeter::prepare (double sampleRate)
 {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 48000.0;
     subLength_ = std::max (1, (int) std::lround (sampleRate_ * 0.1));
-    (void) truePeakInterpolator();   // 정적 표를 오디오 스레드 밖에서 만든다
+    (void) truePeakInterpolator();   // 정적 표를 오디오 스레드 밖에서 생성합니다.
     resetState();
 }
 
@@ -62,7 +62,7 @@ void LoudnessMeter::finishSubBlock() noexcept
     };
     if (recentCount_ >= 4)
     {
-        // 400ms 블록 (100ms 마다 겹친다): 순간 값이고, 통합 값의 게이트 칸에 넣는다
+        // 400ms 블록(100ms마다 겹칩니다)은 순간 값이고 통합 값의 게이트 목록에도 추가합니다.
         const double block = meanOfLast (4);
         const float l = loudnessOf (block);
         momentary_.store (l, std::memory_order_relaxed);
@@ -71,7 +71,7 @@ void LoudnessMeter::finishSubBlock() noexcept
             const int bin = std::clamp ((int) std::floor ((std::min (l, highest) - lowest) * binsPerLu), 0, histogramSize - 1);
             ++counts_[(size_t) bin];
             energy_[(size_t) bin] += block;
-            // 통합: 절대 게이트를 지난 블록의 평균에서 10 LU 아래가 상대 게이트
+            // 통합 값은 절대 게이트를 지난 블록의 평균에서 10 LU 아래를 상대 게이트로 사용합니다.
             double sum = 0.0;
             uint64_t count = 0;
             for (int b = 0; b < histogramSize; ++b)
@@ -108,7 +108,7 @@ void LoudnessMeter::process (const float* left, const float* right, int numSampl
         return;
     if (right == nullptr)
         right = left;
-    const auto& phases = truePeakInterpolator();   // prepare 가 만든 정적 표
+    const auto& phases = truePeakInterpolator();   // prepare가 생성한 정적 표입니다.
     for (int i = 0; i < numSamples; ++i)
     {
         const float in[2] = { left[i], right[i] };
@@ -120,7 +120,7 @@ void LoudnessMeter::process (const float* left, const float* right, int numSampl
             peak_ = std::max (peak_, std::abs (in[ch]));
         }
         historyNext_ = (historyNext_ + 1) % 12;
-        // 트루 피크: 지난 12 샘플로 샘플 사이 세 자리를 보간한다 (6 샘플 늦게)
+        // 트루 피크는 지난 12 샘플로 샘플 사이의 세 위치를 보간합니다. 결과는 6 샘플 늦습니다.
         for (int ch = 0; ch < 2; ++ch)
             for (const auto& taps : phases)
             {

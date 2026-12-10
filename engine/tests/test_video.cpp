@@ -29,7 +29,11 @@ std::string rateName (FrameRate r)
     return text;
 }
 
-// 드롭 프레임 타임코드를 프레임마다 하나씩 세어 만든다 (분마다 앞 번호를 건너뛰고 10분째는 건너뛰지 않는다)
+/**
+ * 드롭 프레임 타임코드를 프레임마다 하나씩 세어 생성합니다.
+ *
+ * 매분 앞 번호를 건너뛰고 10분째는 건너뛰지 않습니다.
+ */
 std::vector<std::string> countedDropFrame (int fps, int64_t frames)
 {
     const int dropped = fps / 15;
@@ -60,7 +64,11 @@ std::vector<std::string> countedDropFrame (int fps, int64_t frames)
     return labels;
 }
 
-// 음악 닮은 시험 신호: 0.25 초마다 바뀌는 화음 (배음 셋) 과 작은 두드림
+/**
+ * 음악과 비슷한 테스트 신호를 생성합니다.
+ *
+ * 0.25초마다 바뀌는 화음(배음 셋)과 작은 두드림이 있습니다.
+ */
 std::vector<std::vector<float>> musicSignal (double sampleRate, double seconds)
 {
     const auto n = (size_t) std::llround (sampleRate * seconds);
@@ -85,7 +93,11 @@ std::vector<std::vector<float>> musicSignal (double sampleRate, double seconds)
     return ch;
 }
 
-// a 를 lag 만큼 늦춘 것이 b 와 가장 닮은 자리와 그 상관 (lag 은 -maxLag..maxLag)
+/**
+ * a를 lag만큼 늦춘 신호가 b와 가장 비슷한 위치와 그 상관을 반환합니다.
+ *
+ * lag은 -maxLag..maxLag입니다.
+ */
 std::pair<int, double> bestLag (const std::vector<float>& a, const std::vector<float>& b, size_t from, size_t length, int maxLag)
 {
     int best = 0;
@@ -146,7 +158,7 @@ TEST (timecode_counts_like_smpte)
     CHECK_EQ (timecode (107892, ntsc, true), std::string ("01:00:00;00"));
     CHECK_EQ (timecode (1800, ntsc, false), std::string ("00:01:00:00"));
 
-    // 두 시간 (29.97) 과 20분 (59.94) 의 모든 프레임이 하나씩 센 것과 같다
+    // 두 시간(29.97)과 20분(59.94)의 모든 프레임이 하나씩 센 것과 같습니다.
     for (const auto& [rate, frames] : { std::pair { ntsc, (int64_t) 215784 }, std::pair { ntsc60, (int64_t) 71928 } })
     {
         const auto counted = countedDropFrame (rate.nominal(), frames);
@@ -171,7 +183,7 @@ TEST (timecode_counts_like_smpte)
     CHECK (frameRateFromFps (25.0).num == 25 && frameRateFromFps (25.0).den == 1);
     CHECK (frameRateFromFps (12.5).num == 12500 && frameRateFromFps (12.5).den == 1000);
 
-    // 프레임 경계: 경계에서 다음 프레임, 그 바로 앞은 앞 프레임
+    // 프레임 경계: 경계에서는 다음 프레임이고 그 바로 앞은 앞 프레임입니다.
     for (int64_t k = 0; k < 3000; k += 7)
     {
         const double t = secondsAtFrame (k, ntsc);
@@ -180,7 +192,7 @@ TEST (timecode_counts_like_smpte)
         if (k > 0)
             CHECK_EQ (frameAtSeconds (t - 0.0005, ntsc), k - 1);
     }
-    CHECK_EQ (timecodeAt (60.0, ntsc), std::string ("00:00:59;28"));   // 60 초는 1798.2 프레임
+    CHECK_EQ (timecodeAt (60.0, ntsc), std::string ("00:00:59;28"));   // 60초는 1798.2 프레임입니다.
 }
 
 TEST (scene_changes_pick_jumps_above_the_neighbourhood)
@@ -190,10 +202,10 @@ TEST (scene_changes_pick_jumps_above_the_neighbourhood)
     for (auto& v : d)
         v = 0.01 + 0.02 * rng.uniform();
     d[0] = 0.0;
-    d[40] = 0.6;                     // 자른 자리
+    d[40] = 0.6;                     // 자른 위치입니다.
     d[120] = 0.35;
-    d[121] = 0.3;                    // 번쩍임: 붙은 두 자리 가운데 하나만
-    for (int i = 180; i < 230; ++i)  // 빠른 움직임: 둘레가 크면 그만한 차이는 후보가 아니다
+    d[121] = 0.3;                    // 번쩍임: 붙은 두 위치 가운데 하나만 후보입니다.
+    for (int i = 180; i < 230; ++i)  // 빠른 움직임: 주변 차이가 크면 그만한 차이는 후보가 아닙니다.
         d[(size_t) i] = 0.15 + 0.05 * rng.uniform();
     d[200] = 0.3;
     d[260] = 0.25;
@@ -230,7 +242,7 @@ TEST (video_frames_match_the_time)
 
         VideoFrames frames (path);
         REQUIRE (frames.ok());
-        // 프레임마다 앞 끝 (+0.6 ms), 가운데, 뒤 끝 (-0.6 ms)
+        // 프레임마다 앞 끝(+0.6 ms), 가운데, 뒤 끝(-0.6 ms)을 확인합니다.
         int wrong = 0, checked = 0;
         for (int64_t k = 0; k < p.frames; ++k)
             for (const double where : { 0.0006, 0.5 * rate.frameSeconds(), rate.frameSeconds() - 0.0006 })
@@ -246,7 +258,7 @@ TEST (video_frames_match_the_time)
             }
         CHECK_EQ (wrong, 0);
         CHECK_EQ (checked, 3 * p.frames);
-        // 무작위 시각 (경계 0.5 ms 안은 빼고)
+        // 무작위 시각을 확인하고 경계 0.5 ms 안은 제외합니다.
         Random rng (11);
         int randomWrong = 0;
         for (int i = 0; i < 60; ++i)
@@ -260,7 +272,7 @@ TEST (video_frames_match_the_time)
                 ++randomWrong;
         }
         CHECK_EQ (randomWrong, 0);
-        // 줄인 그림
+        // 축소한 그림입니다.
         const auto small = frames.frameAt (1.5, 160, 0);
         REQUIRE (small.has_value());
         CHECK_EQ (small->width, 160);
@@ -278,7 +290,7 @@ TEST (video_decoder_plays_frames_in_order)
     const FrameRate rate { 30000, 1001 };
     TestPattern p;
     p.rate = rate;
-    p.frames = 150;   // 키프레임 사이 60 프레임
+    p.frames = 150;   // 키프레임 사이는 60 프레임입니다.
     const auto path = videoPath ("pattern_decoder.mp4");
     std::string error;
     REQUIRE (writeTestPattern (path, p, error));
@@ -387,7 +399,7 @@ TEST (video_sound_comes_out_where_it_was_put)
     REQUIRE (sound.has_value());
     CHECK_EQ (sound->channels.size(), (size_t) 2);
     CHECK (std::llabs (sound->frames - 3 * 48000) <= 2048);
-    // 클릭 모양을 시각마다 맞춰 본다
+    // 클릭 모양을 시각마다 맞춰 비교합니다.
     const int clickLength = 240;
     std::vector<float> click (clickLength);
     for (int i = 0; i < clickLength; ++i)
@@ -404,7 +416,7 @@ TEST (video_sound_comes_out_where_it_was_put)
         if (std::abs (lag) > 48 || corr <= 0.95)
             std::fprintf (stderr, "  click at %.2f: lag %d samples, correlation %.4f\n", at, lag, corr);
     }
-    // 소리 없는 영상
+    // 소리 없는 영상입니다.
     const auto silent = readVideoAudio (videoPath ("pattern_decoder.mp4"), 48000.0, error);
     CHECK (! silent.has_value());
 }
@@ -453,7 +465,7 @@ TEST (scored_video_keeps_the_picture_and_lines_up_the_music)
 
         const auto sound = readVideoAudio (out, sr, error);
         REQUIRE (sound.has_value());
-        // 영상 i 샘플에 곡 i + offset 이 와야 한다
+        // 영상 i 샘플에 곡 i + offset이 놓여야 합니다.
         std::vector<float> expected (sound->channels[0].size(), 0.0f);
         const auto shift = (int64_t) std::llround (offset * sr);
         for (size_t i = 0; i < expected.size(); ++i)
@@ -466,12 +478,12 @@ TEST (scored_video_keeps_the_picture_and_lines_up_the_music)
         std::fprintf (stderr, "  offset %.1f: lag %d samples, correlation %.5f\n", offset, lag, corr);
         if (offset < 0)
         {
-            CHECK (rmsDb (sound->channels[0], 0, (size_t) (0.95 * sr)) < -60.0);   // 곡이 시작하기 전은 조용하다
+            CHECK (rmsDb (sound->channels[0], 0, (size_t) (0.95 * sr)) < -60.0);   // 곡이 시작하기 전은 조용합니다.
             CHECK_NEAR (report->musicSeconds, secondsAtFrame (p.frames, rate) - 1.0, 0.01);
         }
     }
 
-    // 원래 소리를 섞는다
+    // 원래 소리를 섞습니다.
     ScoreAudio audio { channels, 2, (int64_t) music[0].size(), sr, 0.0 };
     ScoreVideoOptions mix;
     mix.mixOriginal = true;
@@ -489,7 +501,7 @@ TEST (scored_video_keeps_the_picture_and_lines_up_the_music)
     CHECK (std::abs (lag) <= 48);
     CHECK (corr > 0.99);
 
-    // 출력이 원본을 덮으면 안 된다
+    // 출력이 원본을 덮어쓰면 안 됩니다.
     CHECK (! writeScoredVideo (source, audio, source, {}, error).has_value());
     CHECK (! writeScoredVideo (source, audio, videoPath ("scored.avi"), {}, error).has_value());
 }

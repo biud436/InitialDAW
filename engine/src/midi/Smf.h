@@ -1,4 +1,8 @@
-// 표준 MIDI 파일(SMF) 읽기와 쓰기. 이벤트는 틱 단위 시각과 상태 바이트부터의 원래 바이트를 가진다.
+/**
+ * 표준 MIDI 파일(SMF)을 읽고 저장합니다.
+ *
+ * 이벤트는 틱 단위 시각과 상태 바이트부터 시작하는 원래 바이트를 담습니다.
+ */
 #pragma once
 
 #include <cstdint>
@@ -12,11 +16,28 @@ namespace mr::midi
 
 struct Event
 {
-    double time = 0.0;              // 틱 (SMPTE 파일을 초로 바꾼 뒤에는 초)
-    std::vector<uint8_t> bytes;     // 상태 바이트부터. 메타 이벤트는 FF, 종류, 가변 길이, 데이터
+    /**
+     * 시각(틱)
+     *
+     * SMPTE 파일을 초로 변환한 뒤에는 초입니다.
+     */
+    double time = 0.0;
+
+    /**
+     * 상태 바이트부터 시작하는 바이트
+     *
+     * 메타 이벤트는 FF, 종류, 가변 길이, 데이터 순입니다.
+     */
+    std::vector<uint8_t> bytes;
 
     uint8_t status() const noexcept { return bytes.empty() ? 0 : bytes[0]; }
-    int channel() const noexcept;   // 1~16, 채널 메시지가 아니면 0
+
+    /**
+     * 채널(1~16)을 반환합니다.
+     *
+     * 채널 메시지가 아니면 0을 반환합니다.
+     */
+    int channel() const noexcept;
     int data1() const noexcept { return bytes.size() > 1 ? bytes[1] : 0; }
     int data2() const noexcept { return bytes.size() > 2 ? bytes[2] : 0; }
     bool isNoteOn() const noexcept { return (status() & 0xf0) == 0x90 && data2() != 0; }
@@ -27,12 +48,31 @@ struct Event
     bool isPitchWheel() const noexcept { return (status() & 0xf0) == 0xe0; }
     int pitchWheelValue() const noexcept { return data1() | (data2() << 7); }
 
-    int metaType() const noexcept;               // 메타 이벤트가 아니면 -1
-    std::vector<uint8_t> metaData() const;       // 메타 이벤트의 데이터 부분
+    /**
+     * 메타 이벤트의 종류를 반환합니다.
+     *
+     * 메타 이벤트가 아니면 -1을 반환합니다.
+     */
+    int metaType() const noexcept;
+
+    /**
+     * 메타 이벤트의 데이터 부분을 반환합니다.
+     */
+    std::vector<uint8_t> metaData() const;
     bool isText() const noexcept { const int t = metaType(); return t > 0 && t < 16; }
-    std::string text() const;                    // 텍스트 메타 이벤트의 UTF-8 글
+
+    /**
+     * 텍스트 메타 이벤트의 UTF-8 문자열을 반환합니다.
+     */
+    std::string text() const;
     bool isTempo() const noexcept { return metaType() == 0x51; }
-    double tempoSecondsPerQuarter() const;       // 템포가 아니면 0
+
+    /**
+     * 4분음표 하나의 초를 반환합니다.
+     *
+     * 템포 이벤트가 아니면 0을 반환합니다.
+     */
+    double tempoSecondsPerQuarter() const;
     bool isTimeSignature() const noexcept { return metaType() == 0x58; }
     bool isKeySignature() const noexcept { return metaType() == 0x59; }
     bool isEndOfTrack() const noexcept { return metaType() == 0x2f; }
@@ -48,28 +88,58 @@ struct Event
     static Event keySignature (int fifths, bool minor, double time);
 };
 
-// 트랙 하나의 이벤트 목록. 음 켜짐마다 짝이 되는 음 끔을 찾아 둘 수 있다.
+/**
+ * 트랙 하나의 이벤트 목록입니다.
+ *
+ * 음 켜짐마다 짝이 되는 음 끔을 찾아 연결합니다.
+ */
 class Sequence
 {
 public:
     Sequence() = default;
-    Sequence (const Sequence& other);   // 음 끔의 짝도 사본 안에서 다시 잇는다
+
+    /**
+     * 목록을 복사합니다.
+     *
+     * 음 끔의 짝도 사본 안에서 다시 연결합니다.
+     */
+    Sequence (const Sequence& other);
     Sequence& operator= (const Sequence& other);
     Sequence (Sequence&&) noexcept = default;
     Sequence& operator= (Sequence&&) noexcept = default;
 
-    // 같은 시각의 이벤트 뒤, 더 늦은 이벤트 앞에 넣는다
+    /**
+     * 이벤트를 삽입합니다.
+     *
+     * 같은 시각의 이벤트 뒤, 더 늦은 이벤트 앞에 삽입합니다.
+     */
     void add (Event e);
-    // 시각순으로 정렬한다 (같은 시각은 넣은 순서를 지킨다)
+
+    /**
+     * 시각순으로 정렬합니다.
+     *
+     * 같은 시각의 이벤트는 삽입한 순서를 유지합니다.
+     */
     void sort();
-    // 음 켜짐마다 뒤에서 처음 만나는 같은 채널, 같은 음의 음 끔을 짝으로 둔다. 끄기 전에 같은 음이 다시 켜지면
-    // 그 자리에 음 끔을 넣어 짝으로 둔다.
+
+    /**
+     * 음 켜짐마다 짝이 되는 음 끔을 연결합니다.
+     *
+     * 뒤에서 처음 만나는 같은 채널, 같은 음의 음 끔을 짝으로 둡니다.
+     * 끄기 전에 같은 음이 다시 켜지면 그 위치에 음 끔을 삽입해 짝으로 둡니다.
+     */
     void matchNoteOffs();
 
     size_t size() const noexcept { return items_.size(); }
     const Event& operator[] (size_t i) const { return items_[i]->event; }
     Event& operator[] (size_t i) { return items_[i]->event; }
-    const Event* noteOffFor (size_t i) const { return items_[i]->off; }   // matchNoteOffs 뒤, 없으면 nullptr
+
+    /**
+     * i번 음 켜짐의 짝인 음 끔을 반환합니다.
+     *
+     * matchNoteOffs를 호출한 뒤에 사용하고 짝이 없으면 nullptr를 반환합니다.
+     */
+    const Event* noteOffFor (size_t i) const { return items_[i]->off; }
 
 private:
     friend struct SequenceAccess;
@@ -84,17 +154,40 @@ private:
 struct File
 {
     int format = 1;
-    int timeFormat = 960;   // 양수면 4분음표당 틱, 음수면 SMPTE (상위 바이트가 -초당 프레임, 하위 바이트가 프레임당 틱)
+
+    /**
+     * 시간 형식
+     *
+     * 양수이면 4분음표당 틱입니다.
+     * 음수이면 SMPTE이고 상위 바이트가 -초당 프레임, 하위 바이트가 프레임당 틱입니다.
+     */
+    int timeFormat = 960;
     std::vector<Sequence> tracks;
 };
 
-// 형식 1 의 파일 바이트. 트랙마다 같은 상태 바이트가 이어지면 생략하고(러닝 스테이터스), 트랙 끝 이벤트가 없으면 붙인다.
+/**
+ * 형식 1의 파일 바이트를 반환합니다.
+ *
+ * 트랙마다 같은 상태 바이트가 이어지면 생략합니다(러닝 스테이터스).
+ * 트랙 끝 이벤트가 없으면 추가합니다.
+ */
 std::vector<uint8_t> write (const File& file);
 
-// 읽은 트랙은 시각순이고, 같은 시각에서는 음 끔이 같은 음의 켜짐보다 앞에 오며, 음 끔의 짝을 찾아 둔다. 파일이 아니면 nullopt.
+/**
+ * 파일 바이트를 읽습니다.
+ *
+ * 읽은 트랙은 시각순입니다.
+ * 같은 시각에서는 음 끔이 같은 음의 켜짐보다 앞에 위치합니다.
+ * 음 끔의 짝을 미리 찾아 둡니다.
+ * MIDI 파일이 아니면 nullopt를 반환합니다.
+ */
 std::optional<File> read (const std::vector<uint8_t>& bytes);
 
-// SMPTE 시각(틱)을 초로 바꾼다 (timeFormat 이 음수일 때)
+/**
+ * SMPTE 시각(틱)을 초로 변환합니다.
+ *
+ * timeFormat이 음수일 때 사용합니다.
+ */
 void convertSmpteToSeconds (File& file);
 
 } // namespace mr::midi

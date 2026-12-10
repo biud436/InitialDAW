@@ -1,6 +1,6 @@
 {
   "$schema": "../schemas/instrument.schema.json",
-  "comment": "기본 악기 레지스트리. 악곡은 이름만 쓰고 무엇으로 연주할지는 여기서 정한다. 내장 신스는 synth.<preset> 이름으로 언제나 있다. VSCO 2 CE(CC0) 샘플은 build.sh --samples 로 external/vsco2-ce 에 받는다 (위치는 MUSIC_RENDER_VSCO 로 바꿀 수 있다). 샘플이 없으면 fallback 의 내장 신스로 대신한다. 현악은 sfzRegionOpcodes 로 CC102 가 공격 시간(최대 0.45초)을 늘리고, sustain 은 0.09초, legato 는 0.25초로 겹쳐 잇는다. Sonatina Symphonic Orchestra(CC Sampling Plus 1.0, 출처 표기)의 합창, 호른, 오보에, 잉글리시 호른, 클라리넷, 첼레스타는 build.sh --samples 가 external/sso 에 받는다 (위치는 MUSIC_RENDER_SSO). 무료 VSTi Dexed 는 build.sh --plugins 가 external/plugins/dexed 에 받는다 (위치는 MUSIC_RENDER_PLUGINS). 없으면 synth.ep 로 대신한다. 나일론 기타(FreePats, CC0)도 build.sh --samples 가 external/freepats 에 받는다 (위치는 MUSIC_RENDER_FREEPATS). FreePats 드럼 세트 MuldjordKit(CC BY 4.0, GM 건반으로 keymap), 일렉트릭 베이스, 클린과 재즈 일렉트릭 기타, 테너 색소폰(모두 CC0)도 build.sh --samples 가 external/freepats 에 받는다. Karoryfer x bigcat 독주 첼로(CC0)는 build.sh --samples 가 external/karoryfer 에 받고, tools/make-cello-sfz.py 가 샘플 곁에 우리 SFZ 를 쓴다 (위치는 MUSIC_RENDER_KARORYFER, 그 폴더에서도 그 도구를 돌린다).",
+  "comment": "기본 악기 레지스트리입니다. 곡은 악기 이름만 적고 어떤 소리로 연주할지는 이 파일에서 결정합니다. 내장 신스는 synth.<preset> 이름으로 늘 제공됩니다. VSCO 2 CE(CC0) 샘플은 build.sh --samples가 external/vsco2-ce에 내려받고 위치는 MUSIC_RENDER_VSCO로 변경합니다. 샘플이 없으면 fallback의 내장 신스로 대체합니다. 현악은 sfzRegionOpcodes로 CC102가 어택 시간(최대 0.45초)을 늘리고 sustain은 0.09초, legato는 0.25초 겹쳐 연결합니다. Sonatina Symphonic Orchestra(CC Sampling Plus 1.0, 출처 표기)의 합창, 호른, 오보에, 잉글리시 호른, 클라리넷, 첼레스타는 build.sh --samples가 external/sso에 내려받고 위치는 MUSIC_RENDER_SSO입니다. 무료 VSTi Dexed는 build.sh --plugins가 external/plugins/dexed에 내려받고 위치는 MUSIC_RENDER_PLUGINS입니다. Dexed가 없으면 synth.ep로 대체합니다. 나일론 기타(FreePats, CC0)도 build.sh --samples가 external/freepats에 내려받고 위치는 MUSIC_RENDER_FREEPATS입니다. FreePats 드럼 세트 MuldjordKit(CC BY 4.0, GM 건반으로 keymap), 일렉트릭 베이스, 클린과 재즈 일렉트릭 기타, 테너 색소폰(모두 CC0)도 build.sh --samples가 external/freepats에 내려받습니다. Karoryfer x bigcat 독주 첼로(CC0)는 build.sh --samples가 external/karoryfer에 내려받고 tools/make-cello-sfz.py가 샘플 옆에 이 저장소의 SFZ를 작성합니다. 위치는 MUSIC_RENDER_KARORYFER이고 그 폴더에서도 같은 도구를 실행합니다.",
   "instruments": {
     "piano": {
       "type": "sfz",
@@ -464,32 +464,32 @@
     "gayageum": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/gayageum.sfz",
-      "description": "가야금 (국립국악원 「국악기 디지털 음원」 단음, 윤다영, 공공누리 제1유형): Eb2~Ab5 의 반음마다 약, 중, 강 세 층 (벨로시티 1~56, 57~96, 97~127). tools/make-gugak-sfz.py 가 SFZ 를 쓴다",
+      "description": "가야금 (국립국악원 「국악기 디지털 음원」 단음, 윤다영, 공공누리 제1유형): Eb2~Ab5의 반음마다 약, 중, 강 세 층(벨로시티 1~56, 57~96, 97~127)이 있습니다. tools/make-gugak-sfz.py가 SFZ를 작성합니다.",
       "fallback": "synth.pluck"
     },
     "haegeum": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/haegeum.sfz",
-      "description": "해금 (국립국악원 「국악기 디지털 음원」 기본음계, 공공누리 제1유형): Ab3~G5 의 Ab장조 14음을 약, 중, 강 세 층으로 녹음, 사이의 반음은 이웃 음을 옮긴다 (A5 까지). 음의 가운데를 루프로 이어 길게 낸다. 요성 없이 곧은 소리라 요성과 꺾는 소리는 피치 벤드로",
+      "description": "해금 (국립국악원 「국악기 디지털 음원」 기본음계, 공공누리 제1유형): Ab3~G5의 Ab장조 14음을 약, 중, 강 세 층으로 녹음했고 사이의 반음은 A5까지 이웃 음을 조옮김해 채웁니다. 음의 가운데를 루프로 연결해 길게 냅니다. 요성 없는 곧은 소리이므로 요성과 꺾는 소리는 피치 벤드로 표현합니다.",
       "fallback": "synth.strings"
     },
     "daegeum": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/daegeum.sfz",
-      "description": "대금 (국립국악원 산조대금 음계 녹음, 공공누리 제1유형, jonijonii/Daegeum-Sanjo-Sampler 가 자른 것): C4~F#6 의 18음, 요성이 들어 있다. 국악 조율을 음마다 A440 으로 맞춘다",
+      "description": "대금 (국립국악원 산조대금 음계 녹음, 공공누리 제1유형, jonijonii/Daegeum-Sanjo-Sampler가 자른 것): C4~F#6의 18음이고 요성이 들어 있습니다. 국악 조율을 음마다 A440에 맞춥니다.",
       "fallback": "synth.sine"
     },
     "janggu": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/janggu.sfz",
-      "description": "장구 (국립국악원 「국악기 디지털 음원」 단타, 공공누리 제1유형): 35 쿵, 36 덩, 37 더, 38 덕, 39 기덕, 40 더러러러, 약, 중, 강 세 층. 음표 길이와 상관없이 끝까지 울린다",
+      "description": "장구 (국립국악원 「국악기 디지털 음원」 단타, 공공누리 제1유형): 35 쿵, 36 덩, 37 더, 38 덕, 39 기덕, 40 더러러러이고 약, 중, 강 세 층이 있습니다. 음표 길이와 상관없이 끝까지 울립니다.",
       "keyNames": { "35": "쿵", "36": "덩", "37": "더", "38": "덕", "39": "기덕", "40": "더러러러" },
       "fallback": "synth.drums"
     },
     "ajaeng": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/ajaeng.sfz",
-      "description": "아쟁 (국립국악원 「국악기 디지털 음원」, 말총활대, 공공누리 제1유형): 길게 그은 단음 Bb1~Eb4 (8~15초), 트레몰로 Eb3~G4, 술폰티첼로 C4~A4. 국악 음정을 음마다 A440 으로 맞췄다",
+      "description": "아쟁 (국립국악원 「국악기 디지털 음원」, 말총활대, 공공누리 제1유형): 길게 그은 단음 Bb1~Eb4(8~15초), 트레몰로 Eb3~G4, 술폰티첼로 C4~A4가 있습니다. 국악 음정을 음마다 A440에 맞췄습니다.",
       "articulations": {
         "sustain": {},
         "tremolo": { "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/ajaeng-tremolo.sfz" },
@@ -501,7 +501,7 @@
     "jing": {
       "type": "sfz",
       "file": "${MUSIC_RENDER_GUGAK:-../../external/gugak}/InitialDAW/jing.sfz",
-      "description": "징과 아쟁 효과음 (국립국악원 「국악기 디지털 음원」, 공공누리 제1유형): 46 징 강, 45 징 약 (기본 울림 Bb2 둘레, 14초에 걸쳐 사라진다), 60~62 아쟁 효과음. 끝까지 울린다",
+      "description": "징과 아쟁 효과음 (국립국악원 「국악기 디지털 음원」, 공공누리 제1유형): 46 징 강, 45 징 약, 60~62 아쟁 효과음이 있습니다. 징의 기본 울림은 Bb2 주변이고 14초에 걸쳐 사라집니다. 모두 끝까지 울립니다.",
       "keyNames": { "45": "징 약", "46": "징 강", "60": "아쟁 효과음 1", "61": "아쟁 효과음 2", "62": "아쟁 효과음 3" },
       "fallback": "synth.drums"
     },
@@ -536,7 +536,7 @@
         "cc1": "native",
         "cc11": "engine"
       },
-      "description": "Sonatina Symphonic Orchestra mixed chorus, aah (male G2-F#4, female G4-C6). 놓는 시간 0.8초(원래 1.25초보다 선율이 또렷하다). CC1 = SFZ 안의 다이내믹스, 벨로시티 = 공격 시간(127 이면 0.2초, 64 이면 0.51초)",
+      "description": "Sonatina Symphonic Orchestra mixed chorus, aah (male G2-F#4, female G4-C6). 릴리스 시간은 0.8초이고 원래 1.25초보다 선율이 또렷합니다. CC1은 SFZ 안의 다이내믹스입니다. 벨로시티는 어택 시간이며 127이면 0.2초, 64이면 0.51초입니다.",
       "fallback": "synth.pad",
       "sfzRegionOpcodes": "ampeg_release=0.8"
     },
@@ -547,7 +547,7 @@
         "cc1": "native",
         "cc11": "engine"
       },
-      "description": "Sonatina Symphonic Orchestra large chorus. 놓는 시간 0.8초(원래 1.25초보다 선율이 또렷하다). CC1 = SFZ 안의 다이내믹스, 벨로시티 = 공격 시간(127 이면 0.2초, 64 이면 0.51초)",
+      "description": "Sonatina Symphonic Orchestra large chorus. 릴리스 시간은 0.8초이고 원래 1.25초보다 선율이 또렷합니다. CC1은 SFZ 안의 다이내믹스입니다. 벨로시티는 어택 시간이며 127이면 0.2초, 64이면 0.51초입니다.",
       "fallback": "synth.pad",
       "sfzRegionOpcodes": "ampeg_release=0.8"
     },

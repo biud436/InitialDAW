@@ -17,7 +17,9 @@ constexpr const char* stepNames[] = { "C", "D", "E", "F", "G", "A", "B" };
 
 std::string num (int v) { return std::to_string (v); }
 
-// 소수 자리를 고정한 표기 (C 로캘)
+/**
+ * 소수 자릿수를 고정한 문자열(C 로캘)을 반환합니다.
+ */
 std::string fixed (double v, int places)
 {
     char buffer[64];
@@ -25,7 +27,11 @@ std::string fixed (double v, int places)
     return buffer;
 }
 
-// 가장 가까운 정수, 가운데는 짝수 쪽으로
+/**
+ * 가장 가까운 정수를 반환합니다.
+ *
+ * 정확히 가운데이면 짝수 쪽으로 반올림합니다.
+ */
 int nearestInt (double v) { return (int) std::nearbyint (v); }
 
 const char* accidentalName (int alter)
@@ -155,7 +161,11 @@ void addNote (XmlNode& measure, const NotatedEvent& e, int staff, int staffCount
     }
 }
 
-// 템포 숫자: 소수 셋째 자리까지, 끝의 0 과 점을 지운다
+/**
+ * 템포 숫자의 문자열을 반환합니다.
+ *
+ * 소수 셋째 자리까지 적고 끝의 0과 소수점을 제거합니다.
+ */
 std::string tempoText (double bpm)
 {
     auto s = fixed (bpm, 3);
@@ -237,7 +247,7 @@ std::string musicXml (const Score& score)
                         metronome.add ("per-minute", num (nearestInt (t.bpm)));
                     }
                     else
-                        type.add ("words");   // 재생 템포만 (보이는 기호 없음)
+                        type.add ("words");   // 재생 템포로만 사용하고 보이는 기호는 없습니다.
                     if (t.offset > 0)
                         d.add ("offset", num (t.offset));
                     d.add ("sound").set ("tempo", tempoText (t.bpm));

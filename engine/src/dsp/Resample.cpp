@@ -12,17 +12,21 @@ namespace
 constexpr double kPi = 3.14159265358979323846;
 }
 
-// 커널은 표로 만들어 두고 사이를 잇는다
+/**
+ * in을 리샘플해 out에 저장합니다.
+ *
+ * 커널은 미리 표로 계산해 두고 표의 값 사이를 보간합니다.
+ */
 void resample (const float* in, int64_t inFrames, double ratio, float* out, int64_t outFrames)
 {
     constexpr int taps = 16;
-    constexpr int steps = 1024;   // 입력 한 칸을 나눈 표의 칸
+    constexpr int steps = 1024;   // 입력 샘플 하나의 간격을 나눈 표의 칸 수입니다.
     const double cutoff = std::min (1.0, 1.0 / ratio);
     const int reach = (int) std::ceil (taps / cutoff);
     std::vector<float> table ((size_t) (reach * steps + 2));
     for (size_t i = 0; i < table.size(); ++i)
     {
-        const double x = (double) i / steps * cutoff;   // 중심에서의 거리 (차단 주파수로 줄인 칸)
+        const double x = (double) i / steps * cutoff;   // 차단 주파수의 비율로 줄인 중심으로부터의 거리입니다.
         if (x >= taps)
             continue;
         const double t = 0.5 + 0.5 * (x / taps);

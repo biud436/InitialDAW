@@ -47,7 +47,11 @@ double run (const std::string& json, juce::AudioBuffer<float> b)
     return steadyPeakDb (b);
 }
 
-// 정상 상태 RMS 의 비 (dB). 높은 주파수는 한 주기의 샘플이 적어 샘플 피크로는 진폭을 잴 수 없다.
+/**
+ * 정상 상태 RMS의 비(dB)를 반환합니다.
+ *
+ * 높은 주파수는 한 주기의 샘플이 적으므로 샘플 피크로는 진폭을 측정할 수 없습니다.
+ */
 double gainOf (const std::string& json, juce::AudioBuffer<float> b)
 {
     const int from = b.getNumSamples() / 2, count = b.getNumSamples() / 4;
@@ -62,9 +66,9 @@ double gainOf (const std::string& json, juce::AudioBuffer<float> b)
 TEST (eq_cuts_and_boosts)
 {
     const char* cut = R"({ "type": "eq", "lowCutHz": 1000, "lowCutSlope": 24 })";
-    CHECK (gainOf (cut, sine (100.0, 0.5)) < -70.0);                 // 24 dB/oct 로 3.3 옥타브 아래 (약 -80 dB)
+    CHECK (gainOf (cut, sine (100.0, 0.5)) < -70.0);                 // 24 dB/oct로 3.3 옥타브 아래(약 -80 dB)입니다.
     CHECK_NEAR (gainOf (cut, sine (8000.0, 0.5)), 0.0, 0.1);
-    CHECK_NEAR (gainOf (cut, sine (1000.0, 0.5)), -3.01, 0.1);       // 차단 주파수는 -3 dB
+    CHECK_NEAR (gainOf (cut, sine (1000.0, 0.5)), -3.01, 0.1);       // 차단 주파수는 -3 dB입니다.
     CHECK_NEAR (gainOf (R"({ "type": "eq", "bands": [ { "type": "peak", "freqHz": 1000, "gainDb": 6, "q": 1 } ] })", sine (1000.0, 0.25)), 6.0, 0.05);
     CHECK_NEAR (gainOf (R"({ "type": "eq", "bands": [ { "type": "highShelf", "freqHz": 3000, "gainDb": -9 } ] })", sine (16000.0, 0.25)), -9.0, 0.3);
     CHECK_NEAR (gainOf (R"({ "type": "eq", "bands": [ { "type": "lowShelf", "freqHz": 200, "gainDb": 4 } ] })", sine (40.0, 0.25, 2.0)), 4.0, 0.3);
@@ -73,9 +77,9 @@ TEST (eq_cuts_and_boosts)
 
 TEST (compressor_follows_its_static_curve)
 {
-    // -6 dBFS 사인, 문턱 -20, 비 4, 니 없음: 14 dB 넘침이 3.5 dB 로 → -16.5 dBFS
+    // -6 dBFS 사인, 문턱 -20, 비 4, 니 없음: 14 dB 넘침이 3.5 dB가 되어 -16.5 dBFS입니다.
     CHECK_NEAR (run (R"({ "type": "compressor", "thresholdDb": -20, "ratio": 4, "kneeDb": 0, "attackMs": 1, "releaseMs": 200 })", sine (1000.0, 0.5)), -16.5, 0.6);
-    // 문턱 아래는 그대로, makeup 은 더해진다
+    // 문턱 아래는 그대로이고 makeup은 더해집니다.
     CHECK_NEAR (run (R"({ "type": "compressor", "thresholdDb": -10, "ratio": 4, "kneeDb": 0, "makeupDb": 3 })", sine (1000.0, 0.1)), -20.0 + 3.0, 0.2);
 }
 
@@ -101,7 +105,7 @@ TEST (limiter_never_exceeds_its_ceiling_and_is_transparent_below)
     double maxDiff = 0.0;
     for (int i = 0; i < quiet.getNumSamples(); ++i)
         maxDiff = std::max (maxDiff, (double) std::abs (quiet.getSample (0, i) - original.getSample (0, i)));
-    CHECK (maxDiff < 1.0e-6);   // 지연을 되돌려 같은 자리에 같은 값
+    CHECK (maxDiff < 1.0e-6);   // 레이턴시를 보정하면 같은 위치에 같은 값이 있습니다.
 }
 
 TEST (convolution_matches_direct_convolution)
@@ -120,7 +124,7 @@ TEST (convolution_matches_direct_convolution)
     conv.prepare (ir, 256);
     std::vector<float> l (x.size() + 256), r (x.size() + 256), in (x.size() + 256, 0.0f);
     std::copy (x.begin(), x.end(), in.begin());
-    // 블록 크기를 들쭉날쭉하게 넣어도 같다
+    // 블록 크기를 불규칙하게 입력해도 같습니다.
     for (size_t pos = 0, k = 0; pos < in.size(); ++k)
     {
         const size_t n = std::min (in.size() - pos, (size_t) (37 + (k * 97) % 400));
@@ -151,7 +155,7 @@ TEST (generated_hall_decays_at_the_requested_rate)
     const auto other = generateHallImpulse (fs, 2.0, 0.0, 0.0, 1.0, 43);
     CHECK (ir.getSample (0, 5000) == again.getSample (0, 5000));
     CHECK (ir.getSample (0, 5000) != other.getSample (0, 5000));
-    // 슈뢰더 역적분으로 -5 dB 에서 -35 dB 까지의 기울기(T30)를 재고 60 dB 로 늘린다
+    // 슈뢰더 역적분으로 -5 dB에서 -35 dB까지의 기울기(T30)를 측정하고 60 dB로 환산합니다.
     std::vector<double> energy ((size_t) ir.getNumSamples(), 0.0);
     double acc = 0.0;
     for (int i = ir.getNumSamples() - 1; i >= 0; --i)
@@ -168,7 +172,7 @@ TEST (generated_hall_decays_at_the_requested_rate)
     };
     const double rt = (timeAt (-35.0) - timeAt (-5.0)) * 2.0;
     CHECK (rt > 1.5 && rt < 2.6);
-    // 쌓이는 확산음 + 초기 반사: 처음 5ms 는 거의 비어 있다
+    // 쌓이는 확산음과 초기 반사: 처음 5ms는 거의 비어 있습니다.
     CHECK (ir.getMagnitude (0, 0, 200) < ir.getMagnitude (0, 2400, 4800));
 }
 
@@ -177,14 +181,14 @@ TEST (reverb_keeps_the_dry_signal_in_place)
     auto dry = sine (330.0, 0.3, 0.5);
     const auto original = dry;
     auto chain = createEffectChain ({ spec (R"({ "type": "reverb", "mix": 0 })") }, mrtest::sourceDir(), fs, 512);
-    CHECK_EQ (chain.latencySamples(), 0);   // 첫 분할을 직접 계산해 지연이 없다
+    CHECK_EQ (chain.latencySamples(), 0);   // 첫 분할을 직접 계산하므로 레이턴시가 없습니다.
     processOffline (chain, dry, dry.getNumSamples(), 512);
     double maxDiff = 0.0;
     for (int i = 0; i < dry.getNumSamples(); ++i)
         maxDiff = std::max (maxDiff, (double) std::abs (dry.getSample (1, i) - original.getSample (1, i)));
     CHECK (maxDiff < 1.0e-7);
 
-    // 젖은 소리만: 임펄스 뒤 프리딜레이 동안 조용하고 그 뒤에 울린다
+    // 젖은 소리만 있으면 임펄스 뒤 프리딜레이 동안 조용하고 그 뒤에 울립니다.
     juce::AudioBuffer<float> impulse (2, 96000);
     impulse.clear();
     impulse.setSample (0, 0, 1.0f);
@@ -198,7 +202,7 @@ TEST (reverb_keeps_the_dry_signal_in_place)
 
 TEST (reverb_ir_file_is_resampled_delayed_and_shortened)
 {
-    // 44.1 kHz 의 평평한 IR (모두 1) 을 48 kHz 렌더에: 길이가 샘플레이트 비만큼, 프리딜레이만큼 앞이 비고, decaySeconds 에 -60 dB
+    // 44.1 kHz의 평평한 IR(모두 1)을 48 kHz 렌더링에 사용합니다. 길이는 샘플레이트 비만큼 바뀌고 프리딜레이만큼 앞이 비며 decaySeconds에서 -60 dB입니다.
     juce::AudioBuffer<float> file (1, 44100);
     for (int i = 0; i < file.getNumSamples(); ++i)
         file.setSample (0, i, 1.0f);
@@ -207,9 +211,9 @@ TEST (reverb_ir_file_is_resampled_delayed_and_shortened)
     const int pre = 480;
     CHECK_EQ (ir.getNumSamples(), pre + 48000);
     CHECK (ir.getMagnitude (0, 0, pre) == 0.0f);
-    CHECK (std::abs (ir.getSample (1, pre + 4800) - 1.0f * (float) std::exp (-6.907755 * 0.1 / 0.5)) < 0.01f);   // 0.1초에 -12 dB
-    CHECK (std::abs (20.0 * std::log10 (ir.getSample (0, pre + 24000)) + 60.0) < 0.5);                            // 0.5초에 -60 dB
-    // 적지 않으면 파일 그대로 (샘플레이트만 바꾼다)
+    CHECK (std::abs (ir.getSample (1, pre + 4800) - 1.0f * (float) std::exp (-6.907755 * 0.1 / 0.5)) < 0.01f);   // 0.1초에 -12 dB입니다.
+    CHECK (std::abs (20.0 * std::log10 (ir.getSample (0, pre + 24000)) + 60.0) < 0.5);                            // 0.5초에 -60 dB입니다.
+    // 적지 않으면 파일 그대로 사용하고 샘플레이트만 변환합니다.
     const auto plain = impulseFromFile (file, 48000.0, fs, juce::JSON::parse (R"({ "type": "reverb", "ir": "x.wav" })"));
     CHECK_EQ (plain.getNumSamples(), 44100);
     CHECK (plain.getSample (0, 0) == 1.0f && plain.getSample (1, 44099) == 1.0f);
@@ -222,7 +226,7 @@ juce::AudioBuffer<float> through (const std::string& json, juce::AudioBuffer<flo
     auto chain = createEffectChain ({ spec (json) }, mrtest::sourceDir(), fs, std::max (512, blockSize));
     if (latency)
         *latency = chain.latencySamples();
-    // 지연을 되돌리지 않고 블록마다 그대로 돌린다 (실시간과 같은 길)
+    // 레이턴시를 보정하지 않고 실시간과 같이 블록마다 그대로 처리합니다.
     for (int pos = 0, k = 0; pos < buffer.getNumSamples(); ++k)
     {
         const int n = std::min (buffer.getNumSamples() - pos, blockSize > 0 ? blockSize : 37 + (k * 97) % 400);
@@ -233,7 +237,11 @@ juce::AudioBuffer<float> through (const std::string& json, juce::AudioBuffer<flo
     return buffer;
 }
 
-// 영점 교차 (선형 보간) 로 [from, to) 의 주파수: 깨끗한 사인파에서 0.1 센트 안
+/**
+ * 영점 교차(선형 보간)로 [from, to)의 주파수를 측정합니다.
+ *
+ * 깨끗한 사인파에서 오차는 0.1 센트 안입니다.
+ */
 double crossingHz (const juce::AudioBuffer<float>& b, int from, int to)
 {
     const float* x = b.getReadPointer (0);
@@ -256,7 +264,7 @@ double crossingHz (const juce::AudioBuffer<float>& b, int from, int to)
 
 TEST (pitch_shift_moves_a_tone_and_reports_its_latency)
 {
-    // 반음과 센트로 옮긴 순음이 2 센트 안 (영점 교차로 잰다, 옮기지 않은 사인파는 0.1 센트 안으로 잰다)
+    // 반음과 센트로 이동한 순음이 2 센트 안입니다. 영점 교차로 측정하고 이동하지 않은 사인파는 0.1 센트 안으로 측정됩니다.
     const double cases[][3] = { { 220, 7, 0 }, { 440, -11, -50 }, { 220, 7, 30 }, { 880, -24, 0 }, { 110, 12, 0 }, { 196, -7, 0 } };
     int latency = 0;
     for (const auto& c : cases)
@@ -271,7 +279,7 @@ TEST (pitch_shift_moves_a_tone_and_reports_its_latency)
     std::printf ("    latency %d samples (%.0f ms)\n", latency, latency * 1000.0 / fs);
     CHECK (latency > 1000 && latency < 0.3 * fs);
     CHECK (std::abs (1200.0 * std::log2 (crossingHz (sine (329.63, 0.3, 2.0), 4800, (int) (1.9 * fs)) / 329.63)) < 0.1);
-    // 섞기 0 은 지연만큼 늦춘 원음이다
+    // mix 0은 레이턴시만큼 늦춘 원음입니다.
     Random rng (5);
     juce::AudioBuffer<float> noise (2, 30000);
     for (int ch = 0; ch < 2; ++ch)
@@ -287,7 +295,7 @@ TEST (pitch_shift_moves_a_tone_and_reports_its_latency)
 
 TEST (pitch_shift_is_the_same_for_any_block_size)
 {
-    // 실시간의 블록 크기와 오프라인의 블록 크기가 달라도 같은 소리 (늘 64 샘플 조각으로 넘긴다). 중간의 무음 구간도 지난다
+    // 실시간의 블록 크기와 오프라인의 블록 크기가 달라도 늘 64 샘플 조각으로 넘기므로 소리가 같습니다. 중간의 무음 범위도 지납니다.
     auto input = sine (330.0, 0.3, 3.0);
     for (int i = (int) (1.0 * fs); i < (int) (1.8 * fs); ++i)
         for (int ch = 0; ch < 2; ++ch)
@@ -308,7 +316,7 @@ TEST (pitch_shift_is_the_same_for_any_block_size)
 
 TEST (stereo_folds_the_lows_to_mono_and_flips_channels)
 {
-    // 왼쪽에만 60 Hz 와 5 kHz: 150 Hz 아래를 모노로 하면 60 Hz 의 좌우 차이가 -60 dB 아래, 5 kHz 는 왼쪽에 남는다
+    // 왼쪽에만 60 Hz와 5 kHz가 있습니다. 150 Hz 아래를 모노로 만들면 60 Hz의 좌우 차이가 -60 dB 아래이고 5 kHz는 왼쪽에 남습니다.
     auto make = [] (double freq)
     {
         juce::AudioBuffer<float> b (2, (int) fs);
@@ -327,10 +335,10 @@ TEST (stereo_folds_the_lows_to_mono_and_flips_channels)
     const double sideDb = 20.0 * std::log10 (std::sqrt (side / 24000.0) / before + 1.0e-12);
     std::printf ("    60 Hz side after mono below 150 Hz: %.1f dB\n", sideDb);
     CHECK (sideDb < -60.0);
-    CHECK (std::abs (20.0 * std::log10 (low.getRMSLevel (0, 24000, 24000) / before) + 6.02) < 0.3);   // 가운데로 모여 한쪽에 절반
+    CHECK (std::abs (20.0 * std::log10 (low.getRMSLevel (0, 24000, 24000) / before) + 6.02) < 0.3);   // 가운데로 모여 한쪽에 절반이 남습니다.
     auto high = through (mono, make (5000.0), 512);
     CHECK (high.getRMSLevel (1, 24000, 24000) < 0.02f * high.getRMSLevel (0, 24000, 24000));
-    // 위상 뒤집기와 좌우 바꾸기
+    // 위상 반전과 좌우 교체를 확인합니다.
     auto flip = through (R"({ "type": "stereo", "invertLeft": 1, "swap": 1 })", make (440.0), 512);
     const auto ref = make (440.0);
     CHECK (flip.getMagnitude (0, 0, flip.getNumSamples()) < 1.0e-7f);
@@ -357,7 +365,7 @@ TEST (effect_specs_are_validated)
 
 TEST (stereo_effect_places_and_narrows_the_image)
 {
-    // 왼쪽만 있는 소리와 오른쪽만 있는 소리를 섞은 넓은 상
+    // 왼쪽만 있는 소리와 오른쪽만 있는 소리를 섞은 넓은 스테레오 이미지입니다.
     juce::AudioBuffer<float> wide (2, 4800);
     for (int i = 0; i < 4800; ++i)
     {
@@ -370,18 +378,18 @@ TEST (stereo_effect_places_and_narrows_the_image)
         processOffline (chain, b, b.getNumSamples(), 512);
         return b;
     };
-    // 폭 1, 가운데: 그대로
+    // 폭 1, 가운데: 그대로입니다.
     auto same = process (R"({ "type": "stereo", "width": 1, "pan": 0 })", wide);
     CHECK_NEAR (same.getSample (0, 1234), wide.getSample (0, 1234), 1e-6);
     CHECK_NEAR (same.getSample (1, 1234), wide.getSample (1, 1234), 1e-6);
-    // 폭 0: 모노가 된다 (두 채널이 같다)
+    // 폭 0: 두 채널이 같은 모노가 됩니다.
     auto mono = process (R"({ "type": "stereo", "width": 0, "pan": 0 })", wide);
     CHECK_NEAR (mono.getSample (0, 777), mono.getSample (1, 777), 1e-6);
-    // 폭 0, 왼쪽 끝: 오른쪽이 꺼지고 왼쪽에 등전력으로 모인다
+    // 폭 0, 왼쪽 끝: 오른쪽이 꺼지고 왼쪽에 등전력으로 모입니다.
     auto left = process (R"({ "type": "stereo", "width": 0, "pan": -1 })", wide);
     CHECK (left.getMagnitude (1, 0, 4800) < 1.0e-6f);
     CHECK_NEAR (left.getSample (0, 777), std::sqrt (2.0) * 0.5 * (wide.getSample (0, 777) + wide.getSample (1, 777)), 1e-5);
-    // 밸런스와 달리 오른쪽에만 있던 소리(0.031 rad 사인)가 왼쪽으로 옮겨 온다: 진폭 0.4 * sqrt(2) / 2
+    // 밸런스와 달리 오른쪽에만 있던 소리(0.031 rad 사인)가 왼쪽으로 이동하고 진폭은 0.4 * sqrt(2) / 2입니다.
     double proj = 0.0;
     for (int i = 0; i < 4800; ++i)
         proj += left.getSample (0, i) * std::sin (i * 0.031);
@@ -390,7 +398,7 @@ TEST (stereo_effect_places_and_narrows_the_image)
 
 TEST (true_peak_sees_between_samples)
 {
-    // fs/4 의 사인을 45도 어긋나게 찍으면 샘플은 진폭의 0.707 에만 놓인다
+    // fs/4의 사인을 45도 어긋나게 샘플링하면 샘플은 진폭의 0.707에만 놓입니다.
     juce::AudioBuffer<float> b (1, 4800);
     for (int i = 0; i < 4800; ++i)
         b.setSample (0, i, (float) (0.5 * std::sin (2.0 * 3.141592653589793 * 0.25 * i + 3.141592653589793 / 4.0)));
@@ -425,7 +433,7 @@ TEST (mastering_reaches_the_target_loudness)
     CHECK (report.stats.peakDb <= -1.0 + 1.0e-4);
     CHECK (report.normalisation.applied && report.normalisation.limited);
     CHECK (report.normalisation.passes >= 1);
-    // 버스 스템에는 음이 끝난 뒤에도 잔향이 남는다
+    // 버스 스템에는 음표가 끝난 뒤에도 잔향이 남습니다.
     const auto hall = readAudioFile (o.stemsDir->getChildFile ("bus-hall.wav"));
     CHECK (hall.buffer.getMagnitude (0, (int) (5.2 * fs), (int) (0.5 * fs)) > 1.0e-4f);
 }
@@ -466,7 +474,7 @@ juce::AudioBuffer<float> noise (uint64_t seed, int samples, float amplitude = 0.
     juce::AudioBuffer<float> b (2, samples);
     for (int i = 0; i < samples; ++i)
     {
-        // 소리와 쉼이 번갈아 나와 꼬리와 회복도 지난다
+        // 소리와 쉼이 번갈아 나오므로 꼬리와 회복도 지납니다.
         const float gate = (i / 9000) % 2 == 0 ? 1.0f : 0.0f;
         b.setSample (0, i, (float) rng.gaussian() * amplitude * gate);
         b.setSample (1, i, (float) rng.gaussian() * amplitude * 0.6f * gate);
@@ -474,7 +482,11 @@ juce::AudioBuffer<float> noise (uint64_t seed, int samples, float amplitude = 0.
     return b;
 }
 
-// 블록 단위로 체인을 지난다 (지연을 되돌리지 않는다, 실시간과 같다)
+/**
+ * 블록 단위로 체인을 처리합니다.
+ *
+ * 실시간과 같이 레이턴시를 보정하지 않습니다.
+ */
 void processBlocks (EffectChain& chain, juce::AudioBuffer<float>& b, int from, int to, int block = 512)
 {
     juce::AudioBuffer<float> work (2, block);
@@ -530,7 +542,7 @@ TEST (effect_defaults_come_from_the_parameter_table)
     {
         const auto& params = effectParameters (type);
         REQUIRE (! params.empty());
-        // 빈 객체와 기본값을 모두 쓴 객체가 같은 소리를 낸다 (선택적 매개변수는 빼고)
+        // 빈 객체와 기본값을 모두 적은 객체가 같은 소리를 냅니다. 선택적 파라미터는 제외합니다.
         auto* full = new juce::DynamicObject();
         full->setProperty ("type", juce::String (type));
         for (const auto& p : params)
@@ -562,7 +574,7 @@ TEST (effect_defaults_come_from_the_parameter_table)
 
 TEST (continuing_a_chain_with_the_same_parameters_changes_nothing)
 {
-    // 처리 도중 같은 매개변수로 새로 만든 사슬로 바꿔 끼워도 출력이 한 샘플도 달라지지 않는다 (상태를 그대로 이어받는다)
+    // 처리 도중 같은 파라미터로 새로 생성한 체인으로 교체해도 상태를 그대로 이어받으므로 출력이 한 샘플도 달라지지 않습니다.
     for (const char* json : everyEffect)
     {
         const auto input = noise (11, 48000);
@@ -584,7 +596,7 @@ TEST (continuing_a_chain_with_the_same_parameters_changes_nothing)
 
 TEST (continuing_a_reverb_with_a_new_decay_keeps_the_tail)
 {
-    // 짧은 소리 뒤에 잔향의 길이를 바꾼다: 이어받은 사슬은 지난 소리의 꼬리를 새 길이로 낸다 (처음부터 새 길이로 처리한 것과 거의 같다)
+    // 짧은 소리 뒤에 잔향의 길이를 변경합니다. 상태를 이어받은 체인은 지난 소리의 꼬리를 새 길이로 내고 처음부터 새 길이로 처리한 것과 거의 같습니다.
     juce::AudioBuffer<float> input (2, 96000);
     input.clear();
     Random rng (4);
@@ -604,7 +616,7 @@ TEST (continuing_a_reverb_with_a_new_decay_keeps_the_tail)
     auto b = createEffectChain ({ spec (longHall) }, mrtest::sourceDir(), fs, 512);
     b.continueFrom (a);
     processBlocks (b, continued, 24576, continued.getNumSamples());
-    auto c = createEffectChain ({ spec (longHall) }, mrtest::sourceDir(), fs, 512);   // 잇지 않으면 꼬리가 끊긴다
+    auto c = createEffectChain ({ spec (longHall) }, mrtest::sourceDir(), fs, 512);   // 상태를 이어받지 않으면 꼬리가 끊깁니다.
     processBlocks (c, cut, 24576, cut.getNumSamples());
 
     const int from = 24576 + 2048 + 9600, count = 24000;
@@ -637,10 +649,10 @@ TEST (bypassed_effects_pass_the_signal_with_their_latency)
         for (int i = latency; i < out.getNumSamples(); ++i)
             maxDiff = std::max (maxDiff, (double) std::abs (out.getSample (ch, i) - input.getSample (ch, i - latency)));
     CHECK_EQ (maxDiff, 0.0);
-    // 우회한 리미터는 끝의 리미터로 떼어 내지 않는다 (목표 LUFS 맞추기가 그것을 쓰지 않는다)
+    // 바이패스한 리미터는 끝의 리미터로 분리하지 않습니다. 목표 LUFS 맞추기가 그 리미터를 사용하지 않습니다.
     CHECK (bypassed.takeTrailingLimiter() == nullptr);
 
-    // 파서가 bypass 를 읽는다
+    // 파서가 bypass를 읽습니다.
     auto r = mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "A", "instrument": "synth.sine",
         "effects": [ { "type": "eq", "highCutHz": 2000, "bypass": true } ], "notes": [] } ] })");
     REQUIRE (r.composition.has_value());
@@ -665,7 +677,11 @@ TEST (eq_response_matches_the_processed_signal)
 namespace
 {
 
-// 효과 하나를 만들어 곡의 at 샘플에서 (held 이면 그 자리에 멈춘 채) 블록 하나를 지나게 한다
+/**
+ * 효과 하나를 생성해 곡의 at 샘플에서 블록 하나를 처리합니다.
+ *
+ * held이면 그 위치에 멈춘 채 처리합니다.
+ */
 juce::AudioBuffer<float> runAt (const std::string& json, juce::AudioBuffer<float> b, int64_t at, bool held = false)
 {
     const TempoMap tempo (std::vector<TempoPoint> { { 0.0, 120.0, false } });
@@ -697,18 +713,18 @@ int peakIndex (const juce::AudioBuffer<float>& b, int ch, int from = 1)
 
 TEST (chorus_and_flanger_sweep_their_delay_with_the_song_position)
 {
-    // 멈춘 자리의 LFO 위상으로 지연이 정해진다: 위상 0 은 delayMs, 반 주기는 delayMs + depthMs. 오른쪽은 phaseDeg 만큼 앞선다
+    // 멈춘 위치의 LFO 위상으로 딜레이 시간이 결정됩니다. 위상 0은 delayMs, 반 주기는 delayMs + depthMs이고 오른쪽은 phaseDeg만큼 앞섭니다.
     const std::string chorus = R"({ "type": "chorus", "rateHz": 1, "depthMs": 4, "delayMs": 10, "mix": 1, "phaseDeg": 180 })";
     const auto atZero = runAt (chorus, impulse (2048), 0, true);
     CHECK_EQ (peakIndex (atZero, 0), 480);        // 10 ms
-    CHECK_EQ (peakIndex (atZero, 1), 480 + 192);  // 오른쪽은 반 주기 앞: 14 ms
-    const auto atHalf = runAt (chorus, impulse (2048), 24000, true);   // 0.5초 = 반 주기
+    CHECK_EQ (peakIndex (atZero, 1), 480 + 192);  // 오른쪽은 반 주기 앞인 14 ms입니다.
+    const auto atHalf = runAt (chorus, impulse (2048), 24000, true);   // 0.5초는 반 주기입니다.
     CHECK_EQ (peakIndex (atHalf, 0), 672);
     CHECK_EQ (peakIndex (atHalf, 1), 480);
-    // 박에 맞춘 플랜저: 120 BPM 에서 rateBeats 2 는 1초, 0.25초(위상 1/4)에서 지연은 1 + 2 * 0.5 = 2 ms
+    // 박에 맞춘 플랜저: 120 BPM에서 rateBeats 2는 1초이고 0.25초(위상 1/4)에서 딜레이 시간은 1 + 2 * 0.5 = 2 ms입니다.
     const auto beat = runAt (R"({ "type": "flanger", "rateBeats": 2, "depthMs": 2, "delayMs": 1, "feedback": 0, "mix": 1 })", impulse (512), 12000, true);
     CHECK_EQ (peakIndex (beat, 0), 96);
-    // 되먹임이 있으면 같은 간격으로 메아리가 이어진다
+    // 피드백이 있으면 같은 간격으로 반복음이 이어집니다.
     const auto fed = runAt (R"({ "type": "flanger", "rateHz": 0.5, "depthMs": 0, "delayMs": 5, "feedback": 0.5, "mix": 1 })", impulse (2048), 0, true);
     CHECK_NEAR (fed.getSample (0, 240), 1.0, 1.0e-3);
     CHECK_NEAR (fed.getSample (0, 480), 0.5, 1.0e-3);
@@ -717,7 +733,7 @@ TEST (chorus_and_flanger_sweep_their_delay_with_the_song_position)
 
 TEST (phaser_cancels_its_corner_frequency)
 {
-    // 2단 전역 통과는 꺾임 주파수에서 위상이 반 바퀴라 원음과 반씩 섞으면 지워진다. 위상 0 의 꺾임 주파수는 lowHz
+    // 2단 올패스는 꺾임 주파수에서 위상이 반 바퀴이므로 원음과 절반씩 섞으면 상쇄됩니다. 위상 0의 꺾임 주파수는 lowHz입니다.
     const std::string json = R"({ "type": "phaser", "rateHz": 0.1, "lowHz": 600, "highHz": 4000, "stages": 2, "feedback": 0, "mix": 0.5 })";
     auto level = [&] (double freq)
     {
@@ -729,7 +745,7 @@ TEST (phaser_cancels_its_corner_frequency)
     std::printf ("    phaser: 600 Hz %.1f dB, 5 kHz %.1f dB, 60 Hz %.1f dB\n", notch, away, low);
     CHECK (notch < -40.0);
     CHECK (away > -6.0 && low > -1.0);
-    // 위상이 반 주기면 꺾임 주파수가 highHz 로 옮겨 600 Hz 는 지워지지 않는다
+    // 위상이 반 주기이면 꺾임 주파수가 highHz로 이동하므로 600 Hz는 상쇄되지 않습니다.
     const auto in = sine (4000.0, 0.5, 0.5);
     const auto moved = runAt (json, in, (int64_t) (5.0 * fs), true);
     CHECK (gainToDb (moved.getRMSLevel (0, 12000, 12000) / in.getRMSLevel (0, 12000, 12000)) < -40.0);
@@ -737,7 +753,7 @@ TEST (phaser_cancels_its_corner_frequency)
 
 TEST (tremolo_depends_only_on_the_song_position)
 {
-    // 오토팬 (180도): 사인 모양이면 두 채널 게인의 합이 늘 2 - depth
+    // 오토팬(180도): 사인 모양이면 두 채널 게인의 합이 늘 2 - depth입니다.
     juce::AudioBuffer<float> ones (2, 48000);
     for (int ch = 0; ch < 2; ++ch)
         juce::FloatVectorOperations::fill (ones.getWritePointer (ch), 1.0f, ones.getNumSamples());
@@ -753,8 +769,8 @@ TEST (tremolo_depends_only_on_the_song_position)
     }
     CHECK (sumError < 1.0e-4);
     CHECK (minLeft < 1.0e-4);
-    CHECK_NEAR (panned.getSample (0, 8000), 0.0, 1.0e-4);   // 1/6 초 = 반 주기에서 왼쪽이 0
-    // 곡 위치만의 함수: 다른 자리에서 시작해도, 블록 크기가 달라도 같은 샘플
+    CHECK_NEAR (panned.getSample (0, 8000), 0.0, 1.0e-4);   // 반 주기인 1/6초에서 왼쪽이 0입니다.
+    // 곡 위치만의 함수이므로 다른 위치에서 시작해도, 블록 크기가 달라도 같은 샘플입니다.
     const std::string beats = R"({ "type": "tremolo", "rateBeats": 0.75, "depth": 0.6, "shape": "triangle" })";
     const auto input = noise (5, 48000);
     auto whole = input, late = input;
@@ -767,13 +783,13 @@ TEST (tremolo_depends_only_on_the_song_position)
         for (int i = 7777; i < input.getNumSamples(); ++i)
             diff = std::max (diff, (double) std::abs (whole.getSample (ch, i) - late.getSample (ch, i)));
     CHECK_EQ (diff, 0.0);
-    // 120 BPM 에서 0.75 박 = 0.375초 주기의 반에서 가장 작다 (1 - 0.6)
+    // 120 BPM에서 0.75박(0.375초) 주기의 절반에서 가장 작은 값 1 - 0.6이 됩니다.
     CHECK_NEAR (runAt (beats, ones, 9000, true).getSample (0, 0), 0.4, 1.0e-6);
 }
 
 TEST (gate_closes_below_its_threshold)
 {
-    // -20 dBFS 의 소리 0.5초 뒤 -60 dBFS 의 잡음: 문턱 -40 이면 소리는 지나고 잡음은 rangeDb 만큼 내려간다
+    // -20 dBFS의 소리 0.5초 뒤에 -60 dBFS의 노이즈가 이어집니다. 문턱이 -40이면 소리는 통과하고 노이즈는 rangeDb만큼 내려갑니다.
     juce::AudioBuffer<float> b (2, 48000);
     Random rng (9);
     for (int i = 0; i < 48000; ++i)
@@ -791,14 +807,16 @@ TEST (gate_closes_below_its_threshold)
     std::printf ("    gate: open %.2f dB, closed %.1f dB\n", open, closed);
     CHECK (open > -0.05);
     CHECK (closed < -75.0);
-    // 문턱 아래로 내려간 뒤 hold 동안은 열려 있다 (잡음이 시작한 뒤 10 ms 는 거의 그대로)
+    // 문턱 아래로 내려간 뒤 hold 동안은 열려 있으므로 노이즈가 시작한 뒤 10 ms는 거의 그대로입니다.
     const double held = gainToDb (b.getRMSLevel (0, 24000 + 240, 240) / in.getRMSLevel (0, 24000 + 240, 240));
     CHECK (held > -1.0);
 }
 
 namespace
 {
-// 사인파의 크기 (괴르첼): 그 주파수 성분의 진폭
+/**
+ * 괴르첼 알고리즘으로 hz 주파수 성분의 진폭을 측정합니다.
+ */
 double toneLevel (const juce::AudioBuffer<float>& b, double hz, int from, int count)
 {
     const double w = 2.0 * 3.141592653589793 * hz / fs, c = 2.0 * std::cos (w);
@@ -812,7 +830,12 @@ double toneLevel (const juce::AudioBuffer<float>& b, double hz, int from, int co
     return 2.0 * std::sqrt (std::max (0.0, s1 * s1 + s2 * s2 - c * s1 * s2)) / count;
 }
 
-juce::AudioBuffer<float> tones (std::initializer_list<std::pair<double, double>> parts, int n)   // (Hz, 진폭)
+/**
+ * 사인파를 합친 버퍼를 생성합니다.
+ *
+ * parts는 (Hz, 진폭) 쌍입니다.
+ */
+juce::AudioBuffer<float> tones (std::initializer_list<std::pair<double, double>> parts, int n)
 {
     juce::AudioBuffer<float> b (2, n);
     for (int i = 0; i < n; ++i)
@@ -836,7 +859,7 @@ juce::AudioBuffer<float> processed (const std::string& json, juce::AudioBuffer<f
 
 TEST (multiband_splits_flat_and_compresses_each_band)
 {
-    // 압축하지 않으면 크기가 평평하다 (올패스)
+    // 압축하지 않으면 올패스이므로 크기가 평평합니다.
     double worst = 0.0;
     for (const double hz : { 40.0, 120.0, 200.0, 700.0, 2500.0, 6000.0, 15000.0 })
     {
@@ -846,7 +869,7 @@ TEST (multiband_splits_flat_and_compresses_each_band)
     }
     std::printf ("    multiband neutral: worst %.3f dB\n", worst);
     CHECK (worst < 0.05);
-    // 큰 80 Hz 와 작은 10 kHz: 낮은 대역만 누른다. 높은 대역의 게인은 그 대역만 올린다
+    // 큰 80 Hz와 작은 10 kHz: 낮은 대역만 압축하고 높은 대역의 게인은 그 대역만 올립니다.
     const auto mix = tones ({ { 80.0, 0.5 }, { 10000.0, 0.03 } }, 48000);
     const auto pressed = processed (R"({ "type": "multiband", "lowThresholdDb": -30, "lowRatio": 4, "midRatio": 1, "highRatio": 1, "highGainDb": 6 })", mix);
     const double low = gainToDb (toneLevel (pressed, 80.0, 24000, 24000) / toneLevel (mix, 80.0, 24000, 24000));
@@ -861,7 +884,7 @@ TEST (multiband_splits_flat_and_compresses_each_band)
 
 TEST (transient_shaper_changes_attacks_and_tails)
 {
-    // 북 같은 소리: 잡음이 바로 차올라 50 ms 로 잦아든다 (0.4초마다)
+    // 북 같은 소리: 0.4초마다 노이즈가 바로 차올라 50 ms에 걸쳐 잦아듭니다.
     juce::AudioBuffer<float> hit (2, 48000);
     Random rng (21);
     for (int i = 0; i < 48000; ++i)
@@ -884,7 +907,7 @@ TEST (transient_shaper_changes_attacks_and_tails)
     CHECK (std::abs (gainIn (punch, 0.12, 0.25)) < 1.0);
     CHECK (gainIn (dry, 0.12, 0.25) < -6.0);
     CHECK (std::abs (gainIn (dry, 0.0, 0.005)) < 1.5);
-    // 고른 소리는 그대로
+    // 고른 소리는 그대로입니다.
     const auto steady = tones ({ { 300.0, 0.3 } }, 48000);
     CHECK (std::abs (gainToDb (toneLevel (processed (R"({ "type": "transient", "attackDb": 12, "sustainDb": -12 })", steady), 300.0, 24000, 24000)
                                / toneLevel (steady, 300.0, 24000, 24000))) < 0.1);

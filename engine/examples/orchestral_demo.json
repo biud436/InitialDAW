@@ -1,7 +1,7 @@
 {
  "$schema": "../schemas/composition.schema.json",
  "title": "Orchestral demo",
- "comment": "tools/promo/compose_strings.py 가 만든 홍보 영상 음악의 64초판을 예제로 둔다. VSCO 2 CE 현악, 피아노, 하프, 팀파니 (샘플이 없으면 내장 신스로 대신한다). 휴머나이즈, 레가토, CC1 다이내믹스, 홀 버스 리버브, 목표 LUFS 를 모두 쓴다.",
+ "comment": "tools/promo/compose_strings.py가 생성한 홍보 영상 음악의 64초판을 예제로 둡니다. 편성은 VSCO 2 CE 현악, 피아노, 하프, 팀파니이고 샘플이 없으면 내장 신스로 대체합니다. 휴머나이즈, 레가토, CC1 다이내믹스, 홀 버스 리버브, 목표 LUFS를 모두 사용합니다.",
  "tempo": 60,
  "timeSignature": [
   4,

@@ -10,7 +10,12 @@ namespace mr
 
 namespace
 {
-constexpr int frameOrder = 13;   // 8192 (5.9 Hz 칸이라 30, 60, 120 Hz 경계를 가른다)
+/**
+ * 대역 측정 프레임의 차수(8192 샘플)
+ *
+ * bin이 5.9 Hz이므로 30, 60, 120 Hz 경계를 구분합니다.
+ */
+constexpr int frameOrder = 13;
 } // namespace
 
 double powerDb (double power)
@@ -104,7 +109,7 @@ void StemMeter::flushFrame()
         }
         if (total <= 0.0)
             continue;
-        for (int b = 0; b < measureBandCount; ++b)    // 창을 씌운 스펙트럼의 몫으로 시간 영역의 에너지를 나눈다
+        for (int b = 0; b < measureBandCount; ++b)    // 창을 씌운 스펙트럼의 비율로 시간 영역의 에너지를 나눕니다.
             energy[(size_t) b] += 0.5 * timeEnergy * bins[(size_t) b] / total;
     }
     frameCentre_.push_back (written_ - n + n / 2);

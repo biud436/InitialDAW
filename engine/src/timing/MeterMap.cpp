@@ -21,11 +21,11 @@ MeterMap::MeterMap (int beatsPerBar, int beatUnit, const std::vector<MeterChange
         if (c.beat <= segments_.back().startBeat + epsilon)
         {
             if (c.beat <= epsilon && segments_.size() == 1)
-                segments_.back() = { 0.0, 0, std::max (1, c.beatsPerBar), std::max (1, c.beatUnit) };   // 0 박의 바꾸기는 처음 박자
+                segments_.back() = { 0.0, 0, std::max (1, c.beatsPerBar), std::max (1, c.beatUnit) };   // 0박의 박자 변경은 처음 박자로 사용합니다.
             continue;
         }
         const auto& last = segments_.back();
-        // 앞 박자의 마디 줄에 맞춘다 (검사를 지나지 않은 곡도 지도는 만든다)
+        // 앞 박자의 마디선에 맞춥니다. 검사를 통과하지 않은 곡도 맵은 생성합니다.
         const int bars = (int) std::llround ((c.beat - last.startBeat) / last.barBeats());
         const double start = last.startBeat + bars * last.barBeats();
         if (start <= last.startBeat + epsilon)

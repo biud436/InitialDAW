@@ -21,13 +21,15 @@ struct Fft::Setup
 
 namespace
 {
-// 실수와 허수가 번갈아 놓인 버퍼를 vDSP 의 나뉜 복소수로 본다 (간격 2)
+/**
+ * 실수와 허수가 번갈아 놓인 버퍼를 vDSP의 분리 복소수로 간주합니다(간격 2).
+ */
 DSPSplitComplex interleaved (float* data) noexcept { return { data, data + 1 }; }
 } // namespace
 
 Fft::Fft (int order) : order_ (order), size_ (1 << order), setup_ (std::make_unique<Setup>())
 {
-    // 기수 5 설정은 기수 2 표도 함께 만든다 (이전 엔진과 같은 설정)
+    // 기수 5 설정은 기수 2 표도 함께 생성합니다. 이전 엔진과 같은 설정입니다.
     setup_->handle = vDSP_create_fftsetup ((vDSP_Length) order, kFFTRadix5);
 }
 
@@ -44,7 +46,7 @@ void Fft::forwardReal (float* data, bool ignoreNegative) const noexcept
     const float half = 0.5f;
     vDSP_vsmul (data, 1, &half, data, 1, n * 2);
 
-    // vDSP 는 나이퀴스트의 실수부를 0 번 칸의 허수부에 둔다. 제자리로 옮긴다.
+    // vDSP는 나이퀴스트의 실수부를 0번 bin의 허수부에 둡니다. 이 값을 제자리로 이동합니다.
     auto* bins = reinterpret_cast<std::complex<float>*> (data);
     const int middle = size_ / 2;
     bins[middle] = { bins[0].imag(), 0.0f };
@@ -81,7 +83,7 @@ void Fft::forwardMagnitudes (float* data, bool ignoreNegative) const noexcept
 
 void convolve (const float* line, const float* taps, int numTaps, float* out, int count) noexcept
 {
-    // vDSP_conv 는 상관이라 탭을 끝에서 거꾸로 읽게 한다 (간격 -1)
+    // vDSP_conv는 상관을 계산하므로 탭을 끝에서부터 거꾸로 읽습니다(간격 -1).
     vDSP_conv (line, 1, taps + numTaps - 1, -1, out, 1, (vDSP_Length) count, (vDSP_Length) numTaps);
 }
 

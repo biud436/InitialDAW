@@ -1,4 +1,9 @@
-// 영상 파일의 AVFoundation 구현 (ARC). 동기 API 를 쓰고, 기다림은 세마포어로 한다 (런 루프가 필요 없다).
+/**
+ * 영상 파일 기능의 AVFoundation 구현(ARC)입니다.
+ *
+ * 동기 API를 사용하고 대기는 세마포어로 처리합니다.
+ * 그래서 런 루프가 필요 없습니다.
+ */
 #include "media/Video.h"
 
 #import <AVFoundation/AVFoundation.h>
@@ -83,7 +88,11 @@ FrameRate rateOf (AVAssetTrack* track)
     return frameRateFromFps (track.nominalFrameRate);
 }
 
-// preferredTransform 의 사분 회전 (0..3) 과 보이는 크기
+/**
+ * preferredTransform의 90도 회전 횟수(0..3)를 반환합니다.
+ *
+ * 화면에 보이는 크기를 계산할 때 사용합니다.
+ */
 int quarterTurns (CGAffineTransform t)
 {
     const double angle = std::atan2 (t.b, t.a);
@@ -121,7 +130,11 @@ VideoInfo infoOf (AVURLAsset* asset)
     return info;
 }
 
-// 줄인 크기 (비율을 지키고 키우지 않는다)
+/**
+ * 최대 크기 안으로 줄인 크기를 반환합니다.
+ *
+ * 비율을 유지하고 원래 크기보다 키우지 않습니다.
+ */
 std::pair<int, int> fitted (int width, int height, int maxWidth, int maxHeight)
 {
     double scale = 1.0;
@@ -135,7 +148,9 @@ std::pair<int, int> fitted (int width, int height, int maxWidth, int maxHeight)
 constexpr uint32_t rgbaInfo = (uint32_t) kCGImageAlphaPremultipliedLast | (uint32_t) kCGBitmapByteOrder32Big;
 constexpr uint32_t bgraInfo = (uint32_t) kCGImageAlphaPremultipliedFirst | (uint32_t) kCGBitmapByteOrder32Little;
 
-// CGImage 를 RGBA 로 (크기는 그대로)
+/**
+ * CGImage를 같은 크기의 RGBA 그림으로 변환합니다.
+ */
 VideoImage imageFromCG (CGImageRef cg, double seconds)
 {
     VideoImage image;
@@ -155,7 +170,9 @@ VideoImage imageFromCG (CGImageRef cg, double seconds)
     return image;
 }
 
-// BGRA 픽셀 버퍼를 width x height 의 RGBA 로 줄인다
+/**
+ * BGRA 픽셀 버퍼를 width x height 크기의 RGBA로 줄입니다.
+ */
 std::vector<uint8_t> scaledFromPixelBuffer (CVPixelBufferRef pixels, int width, int height)
 {
     std::vector<uint8_t> out ((size_t) width * (size_t) height * 4, 0);
@@ -186,7 +203,11 @@ std::vector<uint8_t> scaledFromPixelBuffer (CVPixelBufferRef pixels, int width, 
     return out;
 }
 
-// 영상 좌표(왼쪽 위 원점)의 그림을 preferredTransform 대로 돌린다 (사분 회전과 뒤집기만)
+/**
+ * 영상 좌표(왼쪽 위 원점)의 그림을 preferredTransform에 따라 회전합니다.
+ *
+ * 90도 단위 회전과 뒤집기만 처리합니다.
+ */
 VideoImage oriented (std::vector<uint8_t> pixels, int width, int height, CGAffineTransform t, double seconds)
 {
     VideoImage image;
@@ -205,7 +226,7 @@ VideoImage oriented (std::vector<uint8_t> pixels, int width, int height, CGAffin
     image.width = sideways ? height : width;
     image.height = sideways ? width : height;
     image.rgba.assign (pixels.size(), 0);
-    // 픽셀 가운데를 옮기고 가장 작은 모서리를 0 으로
+    // 픽셀 가운데를 변환하고 가장 작은 모서리를 0으로 맞춥니다.
     const double cornersX[4] = { 0.0, (double) width, 0.0, (double) width }, cornersY[4] = { 0.0, 0.0, (double) height, (double) height };
     double minX = 1.0e9, minY = 1.0e9;
     for (int i = 0; i < 4; ++i)
@@ -228,7 +249,11 @@ CMTime timeAt (double seconds)
     return CMTimeMakeWithSeconds (seconds, 1000000);
 }
 
-// 리더의 출력을 하나씩 받는다 (ARC 가 모르는 CMSampleBuffer 는 직접 놓는다)
+/**
+ * 리더가 출력한 샘플 버퍼 하나를 소유합니다.
+ *
+ * ARC가 관리하지 않는 CMSampleBuffer는 직접 해제합니다.
+ */
 struct SampleRef
 {
     CMSampleBufferRef ref = nullptr;
@@ -291,7 +316,11 @@ CMAudioFormatDescriptionRef floatFormat (double sampleRate, int channels)
     return format;
 }
 
-// 섞인 float 프레임으로 CMSampleBuffer (시작 프레임을 시각으로)
+/**
+ * 인터리브된 float 프레임으로 CMSampleBuffer를 생성합니다.
+ *
+ * 시작 프레임을 시각으로 변환해 붙입니다.
+ */
 CMSampleBufferRef audioBuffer (const std::vector<float>& interleaved, int frames, int channels, double sampleRate, int64_t start,
                                CMAudioFormatDescriptionRef format)
 {
@@ -339,7 +368,11 @@ AVFileType fileTypeFor (const std::string& path, std::string& name)
     return nil;
 }
 
-// 쓰기 입력마다 준비될 때 채운다. fill 은 더 쓸 것이 없으면 false
+/**
+ * 저장 입력이 준비될 때마다 데이터를 채웁니다.
+ *
+ * fill은 더 기록할 데이터가 없으면 false를 반환합니다.
+ */
 struct Feed
 {
     AVAssetWriterInput* input = nil;
@@ -414,7 +447,7 @@ AVAssetWriter* newWriter (const std::string& outputPath, std::string& typeName, 
     return writer;
 }
 
-// ---- 장면 바뀜의 차이: 네 사분면의 밝기 히스토그램 (32칸) ----
+// ---- 장면 전환의 차이: 네 사분면의 밝기 히스토그램 (32칸) ----
 constexpr int histogramBins = 32;
 using Histogram = std::array<float, 4 * histogramBins>;
 
@@ -448,16 +481,16 @@ double histogramDistance (const Histogram& a, const Histogram& b)
     double sum = 0.0;
     for (size_t i = 0; i < a.size(); ++i)
         sum += std::abs ((double) a[i] - (double) b[i]);
-    return sum / 8.0;   // 사분면마다 0..2 를 넷 평균 내어 0..1
+    return sum / 8.0;   // 사분면마다 0..2인 차이를 네 사분면에서 평균 내어 0..1로 만듭니다.
 }
 
-// ---- 시험 영상의 그림 ----
+// ---- 테스트 영상의 그림 ----
 constexpr int patternBits = TestPattern::numberBits;
 
 void drawPattern (uint8_t* bgra, int width, int height, size_t stride, int64_t frame, int scene)
 {
     const int rowHeight = height / 9;
-    // 바탕 (장면마다 밝기 분포와 무늬가 다르다)
+    // 배경을 그립니다. 장면마다 밝기 분포와 무늬가 다릅니다.
     for (int y = rowHeight; y < height; ++y)
     {
         uint8_t* row = bgra + (size_t) y * stride;
@@ -478,7 +511,7 @@ void drawPattern (uint8_t* bgra, int width, int height, size_t stride, int64_t f
             row[x * 4 + 3] = 255;
         }
     }
-    // 움직이는 네모 (프레임마다 4 픽셀)
+    // 프레임마다 4픽셀씩 움직이는 사각형을 그립니다.
     const int size = std::max (8, height / 6);
     const int sx = (int) ((frame * 4) % std::max<int64_t> (1, width - size)), sy = height / 2;
     for (int y = sy; y < std::min (height, sy + size); ++y)
@@ -487,7 +520,7 @@ void drawPattern (uint8_t* bgra, int width, int height, size_t stride, int64_t f
             uint8_t* p = bgra + (size_t) y * stride + (size_t) x * 4;
             p[0] = p[1] = p[2] = 250;
         }
-    // 맨 위 줄: 프레임 번호의 그레이 부호 (왼쪽이 높은 자리)
+    // 맨 위 줄에 프레임 번호의 그레이 부호를 그립니다. 왼쪽이 높은 자리입니다.
     const uint32_t gray = (uint32_t) (frame ^ (frame >> 1));
     for (int y = 0; y < rowHeight; ++y)
     {
@@ -623,10 +656,18 @@ struct VideoDecoder::Impl
     AVAssetReader* reader = nil;
     AVAssetReaderTrackOutput* output = nil;
     CGAffineTransform transform = CGAffineTransformIdentity;
-    int width = 0, height = 0;          // 돌리기 전 (영상 좌표) 의 출력 크기
+
+    /**
+     * 회전하기 전(영상 좌표)의 출력 크기
+     */
+    int width = 0, height = 0;
     double start = 0.0;
     bool started = false;
-    SampleRef held;                     // 시작 시각에 보이는 프레임을 찾으며 미리 읽은 것
+
+    /**
+     * 시작 시각에 보이는 프레임을 찾으며 미리 읽은 샘플
+     */
+    SampleRef held;
     std::string error;
 
     SampleRef read()
@@ -664,7 +705,7 @@ VideoDecoder::VideoDecoder (const std::string& path, double startSeconds, int ma
                                                                    outputSettings:@{ (id) kCVPixelBufferPixelFormatTypeKey: @(kCVPixelFormatType_32BGRA) }];
         impl_->output.alwaysCopiesSampleData = NO;
         impl_->start = std::max (0.0, startSeconds);
-        // 시작 시각에 보이는 프레임이 그 앞에서 시작하므로 한 프레임 앞부터 읽는다
+        // 시작 시각에 보이는 프레임은 시작 시각 앞에서 시작하므로 한 프레임 앞부터 읽습니다.
         const double lead = CMTIME_IS_VALID (track.minFrameDuration) ? 2.0 * CMTimeGetSeconds (track.minFrameDuration) : 0.1;
         impl_->reader.timeRange = CMTimeRangeMake (timeAt (std::max (0.0, impl_->start - lead)), kCMTimePositiveInfinity);
         [impl_->reader addOutput:impl_->output];
@@ -699,7 +740,7 @@ bool VideoDecoder::next (VideoImage& out)
         if (! impl_->started)
         {
             impl_->started = true;
-            // 시작 시각에 보이는 프레임: 시각이 시작보다 늦지 않은 마지막 프레임
+            // 시작 시각에 보이는 프레임은 시각이 시작보다 늦지 않은 마지막 프레임입니다.
             SampleRef last;
             for (;;)
             {
@@ -818,7 +859,7 @@ std::optional<codec::Decoded> readVideoAudio (const std::string& path, double sa
 }
 
 // ---------------------------------------------------------------------------
-// 장면 바뀜
+// 장면 전환
 // ---------------------------------------------------------------------------
 
 std::optional<std::vector<SceneChange>> detectSceneChanges (const std::string& path, const SceneOptions& options, std::string& error,
@@ -889,7 +930,7 @@ std::optional<std::vector<SceneChange>> detectSceneChanges (const std::string& p
 }
 
 // ---------------------------------------------------------------------------
-// 음악을 입혀 쓰기
+// 음악을 입혀 저장하기
 // ---------------------------------------------------------------------------
 
 std::optional<ScoreVideoReport> writeScoredVideo (const std::string& videoPath, const ScoreAudio& audio, const std::string& outputPath,
@@ -968,7 +1009,7 @@ std::optional<ScoreVideoReport> writeScoredVideo (const std::string& videoPath, 
 
         const double sr = audio.sampleRate;
         const int64_t total = (int64_t) std::llround (report.durationSeconds * sr);
-        const int64_t shift = (int64_t) std::llround (audio.offsetSeconds * sr);   // 영상 프레임 i 의 곡 샘플은 i + shift
+        const int64_t shift = (int64_t) std::llround (audio.offsetSeconds * sr);   // 영상 프레임 i의 곡 샘플은 i + shift입니다.
         const float originalGain = (float) std::pow (10.0, options.originalGainDb / 20.0);
         CMAudioFormatDescriptionRef format = floatFormat (sr, 2);
         int64_t written = 0;
@@ -1059,7 +1100,8 @@ std::optional<std::vector<SampleDigest>> videoSampleDigests (const std::string& 
             error = describe (reader.error, "cannot read " + path);
             return std::nullopt;
         }
-        // 샘플의 시각은 미디어 시간축이다. 트랙의 편집 목록으로 영상의 시각으로 바꾼다 (mp4 는 B 프레임의 지연을 편집으로 감춘다)
+        // 샘플의 시각은 미디어 시간축의 시각이므로 트랙의 편집 목록으로 영상의 시각으로 변환합니다.
+        // mp4는 B 프레임의 지연을 편집 목록으로 감춥니다.
         NSArray<AVAssetTrackSegment*>* segments = track.segments;
         auto presented = [segments] (CMTime pts)
         {
@@ -1096,7 +1138,7 @@ std::optional<std::vector<SampleDigest>> videoSampleDigests (const std::string& 
 }
 
 // ---------------------------------------------------------------------------
-// 시험 영상
+// 테스트 영상
 // ---------------------------------------------------------------------------
 
 bool writeTestPattern (const std::string& path, const TestPattern& p, std::string& error)
@@ -1126,7 +1168,7 @@ bool writeTestPattern (const std::string& path, const TestPattern& p, std::strin
             const double angle = (p.quarterTurns % 4) * M_PI / 2.0;
             const double w = p.width, h = p.height;
             CGAffineTransform t = CGAffineTransformMakeRotation (angle);
-            // 돌린 그림이 양의 사분면에 오게 옮긴다
+            // 회전한 그림이 양의 사분면에 위치하도록 이동합니다.
             const CGRect box = CGRectApplyAffineTransform (CGRectMake (0, 0, w, h), t);
             t.tx = -box.origin.x;
             t.ty = -box.origin.y;
@@ -1152,7 +1194,8 @@ bool writeTestPattern (const std::string& path, const TestPattern& p, std::strin
         {
             if (frame >= p.frames)
                 return false;
-            // 풀은 한 번만 읽어 붙든다: 쓰기가 실패하면 어댑터가 풀을 놓아 두 번째로 읽은 포인터가 사라진 풀일 수 있다
+            // 풀은 한 번만 읽어 보관합니다.
+            // 저장이 실패하면 어댑터가 풀을 해제하므로 두 번째로 읽은 포인터가 해제된 풀을 가리킬 수 있습니다.
             CVPixelBufferPoolRef pool = adaptor.pixelBufferPool;
             if (pool == nullptr)
                 return false;

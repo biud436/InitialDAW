@@ -1,4 +1,8 @@
-// BS.1770 의 K 가중 (두 단의 바이쿼드). 오프라인 분석과 실시간 라우드니스 미터가 함께 쓴다.
+/**
+ * BS.1770의 K 가중 필터(두 단의 바이쿼드)입니다.
+ *
+ * 오프라인 분석과 실시간 라우드니스 미터가 함께 사용합니다.
+ */
 #pragma once
 
 #include <cmath>
@@ -20,7 +24,11 @@ struct KBiquad
     }
 };
 
-// BS.1770 의 K 가중 두 단 (임의 샘플레이트용 계수식)
+/**
+ * BS.1770의 K 가중 필터 두 단의 계수를 계산합니다.
+ *
+ * 임의의 샘플레이트에 맞는 계수식을 사용합니다.
+ */
 inline void kWeighting (double fs, KBiquad& shelf, KBiquad& highpass)
 {
     {

@@ -14,7 +14,7 @@ SampleLane::SampleLane (const AutomationLane& lane, std::shared_ptr<const TempoM
         {
             p.value = std::log (std::max (p.value, 1.0e-9));
             if (p.curve == CurveShape::exponential)
-                p.curve = CurveShape::linear;   // 로그 영역의 직선이 곧 지수 곡선이다
+                p.curve = CurveShape::linear;   // 로그 영역의 직선이 곧 지수 곡선입니다.
         }
 }
 

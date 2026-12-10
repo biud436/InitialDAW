@@ -1,5 +1,10 @@
-// VST3 와 AU 효과를 효과 사슬의 칸으로. 효과 객체 { "type": "plugin", "format": "vst3", "plugin": "<파일이나 식별자>", "name", "state",
-// "program", "parameters" }. 플러그인은 메시지 스레드에서 만든다. 재생 위치(곡의 샘플, 박, 템포)를 플러그인의 플레이헤드로 알린다.
+/**
+ * VST3와 AU 효과를 효과 체인의 슬롯에 삽입합니다.
+ *
+ * 효과 객체는 { "type": "plugin", "format": "vst3", "plugin": "<파일이나 식별자>", "name", "state", "program", "parameters" }입니다.
+ * 플러그인은 메시지 스레드에서 생성합니다.
+ * 재생 위치(곡의 샘플, 박, 템포)는 플러그인의 플레이헤드로 알립니다.
+ */
 #pragma once
 
 #include "effects/Effects.h"
@@ -26,7 +31,12 @@ public:
     void setPosition (BlockPosition position) override { position_ = position; }
     bool followsPosition() const override { return true; }
 
-    // 창이 함께 쥔다 (사슬을 바꿔 끼워 지운 뒤에도 창을 닫을 때까지 살아 있다)
+    /**
+     * 플러그인 인스턴스를 반환합니다.
+     *
+     * 플러그인 창도 이 인스턴스를 함께 소유합니다.
+     * 그래서 체인을 교체해 효과를 삭제한 뒤에도 창을 닫을 때까지 인스턴스가 남아 있습니다.
+     */
     std::shared_ptr<juce::AudioPluginInstance> instance() const { return plugin_; }
 
 private:
@@ -41,12 +51,25 @@ private:
     BlockPosition position_;
 };
 
-// 효과 객체의 플러그인 설정 (state, program, parameters)
+/**
+ * 효과 객체에서 플러그인 설정(state, program, parameters)을 읽습니다.
+ */
 PluginSettings pluginEffectSettings (const juce::var& params);
-// 효과 객체에서 플러그인 효과를 만든다 (메시지 스레드). 실패하면 Failure("instrument" 아님, "invalid-input")
+
+/**
+ * 효과 객체에서 플러그인 효과를 생성합니다.
+ *
+ * 메시지 스레드에서 호출합니다.
+ * 실패하면 Failure("invalid-input")를 던집니다. "instrument" 코드는 사용하지 않습니다.
+ */
 std::unique_ptr<Effect> makePluginEffect (const EffectSpec& spec, const juce::File& baseDir, double sampleRate, int blockSize,
                                           const TempoMap* tempo, bool realtime);
-// 플러그인 효과 객체를 검사한다 (플러그인을 불러오지 않는다)
+
+/**
+ * 플러그인 효과 객체를 검사합니다.
+ *
+ * 플러그인을 불러오지 않습니다.
+ */
 void validatePluginEffect (const EffectSpec& spec, Diagnostics& diagnostics);
 
 } // namespace mr

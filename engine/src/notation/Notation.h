@@ -1,6 +1,13 @@
-// 악보 모델: 곡의 음을 마디, 보표, 음가(점, 셋잇단), 붙임줄, 쉼표, 조표와 임시표로 옮긴다. MusicXML 쓰기와 앱의 악보 보기가 쓴다.
-// 보표마다 성부 하나: 음의 시작과 끝마다 나눠 그 사이에 울리는 음을 화음으로 적고, 이어지는 음은 붙임줄로 잇는다.
-// 마디 안의 4분음표 칸마다 16분음표(필요하면 32분음표) 격자와 셋잇단 격자 가운데 음의 자리에 더 맞는 쪽으로 양자화한다.
+/**
+ * 악보 모델입니다.
+ *
+ * 곡의 음표를 마디, 보표, 음가(점, 셋잇단), 붙임줄, 쉼표, 조표와 임시표로 변환합니다.
+ * MusicXML 저장과 앱의 악보 보기가 사용합니다.
+ * 보표마다 성부는 하나입니다.
+ * 음표의 시작과 끝마다 시간을 나누고 그 사이에 울리는 음을 화음으로 적습니다.
+ * 이어지는 음은 붙임줄로 연결합니다.
+ * 마디 안의 4분음표 칸마다 16분음표(필요하면 32분음표) 격자와 셋잇단 격자 가운데 음표 위치에 더 맞는 쪽으로 퀀타이즈합니다.
+ */
 #pragma once
 
 #include "composition/Composition.h"
@@ -14,68 +21,205 @@
 namespace mr
 {
 
-constexpr int divisionsPerQuarter = 24;   // 32분음표 3, 셋잇단 16분음표 4
+/**
+ * 4분음표 하나의 divisions
+ *
+ * 32분음표는 3이고 셋잇단 16분음표는 4입니다.
+ */
+constexpr int divisionsPerQuarter = 24;
 
 enum class Clef { treble, bass, percussion };
 
 struct NotatedPitch
 {
-    int pitch = 60;            // 울리는 음높이 (트랙의 transpose 포함)
+    /**
+     * 울리는 음높이(트랙의 transpose 포함)
+     */
+    int pitch = 60;
     Spelling spelling;
-    bool tieStart = false;     // 다음 음표로 이어진다
-    bool tieStop = false;      // 앞 음표에서 이어졌다
-    std::optional<int> accidental;   // 적는 임시표 (-2..2, 0 은 제자리표)
-    // 타악기 보표의 자리와 머리 (GM 드럼 건반)
+
+    /**
+     * 다음 음표로 이어지는지 여부
+     */
+    bool tieStart = false;
+
+    /**
+     * 앞 음표에서 이어졌는지 여부
+     */
+    bool tieStop = false;
+
+    /**
+     * 적는 임시표(-2..2)
+     *
+     * 0은 제자리표입니다.
+     */
+    std::optional<int> accidental;
+
+    /**
+     * 타악기 보표의 위치(GM 드럼 건반)
+     */
     int displayStep = 0, displayOctave = 5;
-    std::string notehead;      // "x", "circle-x", "diamond", 비면 보통
+
+    /**
+     * 타악기 보표의 음표 머리
+     *
+     * "x", "circle-x", "diamond" 가운데 하나이고 비어 있으면 보통 머리입니다.
+     */
+    std::string notehead;
 };
 
 struct NotatedEvent
 {
-    int start = 0;             // 마디 안의 자리 (divisions)
-    int duration = 0;          // divisions
-    std::string type;          // "whole", "half", "quarter", "eighth", "16th", "32nd"
+    /**
+     * 마디 안의 위치(divisions)
+     */
+    int start = 0;
+
+    /**
+     * 길이(divisions)
+     */
+    int duration = 0;
+
+    /**
+     * 음표 종류("whole", "half", "quarter", "eighth", "16th", "32nd")
+     */
+    std::string type;
     int dots = 0;
-    bool triplet = false;      // 3:2
+
+    /**
+     * 셋잇단(3:2) 여부
+     */
+    bool triplet = false;
     bool tupletStart = false, tupletStop = false;
     bool rest = false;
-    bool measureRest = false;  // 마디 전체의 쉼표
-    std::vector<NotatedPitch> pitches;   // 낮은 음부터 (쉼표는 비었다)
-    int velocity = 0;          // 이 음표에서 시작한 음의 가장 큰 세기 (이어진 음만이면 0)
-    std::string lyric;         // 이 음표에서 시작한 음의 가사 ("-" 는 앞 음절을 잇는다)
-    std::vector<NotatedPitch> grace;     // 이 음표 앞의 앞꾸밈음 (시작한 차례)
-    bool arpeggio = false;     // 굴려 친 화음 (물결줄)
-    bool staccato = false;     // 음가보다 짧게 끊은 음
+
+    /**
+     * 마디 전체의 쉼표 여부
+     */
+    bool measureRest = false;
+
+    /**
+     * 음높이 목록(낮은 음부터)
+     *
+     * 쉼표이면 비어 있습니다.
+     */
+    std::vector<NotatedPitch> pitches;
+
+    /**
+     * 이 음표에서 시작한 음의 가장 큰 벨로시티
+     *
+     * 이어진 음만 있으면 0입니다.
+     */
+    int velocity = 0;
+
+    /**
+     * 이 음표에서 시작한 음의 가사
+     *
+     * "-"는 앞 음절을 이어 부른다는 뜻입니다.
+     */
+    std::string lyric;
+
+    /**
+     * 이 음표 앞의 앞꾸밈음(시작한 순서)
+     */
+    std::vector<NotatedPitch> grace;
+
+    /**
+     * 굴려 친 화음(물결선) 여부
+     */
+    bool arpeggio = false;
+
+    /**
+     * 음가보다 짧게 끊은 음인지 여부
+     */
+    bool staccato = false;
 };
 
-// 마디 안의 기호: 셈여림과 페달
+/**
+ * 마디 안의 기호입니다.
+ *
+ * 셈여림과 페달을 나타냅니다.
+ */
 struct Direction
 {
-    int offset = 0;            // 마디 안의 자리 (divisions)
-    std::string kind;          // "dynamic", "pedal-start", "pedal-change", "pedal-stop"
-    std::string text;          // 셈여림 이름 (pp, p, mp, mf, f, ff)
+    /**
+     * 마디 안의 위치(divisions)
+     */
+    int offset = 0;
+
+    /**
+     * 기호 종류("dynamic", "pedal-start", "pedal-change", "pedal-stop")
+     */
+    std::string kind;
+
+    /**
+     * 셈여림 이름(pp, p, mp, mf, f, ff)
+     */
+    std::string text;
 };
 
 struct TempoMark
 {
-    int offset = 0;            // 마디 안의 자리 (divisions)
-    double bpm = 120.0;        // 4분음표
-    bool shown = true;         // 템포 기호로 적는다 (첫 템포와 5% 넘게 바뀐 템포, 마디에 하나). 아니면 재생 템포만
+    /**
+     * 마디 안의 위치(divisions)
+     */
+    int offset = 0;
+
+    /**
+     * 템포(4분음표 기준)
+     */
+    double bpm = 120.0;
+
+    /**
+     * 템포 기호로 표시하는지 여부
+     *
+     * 첫 템포와 5% 넘게 바뀐 템포를 마디에 하나씩 표시합니다.
+     * false이면 재생 템포로만 사용합니다.
+     */
+    bool shown = true;
 };
 
 struct NotatedMeasure
 {
     int number = 1;
     double startBeat = 0.0;
-    int length = 96;                              // divisions
+
+    /**
+     * 마디 길이(divisions)
+     */
+    int length = 96;
     int beatsPerBar = 4, beatUnit = 4;
-    bool timeChanged = false;                     // 박자를 적는다 (첫 마디와 바뀐 마디)
+
+    /**
+     * 박자를 표시하는지 여부
+     *
+     * 첫 마디와 박자가 바뀐 마디에서 true입니다.
+     */
+    bool timeChanged = false;
     KeySignature key;
-    bool keyChanged = false;                      // 조표를 적는다
+
+    /**
+     * 조표를 표시하는지 여부
+     */
+    bool keyChanged = false;
     std::vector<TempoMark> tempo;
-    std::vector<std::vector<NotatedEvent>> staves;   // 보표마다
-    std::vector<std::string> markers;             // 이 마디에서 시작하는 마커 이름
-    std::vector<Direction> directions;            // 셈여림 (보표 사이)과 페달 (맨 아래 보표 아래), 자리의 차례
+
+    /**
+     * 보표마다의 음표 목록
+     */
+    std::vector<std::vector<NotatedEvent>> staves;
+
+    /**
+     * 이 마디에서 시작하는 마커 이름
+     */
+    std::vector<std::string> markers;
+
+    /**
+     * 셈여림과 페달 기호(위치 순서)
+     *
+     * 셈여림은 보표 사이에, 페달은 맨 아래 보표 아래에 표시합니다.
+     */
+    std::vector<Direction> directions;
 };
 
 struct NotatedPart
@@ -84,30 +228,78 @@ struct NotatedPart
     std::string instrument;
     size_t track = 0;
     bool percussion = false;
-    std::vector<Clef> clefs;                      // 보표마다
+
+    /**
+     * 보표마다의 음자리표
+     */
+    std::vector<Clef> clefs;
     std::vector<NotatedMeasure> measures;
 };
 
 struct Score
 {
     std::string title;
-    KeySignature key;              // 처음 조
-    bool keyEstimated = false;     // 곡에 key 가 없어 음으로 추정했다
+
+    /**
+     * 처음 조
+     */
+    KeySignature key;
+
+    /**
+     * 조를 추정했는지 여부
+     *
+     * 곡에 key가 없어 음표로 추정했으면 true입니다.
+     */
+    bool keyEstimated = false;
     std::vector<NotatedPart> parts;
 };
 
 struct ScoreOptions
 {
-    std::vector<size_t> tracks;                                  // 비면 오디오 트랙을 뺀 모든 트랙
-    std::function<bool (const TrackSpec&)> percussion;            // 건반 이름이 있는 악기 (타악기 보표)
-    std::function<bool (const TrackSpec&)> grandStaff;            // 높은음자리와 낮은음자리 두 보표 (건반 악기). 없으면 이름으로
-    std::optional<double> endBeat;                               // 비면 고른 트랙의 마지막 음 끝
+    /**
+     * 악보로 변환할 트랙
+     *
+     * 비어 있으면 오디오 트랙을 뺀 모든 트랙을 사용합니다.
+     */
+    std::vector<size_t> tracks;
+
+    /**
+     * 타악기 보표로 표시할 악기인지 판단하는 함수
+     *
+     * 건반 이름이 있는 악기가 해당합니다.
+     */
+    std::function<bool (const TrackSpec&)> percussion;
+
+    /**
+     * 큰보표(높은음자리와 낮은음자리 두 보표)를 사용하는 건반 악기인지 판단하는 함수
+     *
+     * 없으면 악기 이름으로 판단합니다.
+     */
+    std::function<bool (const TrackSpec&)> grandStaff;
+
+    /**
+     * 악보의 끝 박
+     *
+     * 비어 있으면 선택한 트랙의 마지막 음표 끝을 사용합니다.
+     */
+    std::optional<double> endBeat;
 };
 
 Score buildScore (const Composition& composition, const ScoreOptions& options = {});
 
-// 조: 곡의 key 와 keyChanges, 없으면 고른 트랙의 음 길이로 추정한 조
+/**
+ * 악보의 조를 반환합니다.
+ *
+ * 곡의 key와 keyChanges를 사용합니다.
+ * 둘 다 없으면 선택한 트랙의 음표 길이로 조를 추정합니다.
+ */
 KeySignature scoreKey (const Composition& composition, const std::vector<size_t>& tracks, bool* estimated = nullptr);
-bool isGrandStaffInstrument (const std::string& instrument);   // grand-piano, salamander-piano, piano, harp, celeste, synth.piano, synth.ep ...
+
+/**
+ * 큰보표를 사용하는 악기 이름인지 판단합니다.
+ *
+ * grand-piano, salamander-piano, piano, harp, celeste, synth.piano, synth.ep 같은 악기가 해당합니다.
+ */
+bool isGrandStaffInstrument (const std::string& instrument);
 
 } // namespace mr

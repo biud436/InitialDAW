@@ -16,7 +16,11 @@ namespace mr
 namespace
 {
 
-// 파일 슬롯: 0 = 기본 파일(def.file), 1.. = 파일이 있는 아티큘레이션 (이름 순)
+/**
+ * 파일 슬롯 목록을 반환합니다.
+ *
+ * 0은 기본 파일(def.file)이고 1부터는 파일이 있는 아티큘레이션(이름 순)입니다.
+ */
 std::vector<std::pair<std::string, juce::File>> fileSlots (const InstrumentDef& def)
 {
     std::vector<std::pair<std::string, juce::File>> slots;
@@ -27,7 +31,11 @@ std::vector<std::pair<std::string, juce::File>> fileSlots (const InstrumentDef& 
     return slots;
 }
 
-// #include "경로" 를 그 파일의 내용으로 바꾼다. 경로는 최상위 SFZ 파일의 폴더 기준이다 (sfizz 와 같다).
+/**
+ * #include "경로"를 그 파일의 내용으로 치환합니다.
+ *
+ * 경로는 sfizz와 같이 최상위 SFZ 파일의 폴더 기준입니다.
+ */
 juce::String inlineIncludes (const juce::String& text, const juce::File& rootDir, int depth = 0)
 {
     if (depth > 8)
@@ -78,7 +86,13 @@ public:
     {
         std::string articulation;
         juce::File file;
-        std::vector<std::unique_ptr<sfz::Sfizz>> layers;   // 레이어가 없으면 하나
+
+        /**
+         * 층마다의 sfizz
+         *
+         * 층이 없으면 하나입니다.
+         */
+        std::vector<std::unique_ptr<sfz::Sfizz>> layers;
     };
 
     SfzInstrument (std::vector<Slot> slots, std::vector<int> layerVelocities, int dynamicsController, std::string name)
@@ -89,7 +103,7 @@ public:
     void prepare (double sampleRate, int maxBlockSize) override
     {
         sampleRate_ = sampleRate;
-        smoothing_ = 1.0 - std::exp (-1.0 / (0.03 * sampleRate));   // 크로스페이드는 30ms 로 고른다
+        smoothing_ = 1.0 - std::exp (-1.0 / (0.03 * sampleRate));   // 크로스페이드는 30ms에 걸쳐 부드럽게 변합니다.
         scratch_.setSize (2, maxBlockSize);
         for (auto& slot : slots_)
             for (auto& synth : slot.layers)
@@ -118,7 +132,7 @@ public:
                     else
                         slot.layers[i]->noteOff (delay, m.getNoteNumber(), 0);
                     if (! crossfading())
-                        break;   // 크로스페이드가 아니면 첫 레이어만 쓴다
+                        break;   // 크로스페이드가 아니면 첫 층만 사용합니다.
                 }
             }
             else if (m.isController())
@@ -142,7 +156,7 @@ public:
 
         buffer.clear (0, 0, numSamples);
         buffer.clear (1, 0, numSamples);
-        // 레이어 게인은 32 샘플마다 다시 계산하고 그 사이는 선형으로 잇는다
+        // 층의 게인은 32 샘플마다 다시 계산하고 그 사이는 선형으로 연결합니다.
         const bool fade = crossfading() && layerVelocities_.size() > 1;
         const double startValue = dynamics_;
         for (int i = 0; i < numSamples; ++i)
@@ -166,7 +180,12 @@ public:
             }
     }
 
-    bool crossfadeEnabled = false;   // 트랙에 다이내믹스 곡선이 있을 때 켠다
+    /**
+     * 크로스페이드 여부
+     *
+     * 트랙에 다이내믹스 오토메이션이 있을 때 켭니다.
+     */
+    bool crossfadeEnabled = false;
 
 private:
     bool crossfading() const { return crossfadeEnabled && layerVelocities_.size() > 1; }
@@ -185,7 +204,11 @@ private:
                 f (*synth);
     }
 
-    // 레이어 i 의 게인. 값 x(0..1) 를 레이어 사이 구간에 놓고 이웃한 두 레이어를 등전력으로 섞는다.
+    /**
+     * 층 i의 게인을 반환합니다.
+     *
+     * 값 x(0..1)를 층 사이 범위에 놓고 이웃한 두 층을 등전력으로 섞습니다.
+     */
     double layerGain (size_t i, double x) const
     {
         const size_t n = layerVelocities_.size();
@@ -223,7 +246,7 @@ std::unique_ptr<Instrument> makeSfzInstrument (const InstrumentDef& def, const I
         slot.file = file;
         if (file == juce::File())
         {
-            slots.push_back (std::move (slot));   // 기본 파일이 없으면 빈 슬롯 (모든 아티큘레이션에 파일이 있다)
+            slots.push_back (std::move (slot));   // 기본 파일이 없으면 빈 슬롯을 둡니다. 이때는 모든 아티큘레이션에 파일이 있습니다.
             continue;
         }
         if (! file.existsAsFile())
@@ -231,7 +254,7 @@ std::unique_ptr<Instrument> makeSfzInstrument (const InstrumentDef& def, const I
             error = "SFZ file not found: " + file.getFullPathName().toStdString();
             return nullptr;
         }
-        // 크로스페이드가 필요 없으면 레이어 하나만 불러 메모리를 아낀다
+        // 크로스페이드가 필요 없으면 층 하나만 불러와 메모리를 절약합니다.
         const size_t count = automatedDynamics ? layerCount : 1;
         for (size_t i = 0; i < count; ++i)
         {
@@ -240,14 +263,14 @@ std::unique_ptr<Instrument> makeSfzInstrument (const InstrumentDef& def, const I
             synth->setSamplesPerBlock (ctx.blockSize);
             synth->setNumVoices (128);
             if (! ctx.realtime)
-                synth->enableFreeWheeling();   // 오프라인: 샘플을 다 읽을 때까지 기다린다
+                synth->enableFreeWheeling();   // 오프라인에서는 샘플을 모두 읽을 때까지 기다립니다.
             bool loaded = false;
             if (def.sfzRegionOpcodes.empty())
                 loaded = synth->loadSfzFile (file.getFullPathName().toStdString());
             else
             {
-                // 모든 <region> 뒤에 옵코드를 덧붙인다 (#include 로 들어오는 리전도). 리전의 옵코드는 global 과 group 의 값을 덮는다.
-                // 원래 경로로 불러 default_path 와 샘플의 상대 경로가 그대로 풀린다.
+                // #include로 들어오는 리전을 포함해 모든 <region> 뒤에 옵코드를 덧붙입니다. 리전의 옵코드는 global과 group의 값을 덮어씁니다.
+                // 원래 경로로 불러오므로 default_path와 샘플의 상대 경로가 그대로 해석됩니다.
                 auto text = inlineIncludes (file.loadFileAsString(), file.getParentDirectory());
                 text = text.replace ("<region>", "<region> " + juce::String (def.sfzRegionOpcodes) + "\n");
                 loaded = synth->loadSfzString (file.getFullPathName().toStdString(), text.toStdString());

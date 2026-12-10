@@ -31,7 +31,11 @@ std::unique_ptr<PluginHost>& hostInstance()
     return h;
 }
 
-// 링크와 .. 을 푼 실제 경로. 없으면 빈 문자열
+/**
+ * 링크와 ..을 해석한 실제 경로를 반환합니다.
+ *
+ * 파일이 없으면 빈 문자열을 반환합니다.
+ */
 std::string realPath (const juce::File& f)
 {
 #if JUCE_WINDOWS
@@ -91,7 +95,7 @@ HostSession::HostSession()
 
 HostSession::~HostSession()
 {
-    hostInstance().reset();   // 플러그인 형식(과 불러온 모듈)을 먼저 내리고 JUCE 를 닫는다
+    hostInstance().reset();   // 플러그인 형식과 불러온 모듈을 먼저 해제하고 JUCE를 닫습니다.
     runtime().reset();
 }
 
@@ -449,7 +453,7 @@ public:
     PluginInstrument (std::unique_ptr<juce::AudioPluginInstance> instance, juce::PluginDescription d, const PluginHostContext& ctx)
         : instance_ (std::move (instance)), description_ (std::move (d)), playHead_ (ctx), realtime_ (ctx.realtime)
     {
-        // 악기는 스테레오 주 출력 하나로 쓴다. 입력 버스는 끈다.
+        // 악기는 스테레오 주 출력 하나만 사용합니다. 입력 버스는 끕니다.
         auto layout = instance_->getBusesLayout();
         for (auto& in : layout.inputBuses)
             in = juce::AudioChannelSet::disabled();
@@ -483,15 +487,16 @@ public:
         playHead_.setPosition (blockStart);
         scratch_.clear();
         juce::AudioBuffer<float> view (scratch_.getArrayOfWritePointers(), scratch_.getNumChannels(), numSamples);
-        // 미리 잡아 둔 버퍼에 옮긴다 (플러그인이 MIDI 출력을 쓰는 버퍼, 블록마다 할당하지 않는다)
+        // 미리 할당한 버퍼에 복사합니다. 플러그인이 MIDI 출력을 기록하는 버퍼이고 블록마다 할당하지 않습니다.
         events_.clear();
         for (const auto meta : midi)
         {
             const int id = firstValueId (meta.data, meta.numBytes);
             if (id >= 0)
             {
-                // 채널마다 컨트롤러, 피치 벤드, 애프터터치의 첫 값: 이웃 값 뒤에 한 샘플 늦게 제 값을 보낸다
-                // (BBC SO Discover 는 컨트롤러마다 처음 받은 값을 반영하지 않아, 한 번 정하고 바꾸지 않는 CC1 이 끝까지 기본값이었다)
+                // 채널마다 컨트롤러, 피치 벤드, 애프터터치의 첫 값은 이웃 값을 보낸 뒤 한 샘플 늦게 보냅니다.
+                // BBC SO Discover는 컨트롤러마다 처음 수신한 값을 반영하지 않습니다.
+                // 그래서 한 번 설정하고 변경하지 않는 CC1이 끝까지 기본값으로 남습니다.
                 auto& seen = seen_[(size_t) (meta.data[0] & 0x0f)];
                 seen.set ((size_t) id);
                 const bool wide = id == kBendId;
@@ -531,9 +536,20 @@ private:
     juce::PluginDescription description_;
     juce::MidiBuffer events_;
     static constexpr int kBendId = 128, kPressureId = 129;
-    std::array<std::bitset<130>, 16> seen_ {};   // 채널마다 값을 한 번이라도 보낸 컨트롤러 (128 피치 벤드, 129 애프터터치)
 
-    // 처음 보낼 때 이웃 값을 앞에 둘 메시지면 그 번호, 아니면 -1. 뱅크, 데이터 입력, RPN, NRPN, 채널 모드는 뺀다
+    /**
+     * 채널마다 값을 한 번이라도 보낸 컨트롤러
+     *
+     * 128은 피치 벤드, 129는 애프터터치입니다.
+     */
+    std::array<std::bitset<130>, 16> seen_ {};
+
+    /**
+     * 처음 보낼 때 앞에 이웃 값을 둘 메시지인지 판단합니다.
+     *
+     * 이웃 값을 둘 메시지이면 그 번호를 반환하고 아니면 -1을 반환합니다.
+     * 뱅크, 데이터 입력, RPN, NRPN, 채널 모드는 제외합니다.
+     */
     int firstValueId (const uint8_t* data, int size) const
     {
         if (size < 2)

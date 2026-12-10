@@ -1,4 +1,8 @@
-// juce::var 로 읽은 JSON 을 경로가 붙은 진단과 함께 읽는다. 읽은 키를 기억해 모르는 키를 경고한다.
+/**
+ * juce::var로 파싱한 JSON을 경로가 붙은 진단과 함께 읽습니다.
+ *
+ * 읽은 키를 기억해 두고 모르는 키를 경고합니다.
+ */
 #pragma once
 
 #include "core/Diagnostics.h"
@@ -34,7 +38,11 @@ public:
     bool has (const std::string& key) const;
     std::vector<std::string> keys() const;
 
-    // 키를 아는 키로 표시하고 값을 돌려준다. 없으면 nullptr.
+    /**
+     * 키를 아는 키로 표시하고 값을 반환합니다.
+     *
+     * 키가 없으면 nullptr를 반환합니다.
+     */
     const juce::var* get (const std::string& key);
     void known (const std::string& key) { known_.insert (key); }
 
@@ -47,7 +55,11 @@ public:
     const juce::Array<juce::var>* array (const std::string& key, bool required);
     const juce::var* object (const std::string& key, bool required);
 
-    // 읽지 않은 키마다 경고한다. 가까운 아는 키가 있으면 제안한다.
+    /**
+     * 읽지 않은 키마다 경고합니다.
+     *
+     * 철자가 가까운 아는 키가 있으면 그 키를 제안합니다.
+     */
     void warnUnknown (const std::vector<std::string>& candidates);
 
 private:

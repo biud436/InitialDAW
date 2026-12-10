@@ -1,5 +1,10 @@
-// 오디오 스레드가 블록마다 일을 나눠 맡기는 일꾼 무리. 일꾼은 세마포어로 깨어나 번호를 하나씩 집어 가고,
-// 부른 스레드도 함께 일한다. 블록 안에서 할당하지 않고, 모든 일꾼이 쉬는 자리로 돌아온 뒤에야 돌아간다.
+/**
+ * 오디오 스레드가 블록마다 작업을 나눠 맡기는 워커 풀입니다.
+ *
+ * 워커 스레드는 세마포어로 깨어나 작업 번호를 하나씩 가져가고 호출한 스레드도 함께 작업합니다.
+ * 블록 안에서 할당하지 않습니다.
+ * 모든 워커 스레드가 대기 상태로 돌아온 뒤에야 반환합니다.
+ */
 #pragma once
 
 #include <atomic>
@@ -14,19 +19,37 @@ namespace mr
 class WorkerPool
 {
 public:
-    // workers 가 0 이면 부른 스레드가 혼자 한다. periodSeconds 가 0 보다 크면 일꾼은 그 주기의 실시간 스레드다 (오디오 스레드처럼 다른 앱에 밀리지 않는다)
+    /**
+     * 워커 풀을 생성합니다.
+     *
+     * workers가 0이면 호출한 스레드가 혼자 작업합니다.
+     * periodSeconds가 0보다 크면 워커 스레드는 그 주기의 실시간 스레드이고 오디오 스레드처럼 다른 앱에 밀리지 않습니다.
+     */
     explicit WorkerPool (int workers, double periodSeconds = 0.0);
     ~WorkerPool();
 
     int workers() const noexcept { return (int) threads_.size(); }
 
-    // fn(context, i) 를 i = 0 .. count-1 에 대해 부르고, 모두 끝나면 돌아온다
+    /**
+     * i = 0 .. count-1마다 fn(context, i)를 호출합니다.
+     *
+     * 모두 끝나면 반환합니다.
+     */
     void run (size_t count, void (*fn) (void*, size_t), void* context);
 
-    // 쓸 만한 일꾼 수: 코어 수에서 하나를 빼고 8 까지
+    /**
+     * 사용할 워커 스레드 수를 반환합니다.
+     *
+     * 코어 수에서 하나를 뺀 값이고 최대 8입니다.
+     */
     static int defaultWorkers();
 
-    // 부른 스레드를 period 초마다 그 절반까지 일하는 실시간 스레드로 (macOS 의 시간 제약 정책). 안 되면 false
+    /**
+     * 호출한 스레드를 period 초마다 그 절반까지 작업하는 실시간 스레드로 전환합니다.
+     *
+     * macOS의 시간 제약 정책을 사용합니다.
+     * 전환하지 못하면 false를 반환합니다.
+     */
     static bool makeCurrentThreadRealtime (double periodSeconds);
 
 private:

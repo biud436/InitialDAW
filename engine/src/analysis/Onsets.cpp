@@ -16,12 +16,20 @@ namespace mr
 namespace
 {
 
-constexpr int kWindowOrder = 10;   // 1024 샘플
+/**
+ * 분석 창의 차수(1024 샘플)
+ */
+constexpr int kWindowOrder = 10;
 constexpr int kWindow = 1 << kWindowOrder;
 constexpr int kHop = 256;
 
-// 스펙트럴 플럭스: 프레임 k 는 창이 신호의 [k * hop - window, k * hop) 를 볼 때 앞 창보다 오른 로그 크기의 합
-// (앞에 무음 창 하나를 붙여 처음의 어택도 오르는 양이 된다). 어택은 프레임 k 의 자리 k * hop 바로 앞에서 보인다
+/**
+ * 스펙트럴 플럭스를 계산합니다.
+ *
+ * 프레임 k는 창이 신호의 [k * hop - window, k * hop)를 볼 때 앞 창보다 증가한 로그 크기의 합입니다.
+ * 앞에 무음 창 하나를 붙이므로 처음의 어택도 증가량으로 나타납니다.
+ * 어택은 프레임 k의 위치 k * hop 바로 앞에서 나타납니다.
+ */
 std::vector<double> spectralFlux (const float* signal, int n)
 {
     std::vector<double> flux;
@@ -82,10 +90,10 @@ std::vector<double> detectOnsets (const float* x, int n, double fs, const OnsetO
     const double peak = *std::max_element (flux.begin(), flux.end());
     if (peak <= 1.0e-9)
         return onsets;
-    // 봉우리: 앞뒤 세 프레임에서 가장 크고, 둘레(앞 0.1초, 뒤 0.05초)의 중앙값 위로 충분히 크다
+    // 피크는 앞뒤 세 프레임에서 가장 크고 주변(앞 0.1초, 뒤 0.05초)의 중앙값보다 충분히 큰 프레임입니다.
     const int before = (int) std::ceil (0.1 * fs / kHop), after = (int) std::ceil (0.05 * fs / kHop);
     const double floor = 0.06 * peak / std::clamp (o.sensitivity, 0.25, 4.0);
-    // 1 ms 엔벨로프 (어택의 자리를 찾는다)
+    // 어택 위치를 찾는 1 ms 엔벨로프입니다.
     const int envHalf = std::max (1, (int) std::lround (0.001 * fs));
     std::vector<double> squares ((size_t) n + 1, 0.0);
     for (int i = 0; i < n; ++i)
@@ -109,7 +117,8 @@ std::vector<double> detectOnsets (const float* x, int n, double fs, const OnsetO
         const double local = around[around.size() / 2];
         if (flux[(size_t) k] < floor + 1.5 * local)
             continue;
-        // 어택의 자리: 이 창이 새로 본 마지막 홉 둘레에서 엔벨로프의 봉우리를 찾고, -12 dB (가파른 머리는 더) 나 뚜렷한 골까지 거슬러 간다
+        // 어택 위치: 이 창이 새로 본 마지막 홉 주변에서 엔벨로프의 피크를 찾습니다.
+        // 그 뒤 -12 dB(가파른 머리는 더 아래)나 뚜렷한 골까지 거슬러 갑니다.
         const int regionStart = std::max (0, k * kHop - 2 * kHop), regionEnd = std::min (n, k * kHop + kHop);
         int top = regionStart;
         double topValue = 0.0;
@@ -125,13 +134,13 @@ std::vector<double> detectOnsets (const float* x, int n, double fs, const OnsetO
         while (at - step >= std::max (0, regionStart - kWindow))
         {
             const double v = env (at - step);
-            // -12 dB 아래에서는 가파르게 오르는 머리(한 걸음에 2 dB 넘게)만 -40 dB 까지 따라간다 (천천히 차는 킥의 첫 몇 ms)
+            // -12 dB 아래에서는 가파르게 오르는 머리(한 걸음에 2 dB 넘게)만 -40 dB까지 따라갑니다. 천천히 차오르는 킥의 첫 몇 ms가 이런 경우입니다.
             if (v > previous * 1.3 || (v < 0.25 * topValue && (v > previous * 0.8 || v < 0.01 * topValue)))
                 break;
             previous = v;
             at -= step;
         }
-        const double seconds = std::max (0.0, (at - (int) std::lround (0.001 * fs)) / fs);   // 1 ms 앞에서 자른다
+        const double seconds = std::max (0.0, (at - (int) std::lround (0.001 * fs)) / fs);   // 1 ms 앞에서 자릅니다.
         if (seconds - last < o.minGapSeconds)
             continue;
         onsets.push_back (seconds);
@@ -153,7 +162,7 @@ std::optional<TempoEstimate> estimateTempo (const float* x, int n, double fs, do
     const int frames = (int) flux.size();
     auto acf = [&] (double lag)
     {
-        // 소수 지연의 자기상관 (직선 보간), 겹친 길이로 나눈다
+        // 소수 지연의 자기상관을 직선 보간으로 계산하고 겹친 길이로 나눕니다.
         const int whole = (int) std::floor (lag);
         const double f = lag - whole;
         double sum = 0.0;
@@ -174,8 +183,8 @@ std::optional<TempoEstimate> estimateTempo (const float* x, int n, double fs, do
             s += acf (m * beat);
         return used > 0 ? s / used : 0.0;
     };
-    // 0.25 BPM 칸으로 훑어 사람의 박 감각(120 둘레)을 약하게 곱한 값으로 봉우리를 고르고 (반 템포와 두 배 템포 가운데),
-    // 고른 봉우리는 박의 여덟 배수까지 더한 빗살만으로 0.005 BPM 까지 다듬는다 (가중이 봉우리를 120 쪽으로 끌지 않게)
+    // 0.25 BPM 간격으로 훑어 사람의 박 감각(120 주변)을 약하게 곱한 값으로 반 템포와 두 배 템포 가운데 피크를 선택합니다.
+    // 선택한 피크는 박의 여덟 배수까지 더한 빗살만으로 0.005 BPM까지 다듬습니다. 가중치가 피크를 120 쪽으로 끌지 않게 하기 위해서입니다.
     auto prior = [] (double bpm) { const double o = std::log2 (bpm / 120.0); return std::exp (-0.5 * o * o / (0.9 * 0.9)); };
     std::vector<std::pair<double, double>> scores;
     for (double bpm = minBpm; bpm <= maxBpm + 1.0e-9; bpm += 0.25)
@@ -194,8 +203,9 @@ std::optional<TempoEstimate> estimateTempo (const float* x, int n, double fs, do
                 bpm = b;
             }
     }
-    // 어택의 짝(8 박 안)이 박의 배수에 얼마나 맞는가 (6 ms 가우스)로 ±3% 안에서 다듬는다. 플럭스의 자기상관은 봉우리가 넓고
-    // 스윙과 하이햇 무늬에 따라 치우친다 (실제 드럼 세트의 94 BPM 이 95.2 로 나왔다). 어택은 1~2 ms 안에서 정확하다
+    // 어택 쌍(8박 안)이 박의 배수에 맞는 정도(6 ms 가우스)로 ±3% 안에서 다듬습니다.
+    // 플럭스의 자기상관은 피크가 넓고 스윙과 하이햇 패턴에 따라 치우칩니다. 실제 드럼 세트의 94 BPM이 95.2로 나왔습니다.
+    // 어택은 1~2 ms 안에서 정확합니다.
     auto pairs = [&] (double b)
     {
         const double beatSeconds = 60.0 / b;
@@ -230,21 +240,21 @@ std::optional<TempoEstimate> estimateTempo (const float* x, int n, double fs, do
         bpm = refined;
     }
     value = best->first;
-    // 확신: 반 템포, 두 배 템포와 멀리 떨어진 가장 좋은 다른 후보
+    // 신뢰도는 반 템포, 두 배 템포와 멀리 떨어진 가장 좋은 다른 후보와 비교합니다.
     double other = 0.0;
     for (const auto& [v, b] : scores)
         if (std::abs (b - bpm) > 3.0)
             other = std::max (other, v);
     TempoEstimate t;
     t.confidence = std::clamp (1.0 - other / value, 0.0, 1.0);
-    // 길이가 정수 마디에 가까우면 그 길이에 맞춘다 (반복 루프)
+    // 길이가 정수 마디에 가까우면 반복 루프로 간주하고 그 길이에 맞춥니다.
     const double seconds = n / fs;
     const double beats = seconds * bpm / 60.0;
     const double bars = std::round (beats / 4.0);
     if (bars >= 1.0 && std::abs (beats - bars * 4.0) / (bars * 4.0) < 0.005)
         bpm = bars * 4.0 * 60.0 / seconds;
     t.bpm = std::round (bpm * 1000.0) / 1000.0;
-    // 박의 자리: 한 박 안의 위상마다 박 자리의 플럭스를 더해 가장 큰 곳
+    // 박 위치: 한 박 안의 위상마다 박 위치의 플럭스를 더해 가장 큰 위상을 선택합니다.
     const double beat = 60.0 / t.bpm * frameRate;
     double bestPhase = 0.0, bestSum = -1.0;
     for (int p = 0; p < (int) std::ceil (beat); ++p)
@@ -285,7 +295,7 @@ std::vector<double> trackBeats (const float* x, int n, double fs, const BeatTrac
     auto flux = spectralFlux (x, n);
     if (! tempo || onsets.size() < 4 || flux.size() < 16)
         return {};
-    // 세기: 평균을 빼고 표준 편차로 나눈다 (0 아래는 0)
+    // 세기는 평균을 빼고 표준 편차로 나눕니다. 0보다 작으면 0입니다.
     const double mean = std::accumulate (flux.begin(), flux.end(), 0.0) / (double) flux.size();
     double var = 0.0;
     for (const double v : flux)
@@ -324,7 +334,7 @@ std::vector<double> trackBeats (const float* x, int n, double fs, const BeatTrac
     for (int t = end; t >= 0; t = back[(size_t) t])
         chain.push_back (t);
     std::reverse (chain.begin(), chain.end());
-    // 프레임의 자리에서 어택으로: 어택이 둘레에 있으면 그 자리, 없으면 옮긴 박들의 중앙값만큼 옮긴다
+    // 프레임 위치에서 어택 위치로 이동합니다. 주변에 어택이 있으면 그 위치로, 없으면 이동한 박들의 중앙값만큼 이동합니다.
     std::vector<double> beats, shifts;
     std::vector<bool> snapped;
     for (const int k : chain)
@@ -347,13 +357,13 @@ std::vector<double> trackBeats (const float* x, int n, double fs, const BeatTrac
             if (! snapped[i])
                 beats[i] += shift;
     }
-    // 첫 어택 앞과 마지막 어택 뒤 (반 박 넘게)의 박은 소리가 없는 자리다
+    // 첫 어택 앞과 마지막 어택 뒤로 반 박 넘게 떨어진 박은 소리가 없는 위치입니다.
     const double half = 0.5 * 60.0 / tempo->bpm;
     std::vector<double> kept;
     for (const double b : beats)
         if (b >= onsets.front() - half && b <= onsets.back() + half && (kept.empty() || b > kept.back() + 1.0e-3))
             kept.push_back (std::max (0.0, b));
-    // 140 BPM 보다 빠르게 잡았고 하나 걸러 크기가 3 dB 넘게 다르면 박 사이의 음까지 센 것이다: 큰 쪽만 박으로
+    // 140 BPM보다 빠르게 측정했고 하나 걸러 크기가 3 dB 넘게 다르면 박 사이의 음까지 센 것입니다. 큰 쪽만 박으로 남깁니다.
     if (kept.size() >= 8)
     {
         std::vector<double> gaps;

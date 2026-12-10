@@ -7,9 +7,9 @@
 
 int main (int argc, char** argv)
 {
-    mr::HostSession session;   // 플러그인 테스트용 JUCE 런타임. main 이 끝나기 전에 정리된다
+    mr::HostSession session;   // 플러그인 테스트용 JUCE 런타임이고 main이 끝나기 전에 정리됩니다.
 #ifdef MUSIC_RENDER_TEST_PLUGIN_VST3
-    mr::PluginHost::get().allowLocation (MUSIC_RENDER_TEST_PLUGIN_VST3);   // 빌드 폴더의 시험용 플러그인
+    mr::PluginHost::get().allowLocation (MUSIC_RENDER_TEST_PLUGIN_VST3);   // 빌드 폴더의 테스트용 플러그인입니다.
 #endif
 #ifdef MUSIC_RENDER_TEST_EFFECT_VST3
     mr::PluginHost::get().allowLocation (MUSIC_RENDER_TEST_EFFECT_VST3);

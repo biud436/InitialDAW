@@ -10,7 +10,7 @@ using namespace mr;
 
 TEST (meter_map_counts_bars_across_changes)
 {
-    // 4/4 넷 마디(16박), 3/4 넷 마디(12박), 그 뒤 6/8 (마디가 3박)
+    // 4/4 넷 마디(16박), 3/4 넷 마디(12박), 그 뒤 6/8(마디가 3박)입니다.
     const MeterMap m (4, 4, { { 16.0, 3, 4 }, { 28.0, 6, 8 } });
     REQUIRE (m.segments().size() == 3u);
     CHECK_EQ (m.barAt (0.0), 0);
@@ -28,7 +28,7 @@ TEST (meter_map_counts_bars_across_changes)
     CHECK (m.isBarLine (22.0) && ! m.isBarLine (23.0));
     const auto lines = m.barLines (12.0, 32.0);
     CHECK (lines == (std::vector<double> { 12.0, 16.0, 19.0, 22.0, 25.0, 28.0, 31.0 }));
-    // 0 박 앞은 처음 박자로 거꾸로 센다 (카운트인)
+    // 카운트인처럼 0박 앞은 처음 박자로 거꾸로 셉니다.
     CHECK_EQ (m.barAt (-1.0), -1);
     CHECK_NEAR (m.barStart (-1), -4.0, 1.0e-9);
 }
@@ -37,7 +37,7 @@ TEST (meter_changes_are_parsed_and_checked)
 {
     auto r = mrtest::parse (R"({ "tempo": 120, "timeSignature": [4, 4], "meterChanges": [ { "beat": 16, "timeSignature": [3, 4] }, { "beat": 20, "timeSignature": [6, 8] } ],
                                  "tracks": [ { "name": "A", "instrument": "synth.piano", "notes": [] } ] })");
-    CHECK (mrtest::hasError (r.diagnostics, "$.meterChanges[1].beat", "bar"));   // 3/4 의 마디 줄은 19, 22
+    CHECK (mrtest::hasError (r.diagnostics, "$.meterChanges[1].beat", "bar"));   // 3/4의 마디선은 19, 22입니다.
     r = mrtest::parse (R"({ "tempo": 120, "meterChanges": [ { "beat": 8, "timeSignature": [5, 6] }, { "beat": 4, "timeSignature": [3, 4] } ],
                             "tracks": [ { "name": "A", "instrument": "synth.piano", "notes": [] } ] })");
     CHECK (mrtest::hasError (r.diagnostics, "$.meterChanges[0].timeSignature[1]"));
@@ -56,10 +56,10 @@ TEST (meter_changes_move_with_inserted_and_deleted_time)
                             "tracks": [ { "name": "A", "instrument": "synth.piano", "notes": [] } ] })", root);
     const auto inserted = withTimeInserted (root, 8, 8);
     CHECK_NEAR ((double) inserted["meterChanges"][0]["beat"], 24.0, 1.0e-9);
-    // 3/4 를 품은 [12, 22) 를 지우면 3/4 가 12 박에서 시작한다 (뒤의 음악이 제 박자를 지킨다)
+    // 3/4를 포함한 [12, 22)를 삭제하면 3/4가 12박에서 시작합니다. 뒤의 음악이 자기 박자를 유지합니다.
     const auto deleted = withTimeDeleted (root, 12, 22);
     CHECK_NEAR ((double) deleted["meterChanges"][0]["beat"], 12.0, 1.0e-9);
-    // 처음을 지우면 곡의 처음 박자가 된다
+    // 처음을 삭제하면 곡의 처음 박자가 됩니다.
     const auto front = withTimeDeleted (root, 0, 19);
     CHECK (front.getProperty ("meterChanges", juce::var()).isVoid());
     CHECK_EQ ((int) front["timeSignature"][0], 3);

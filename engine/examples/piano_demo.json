@@ -1,7 +1,7 @@
 {
   "$schema": "../schemas/composition.schema.json",
   "title": "Piano demo (Em - C - G - D)",
-  "comment": "머니코드(I-V-vi-IV)의 E단조형 vi-IV-I-V. 왼손은 마디 끝까지 울리는 아르페지오, 마지막 두 마디는 리타르단도.",
+  "comment": "머니코드(I-V-vi-IV)의 E단조형 vi-IV-I-V입니다. 왼손은 마디 끝까지 울리는 아르페지오이고 마지막 두 마디는 리타르단도입니다.",
   "tempo": [
     {
       "beat": 0,

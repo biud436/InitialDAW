@@ -45,7 +45,7 @@ std::vector<PitchFrame> trackPitch (const float* x, int numSamples, double fs, i
     dsp::Fft fft (order);
     std::vector<float> a ((size_t) n * 2), b ((size_t) n * 2);
     std::vector<double> diff ((size_t) maxLag + 2), cmnd ((size_t) maxLag + 2);
-    // 제곱의 누적 합 (창의 에너지와 RMS)
+    // 제곱의 누적 합입니다. 창의 에너지와 RMS에 사용합니다.
     std::vector<double> squares ((size_t) numSamples + 1, 0.0);
     for (int i = 0; i < numSamples; ++i)
         squares[(size_t) i + 1] = squares[(size_t) i] + (double) x[i] * x[i];
@@ -70,7 +70,7 @@ std::vector<PitchFrame> trackPitch (const float* x, int numSamples, double fs, i
             frames.push_back (f);
             continue;
         }
-        // r(tau) = sum a[i] b[i + tau]: 두 FFT 의 곱 (a 의 켤레)
+        // r(tau) = sum a[i] b[i + tau]는 두 FFT의 곱(a의 켤레)으로 계산합니다.
         std::fill (a.begin(), a.end(), 0.0f);
         std::fill (b.begin(), b.end(), 0.0f);
         for (int i = 0; i < window; ++i)
@@ -86,7 +86,7 @@ std::vector<PitchFrame> trackPitch (const float* x, int numSamples, double fs, i
             b[(size_t) 2 * k + 1] = ar * bi - ai * br;
         }
         fft.inverseReal (b.data());
-        // 차이 함수와 누적 평균으로 나눈 값
+        // 차이 함수와 누적 평균으로 나눈 값을 계산합니다.
         double running = 0.0;
         for (int tau = 1; tau <= maxLag; ++tau)
         {
@@ -114,7 +114,7 @@ std::vector<PitchFrame> trackPitch (const float* x, int numSamples, double fs, i
             frames.push_back (f);
             continue;
         }
-        // 포물선으로 사이 값을 어림한다
+        // 포물선 보간으로 사이 값을 추정합니다.
         double shift = 0.0;
         const double l = cmnd[(size_t) best - 1], m = cmnd[(size_t) best], r = cmnd[(size_t) best + 1];
         if (const double denom = l - 2.0 * m + r; std::abs (denom) > 1.0e-12)
@@ -122,7 +122,7 @@ std::vector<PitchFrame> trackPitch (const float* x, int numSamples, double fs, i
         const double frequency = fs / (best + shift);
         f.midi = 69.0 + 12.0 * std::log2 (frequency / 440.0);
         f.clarity = 1.0 - m;
-        // 버금 후보 (고른 주기와 그 배수가 아닌 골, 깊은 것부터)
+        // 차선 후보는 선택한 주기와 그 배수가 아닌 골이고 깊은 골부터 모읍니다.
         std::array<std::pair<double, int>, 3> found {};
         int foundCount = 0;
         for (int tau = minLag + 1; tau < maxLag; ++tau)
@@ -166,7 +166,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
         voiced[i] = frames[i].midi > 0.0 && frames[i].clarity >= o.minClarity && frames[i].levelDb >= floor;
         pitch[i] = frames[i].midi;
     }
-    // 옥타브 튐: 앞뒤 세 프레임의 중앙값과 옥타브만큼 다르면 그쪽으로 옮긴다
+    // 옥타브 튐: 앞뒤 세 프레임의 중앙값과 옥타브만큼 다르면 중앙값 쪽으로 이동합니다.
     {
         const auto raw = pitch;
         for (size_t i = 0; i < count; ++i)
@@ -185,8 +185,9 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
     }
 
     const int gapFrames = std::max (1, (int) std::ceil (0.03 / hop));
-    // 이어짐: 앞 높이보다 한 옥타브 넘게 낮은 프레임은 두 음이 겹친 자리의 긴 공통 주기다. 앞 높이 가까운(3 반음 안) 버금 후보가
-    // 있으면 그것으로, 없으면 높이 없음으로 둔다. 30 ms 넘게 이어지면 진짜 도약으로 받아들인다
+    // 연속성: 앞 음높이보다 한 옥타브 넘게 낮은 프레임은 두 음이 겹친 위치의 긴 공통 주기입니다.
+    // 앞 음높이에 가까운(3반음 안) 차선 후보가 있으면 그 후보를 사용하고 없으면 음높이 없음으로 둡니다.
+    // 30 ms 넘게 이어지면 실제 도약으로 판단합니다.
     {
         double previous = 0.0;
         size_t previousIndex = 0;
@@ -216,7 +217,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
     }
     const int changeFrames = std::max (1, (int) std::ceil (0.04 / hop));
     const int riseFrames = std::max (1, (int) std::lround (0.02 / hop));
-    const int reachBack = (int) std::ceil (0.02 / hop);   // 창의 반이 지난 뒤에야 높이가 잡힌다
+    const int reachBack = (int) std::ceil (0.02 / hop);   // 창의 절반이 지난 뒤에야 음높이가 측정됩니다.
     struct Open
     {
         size_t first = 0, last = 0;
@@ -225,7 +226,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
         bool afterSilence = true;
     };
     std::optional<Open> open;
-    std::vector<std::pair<Open, size_t>> closed;   // 음과 끝 프레임 (포함하지 않는다)
+    std::vector<std::pair<Open, size_t>> closed;   // 음과 끝 프레임입니다. 끝 프레임은 포함하지 않습니다.
     auto close = [&] (size_t end)
     {
         closed.push_back ({ *open, end });
@@ -261,7 +262,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
             {
                 if (changeFrom < 0)
                     changeFrom = (int) i;
-                // 바뀐 높이가 자리 잡으면 (마지막 네 프레임이 1 반음 안) 확정한다. 두 음이 겹친 동안의 엉뚱한 높이로는 나누지 않는다
+                // 바뀐 음높이가 안정되면(마지막 네 프레임이 1반음 안) 확정합니다. 두 음이 겹친 동안의 엉뚱한 음높이로는 나누지 않습니다.
                 std::vector<double> tail;
                 for (size_t j = i + 1; j-- > (size_t) changeFrom && tail.size() < 4;)
                     if (voiced[j])
@@ -269,7 +270,8 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
                 const bool settled = tail.size() == 4 && *std::max_element (tail.begin(), tail.end()) - *std::min_element (tail.begin(), tail.end()) <= 1.0;
                 if ((int) i - changeFrom + 1 >= changeFrames && settled)
                 {
-                    // 앞 음의 높이가 끝난 자리에서 나누고, 새 높이가 버금 후보로 먼저 들리면 그 자리까지 거슬러 간다 (두 프레임까지 건너뛴다)
+                    // 앞 음의 음높이가 끝난 위치에서 나눕니다.
+                    // 새 음높이가 차선 후보로 먼저 들리면 그 위치까지 거슬러 가고 두 프레임까지 건너뜁니다.
                     const double target = median (tail);
                     auto heard = [&] (size_t j)
                     {
@@ -307,7 +309,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
             }
             else
                 changeFrom = -1;
-            // 다시 치는 어택: 20 ms 안에 6 dB 넘게 오른다 (앞의 가장 작은 자리에서 나눈다)
+            // 다시 치는 어택은 20 ms 안에 6 dB 넘게 오릅니다. 앞의 가장 작은 위치에서 나눕니다.
             if (open && i >= (size_t) riseFrames && (double) (i - open->first) * hop >= o.minNoteSeconds)
             {
                 size_t lowest = i - (size_t) riseFrames;
@@ -346,7 +348,7 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
         double start = frames[n.first].seconds;
         if (n.afterSilence)
         {
-            // 쉼 뒤의 음: 높이가 잡히기 전 소리가 차오른 자리까지 거슬러 간다
+            // 쉼 뒤의 음은 음높이가 측정되기 전 소리가 차오른 위치까지 거슬러 갑니다.
             const double threshold = n.peak - 15.0;
             size_t j = n.first;
             while (j > 0 && n.first - (j - 1) <= (size_t) reachBack && frames[j - 1].levelDb >= threshold)
@@ -362,11 +364,11 @@ std::vector<TranscribedNote> transcribeMelody (const float* mono, int numSamples
         t.endSeconds = end2;
         t.pitch = std::clamp ((int) std::lround (m), 0, 127);
         t.cents = std::round ((m - t.pitch) * 1000.0) / 10.0;
-        t.velocity = (int) std::lround (n.peak * 100.0);   // 잠시 봉우리 dB 를 담는다 (아래에서 바꾼다)
+        t.velocity = (int) std::lround (n.peak * 100.0);   // 잠시 피크 dB를 담고 아래에서 벨로시티로 변환합니다.
         loudestNote = std::max (loudestNote, n.peak);
         notes.push_back (t);
     }
-    // 세기: 가장 큰 음을 100 으로, 1 dB 에 1.5 씩
+    // 벨로시티는 가장 큰 음을 100으로 두고 1 dB에 1.5씩 줄입니다.
     for (auto& t : notes)
         t.velocity = std::clamp ((int) std::lround (100.0 + (t.velocity / 100.0 - loudestNote) * 1.5), 20, 127);
     return notes;
@@ -435,7 +437,7 @@ std::vector<CorrectionPoint> pitchCorrectionCurve (const std::vector<PitchFrame>
     double loudest = -120.0;
     for (const auto& f : frames)
         loudest = std::max (loudest, f.levelDb);
-    // 가까운 허락된 음
+    // 가장 가까운 허용 음을 찾습니다.
     auto nearest = [&allowed] (double midi)
     {
         const int base = (int) std::floor (midi);

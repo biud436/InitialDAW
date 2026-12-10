@@ -62,15 +62,15 @@ std::optional<KeySignature> parseKeyName (const std::string& text)
 
 int tonicPitchClass (const KeySignature& key)
 {
-    // 장조의 으뜸음: 5도권 자리 x 7 반음, 단조는 그 아래 단3도
+    // 장조의 으뜸음은 5도권 위치 x 7 반음이고 단조의 으뜸음은 그 아래 단3도입니다.
     return mod12 (key.fifths * 7 + (key.minor ? 9 : 0));
 }
 
 std::string keyName (const KeySignature& key)
 {
-    // 으뜸음 글자: 5도권 자리 (단조는 +3) 에서
+    // 으뜸음 글자는 5도권 위치(단조는 +3)에서 계산합니다.
     const int line = key.fifths + (key.minor ? 3 : 0);   // -7..10
-    const int base = ((line + 1) % 7 + 7) % 7;           // F C G D A E B 의 차례
+    const int base = ((line + 1) % 7 + 7) % 7;           // F C G D A E B의 순서입니다.
     constexpr int fcgdaeb[7] = { 3, 0, 4, 1, 5, 2, 6 };
     const int step = fcgdaeb[base];
     const int alter = (int) std::floor ((line + 1) / 7.0);
@@ -84,7 +84,7 @@ std::string keyName (const KeySignature& key)
 
 KeySignature keyFor (int tonic, bool minor)
 {
-    // 장조 으뜸음의 조표 (F# 장조는 샵), 단조 으뜸음의 조표 (Eb 단조는 플랫)
+    // 장조 으뜸음의 조표(F# 장조는 샵)와 단조 으뜸음의 조표(Eb 단조는 플랫)입니다.
     static const int majorFifths[12] = { 0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5 };
     static const int minorFifths[12] = { -3, 4, -1, -6, 1, -4, 3, -2, 5, 0, -5, 2 };
     const int pc = mod12 (tonic);
@@ -158,14 +158,14 @@ int keyAlter (const KeySignature& key, int step)
 Spelling spellPitch (int pitch, const KeySignature& key)
 {
     const int pc = mod12 (pitch);
-    // 조표의 음
+    // 조표의 음인지 확인합니다.
     for (int s = 0; s < 7; ++s)
         if (mod12 (naturalPc[s] + keyAlter (key, s)) == pc)
         {
             const int alter = keyAlter (key, s);
             return { s, alter, (pitch - alter) / 12 - 1 };
         }
-    // 조 밖의 음: 으뜸음에서의 자리로 샵(+1)이나 플랫(-1) 쪽을 고른다
+    // 조 밖의 음은 으뜸음을 기준으로 한 위치에 따라 샵(+1)이나 플랫(-1) 쪽을 선택합니다.
     const int rel = mod12 (pc - tonicPitchClass (key));
     static const int majorDirection[12] = { 0, 1, 0, -1, 0, 0, 1, 0, 1, 0, -1, 0 };    // #1 b3 #4 #5 b7
     static const int minorDirection[12] = { 0, -1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1 };     // b2 #3 #4 #6 #7
@@ -187,7 +187,7 @@ Spelling spellPitch (int pitch, const KeySignature& key)
         return *c;
     if (const auto c = candidate (-direction))
         return *c;
-    // 가까운 글자의 샵 (마지막 수단)
+    // 마지막 수단으로 가까운 글자의 샵을 사용합니다.
     for (int s = 6; s >= 0; --s)
         if (const int alter = pc - naturalPc[s]; alter >= 0 && alter <= 2)
             return { s, alter, (pitch - alter) / 12 - 1 };

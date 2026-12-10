@@ -39,7 +39,7 @@ TrackChain buildTrackChain (const Composition& c, const TrackSpec& track, const 
     tc.created = createInstrument (registry, track.instrument, ictx);
     if (const int lanes = legatoLanes (track, *tc.created.def); lanes > 0)
     {
-        // 레가토 레인: 같은 악기를 더 만들어 한 악기로 묶는다 (음은 레인을 번갈아 울린다)
+        // 레가토 레인은 같은 악기를 더 생성해 한 악기로 묶습니다. 음은 레인을 번갈아 울립니다.
         std::vector<std::unique_ptr<Instrument>> list;
         list.push_back (std::move (tc.created.instrument));
         for (int i = 1; i < lanes; ++i)
@@ -106,7 +106,7 @@ void addSend (juce::AudioBuffer<float>& destination, int destStart, const juce::
             destination.addFrom (ch, destStart, source, ch, sourceStart, n, send.gain);
         return;
     }
-    // 격자 점의 선형 게인 사이를 직선으로 잇는다 (-120 dB 는 0)
+    // 격자 포인트의 선형 게인 사이를 직선으로 보간합니다. -120 dB는 0입니다.
     forEachGridStep (position, n, [&] (int offset, int count, int64_t grid)
     {
         const double g0 = juce::Decibels::decibelsToGain (send.level.atGrid (grid), -120.0);
@@ -137,7 +137,7 @@ std::unique_ptr<TrackContent> buildTrackContent (const Composition& c, const Tra
     const auto meters = c.meters();
     PerformanceContext pctx { tempo, c.barBeats(), spec.name, spec.transpose + def.transpose, &def.profile, spec.articulation, &def.keymap, &meters };
     const auto performed = perform (spec.notes, perf, pctx);
-    double latest = std::max (0.0, spec.delayMs);   // 늦춘 음이 곡 끝에서 잘리지 않게 (트랙과 아티큘레이션의 지연 가운데 가장 늦은 것)
+    double latest = std::max (0.0, spec.delayMs);   // 늦춘 음이 곡 끝에서 잘리지 않도록 트랙 지연과 아티큘레이션 지연 가운데 가장 늦은 값을 사용합니다.
     for (const auto& [name, art] : def.profile.articulations)
         latest = std::max (latest, spec.delayMs + art.delayMs);
     for (const auto& [name, delay] : spec.articulationDelayMs)
@@ -174,7 +174,7 @@ std::vector<size_t> trackProcessOrder (const Composition& c)
                         keys[i].push_back (it->second);
     std::vector<size_t> order;
     std::vector<bool> placed (n, false);
-    // 키가 모두 놓인 트랙 가운데 번호가 가장 작은 것을 고른다 (고리는 파서가 막는다)
+    // 키가 모두 처리된 트랙 가운데 번호가 가장 작은 트랙을 선택합니다. 순환은 파서가 막습니다.
     while (order.size() < n)
     {
         bool progressed = false;

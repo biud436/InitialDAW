@@ -17,7 +17,11 @@ bool plain (uint32_t c)
     return c != 0 && std::strchr (" .,;:-()_+=?!$#@[]/|*%~{}'\\", (int) c) != nullptr;
 }
 
-// UTF-8 을 코드 포인트로 읽는다 (잘못된 바이트는 그 바이트 값으로)
+/**
+ * UTF-8에서 코드 포인트 하나를 읽습니다.
+ *
+ * 잘못된 바이트는 그 바이트 값을 코드 포인트로 사용합니다.
+ */
 uint32_t nextCodePoint (const std::string& s, size_t& i)
 {
     const auto b0 = (uint8_t) s[i++];

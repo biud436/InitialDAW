@@ -43,7 +43,11 @@ int SampleRing::pop (float* left, float* right, int maxSamples) noexcept
     return n;
 }
 
-// 쓰기 스레드: 고리에서 꺼내 파일에 쓴다. 멈추라고 하면 남은 것을 다 쓰고 끝난다.
+/**
+ * 저장 스레드에서 링 버퍼의 샘플을 꺼내 파일에 저장합니다.
+ *
+ * 정지를 요청하면 남은 샘플을 모두 저장하고 끝납니다.
+ */
 void AudioTakeRecorder::drain()
 {
     std::vector<float> left (4096), right (4096);
@@ -90,7 +94,7 @@ bool AudioTakeRecorder::start (const juce::File& file, double sampleRate, int ch
         return false;
     }
     writer_ = std::move (writer);
-    // 20초 분량을 오디오 스레드와 쓰기 스레드 사이에 둔다
+    // 오디오 스레드와 저장 스레드 사이에 20초 분량의 버퍼를 둡니다.
     ring_.reset ((size_t) (sampleRate * 20.0));
     running_.store (true);
     thread_ = std::thread ([this] { drain(); });
@@ -123,17 +127,17 @@ void AudioTakeRecorder::push (const float* const* input, int numInputs, int numS
     if (! playing)
     {
         if (expected >= 0)
-            ended_.store (true, std::memory_order_relaxed);   // 멈췄다
+            ended_.store (true, std::memory_order_relaxed);   // 재생이 멈췄습니다.
         return;
     }
     if (expected >= 0 && songPosition != expected)
     {
         if (! loopPasses_)
         {
-            ended_.store (true, std::memory_order_relaxed);   // 탐색이나 반복으로 위치가 끊겼다
+            ended_.store (true, std::memory_order_relaxed);   // 탐색이나 반복으로 위치가 끊겼습니다.
             return;
         }
-        // 반복 녹음: 새 반복을 적고 이어 쓴다
+        // 반복 녹음이면 새 반복을 기록하고 이어서 저장합니다.
         const int n = passCount_.load (std::memory_order_relaxed);
         if (n < maxPasses)
         {
@@ -158,7 +162,7 @@ std::optional<AudioTake> AudioTakeRecorder::stop()
 {
     if (writer_ == nullptr)
         return std::nullopt;
-    running_.store (false, std::memory_order_release);   // 남은 것을 쓰고 닫는다
+    running_.store (false, std::memory_order_release);   // 남은 샘플을 저장하고 닫습니다.
     if (thread_.joinable())
         thread_.join();
     writer_->close();

@@ -89,12 +89,12 @@ TEST (every_planned_feature_is_now_accepted)
                     "cc1": [ { "beat": 0, "value": 40 } ],
                     "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 64, "articulation": "staccato" } ] } ],
       "master": { "targetLufs": -14 } })");
-    // 1단계에서는 아래가 모두 "not implemented" 오류였다. 5단계까지 구현되어 이제는 받아들인다.
+    // 1단계에서는 아래가 모두 "not implemented" 오류였습니다. 5단계까지 구현되었으므로 이제는 받아들입니다.
     CHECK (r.composition.has_value());
     CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].mixer"));
     CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].effects"));
-    CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].cc1"));                        // 4단계에서 구현되었다
-    CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].notes[0].articulation"));      // 악기와의 대조는 validate 와 render 가 한다
+    CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].cc1"));                        // 4단계에서 구현되었습니다.
+    CHECK (! mrtest::hasError (r.diagnostics, "$.tracks[0].notes[0].articulation"));      // 악기와의 대조는 validate와 render에서 처리합니다.
     CHECK (! mrtest::hasError (r.diagnostics, "$.master.targetLufs"));
     for (const auto& e : r.diagnostics.errors)
         CHECK (e.message.find ("not implemented") == std::string::npos);
@@ -105,14 +105,14 @@ TEST (automation_lane_interpolates)
     AutomationLane lane;
     lane.points = { { 0.0, 32.0, CurveShape::linear }, { 2.0, 55.0, CurveShape::step }, { 4.0, 84.0, CurveShape::smooth },
                     { 8.0, 48.0, CurveShape::exponential }, { 10.0, 96.0, CurveShape::linear } };
-    CHECK_NEAR (lane.valueAt (-1.0), 32.0, 1e-12);       // 앞은 첫 값
-    CHECK_NEAR (lane.valueAt (1.0), 43.5, 1e-12);        // linear 중간
-    CHECK_NEAR (lane.valueAt (3.0), 55.0, 1e-12);        // step 은 앞 값을 유지
+    CHECK_NEAR (lane.valueAt (-1.0), 32.0, 1e-12);       // 앞은 첫 값입니다.
+    CHECK_NEAR (lane.valueAt (1.0), 43.5, 1e-12);        // linear의 중간입니다.
+    CHECK_NEAR (lane.valueAt (3.0), 55.0, 1e-12);        // step은 앞 값을 유지합니다.
     CHECK_NEAR (lane.valueAt (4.0), 84.0, 1e-12);
-    CHECK_NEAR (lane.valueAt (6.0), 66.0, 1e-12);        // smooth 의 중간은 선형과 같다
-    CHECK (lane.valueAt (5.0) > 66.0 + 5.0);              // 앞쪽은 천천히 떠난다 (84 에 가깝다)
-    CHECK_NEAR (lane.valueAt (9.0), 48.0 * std::sqrt (2.0), 1e-9);   // exponential: 기하 평균
-    CHECK_NEAR (lane.valueAt (99.0), 96.0, 1e-12);       // 뒤는 마지막 값
+    CHECK_NEAR (lane.valueAt (6.0), 66.0, 1e-12);        // smooth의 중간은 선형과 같습니다.
+    CHECK (lane.valueAt (5.0) > 66.0 + 5.0);              // 앞쪽은 천천히 움직이므로 84에 가깝습니다.
+    CHECK_NEAR (lane.valueAt (9.0), 48.0 * std::sqrt (2.0), 1e-9);   // exponential은 기하 평균입니다.
+    CHECK_NEAR (lane.valueAt (99.0), 96.0, 1e-12);       // 뒤는 마지막 값입니다.
     CHECK_EQ (controllerName (11), std::string ("cc11"));
     CHECK_EQ (parseControllerName ("cc64").value_or (-1), 64);
     CHECK_EQ (parseControllerName ("pitchBend").value_or (-1), kPitchBend);
@@ -149,7 +149,7 @@ TEST (templates_make_valid_empty_songs)
     CHECK (list.size() >= 13);
     CHECK (d.warnings.empty());
     REQUIRE (! list.empty());
-    CHECK_EQ (list.front().id, std::string ("empty"));   // order 순
+    CHECK_EQ (list.front().id, std::string ("empty"));   // order 순서입니다.
     bool sawLoop = false;
     for (const auto& t : list)
     {
@@ -170,7 +170,7 @@ TEST (templates_make_valid_empty_songs)
         CHECK_EQ (notes, (size_t) 0);
         juce::var root;
         juce::JSON::parse (juce::String::fromUTF8 (text.c_str()), root);
-        CHECK_EQ (root.getProperty ("metadata", {}).getProperty ("template", {}).toString(), juce::String (t.id));   // 설명은 남기지 않는다
+        CHECK_EQ (root.getProperty ("metadata", {}).getProperty ("template", {}).toString(), juce::String (t.id));   // 설명은 남기지 않습니다.
     }
     CHECK (sawLoop);
 
@@ -181,7 +181,7 @@ TEST (templates_make_valid_empty_songs)
     bool threw = false;
     try { createSongFromTemplate (list.front(), "다시", out); }
     catch (const Failure&) { threw = true; }
-    CHECK (threw);   // 있는 파일을 덮어쓰지 않는다
+    CHECK (threw);   // 있는 파일을 덮어쓰지 않습니다.
 }
 
 TEST (chord_and_scale_tables_are_well_formed)
@@ -205,7 +205,7 @@ TEST (chord_and_scale_tables_are_well_formed)
         CHECK (! s.name.empty() && ! scaleGroupName (s.group).empty());
     }
     CHECK (scaleTypes().size() >= 50);
-    // 교회 선법은 장음계를 돌린 것이다
+    // 교회 선법은 major 스케일을 회전한 것입니다.
     const auto& major = findScaleType ("major")->intervals;
     const char* modes[] { "major", "dorian", "phrygian", "lydian", "mixolydian", "minor", "locrian" };
     for (int m = 0; m < 7; ++m)
@@ -227,8 +227,8 @@ TEST (chords_and_scales_make_pitches)
     CHECK (chordPitches (64, *m7) == std::vector<int> ({ 64, 67, 71, 74 }));
     CHECK (chordPitches (64, *m7, 1) == std::vector<int> ({ 67, 71, 74, 76 }));
     CHECK (chordPitches (64, *m7, 3) == std::vector<int> ({ 74, 76, 79, 83 }));
-    CHECK (chordPitches (64, *m7, 9) == chordPitches (64, *m7, 3));   // 음 수보다 많이 돌리지 않는다
-    CHECK (chordPitches (122, *findChordType ("maj")) == std::vector<int> ({ 122, 126 }));   // 127 위(129)는 뺀다
+    CHECK (chordPitches (64, *m7, 9) == chordPitches (64, *m7, 3));   // 음 수보다 많이 자리바꿈하지 않습니다.
+    CHECK (chordPitches (122, *findChordType ("maj")) == std::vector<int> ({ 122, 126 }));   // 127 위(129)는 제외합니다.
 
     const auto* major = findScaleType ("major");
     REQUIRE (major != nullptr);

@@ -1,5 +1,9 @@
-// music-render 명령행. 표준 출력에는 기계가 읽는 JSON 하나만 쓰고, 로그는 표준 오류로 보낸다.
-// 종료 코드: 0 성공, 1 입력이나 렌더링 오류, 2 사용법 오류.
+/**
+ * music-render 명령줄 도구입니다.
+ *
+ * 표준 출력에는 기계가 읽는 JSON 하나만 출력하고 로그는 표준 오류로 출력합니다.
+ * 종료 코드는 0이 성공, 1이 입력이나 렌더링 오류, 2가 사용법 오류입니다.
+ */
 
 #include "analysis/Analysis.h"
 #include "composition/Arrange.h"
@@ -351,7 +355,9 @@ std::optional<double> numberValue (const Args& a, const std::string& name)
     return std::nullopt;
 }
 
-// "17-32" 를 두 수로
+/**
+ * "17-32" 같은 범위 인자를 두 수로 변환합니다.
+ */
 std::pair<double, double> rangeArg (const std::string& name, const std::string& text)
 {
     const auto dash = text.find ('-', 1);
@@ -461,7 +467,11 @@ int cmdValidate (const Args& a)
     return ok ? exitOk : exitFailed;
 }
 
-// 실시간 재생기를 오디오 콜백처럼 블록마다 부르고(기본은 실제 시간에 맞춰), 처리 시간과 출력을 잰다.
+/**
+ * 실시간 재생기를 오디오 콜백처럼 블록마다 호출하고 처리 시간과 출력을 측정합니다.
+ *
+ * 기본값은 실제 시간에 맞춰 호출하는 것입니다.
+ */
 int cmdRealtime (const Args& a)
 {
     if (a.positional.size() != 1)
@@ -488,7 +498,7 @@ int cmdRealtime (const Args& a)
     if (callback < 16 || callback > 4096)
         throw UsageError ("--block-size must be between 16 and 4096");
     const bool pace = ! a.flag ("--no-pace");
-    po.aheadSeconds = std::clamp (numberArg ("--ahead", 0.0), 0.0, 2000.0) / 1000.0;   // 재생 버퍼 (ms)
+    po.aheadSeconds = std::clamp (numberArg ("--ahead", 0.0), 0.0, 2000.0) / 1000.0;   // 재생 버퍼(ms)입니다.
 
     const auto buildStart = std::chrono::steady_clock::now();
     RealtimePlayer player (c, po);
@@ -498,7 +508,7 @@ int cmdRealtime (const Args& a)
     player.seekSeconds (from);
     if (po.aheadSeconds > 0.0)
     {
-        // 앱처럼 멈춘 채 첫 콜백으로 재생 버퍼를 넘기고, 멈춘 블록이 쌓인 뒤 재생한다
+        // 앱처럼 멈춘 상태에서 첫 콜백으로 재생 버퍼를 넘기고 멈춘 블록이 쌓인 뒤 재생합니다.
         juce::AudioBuffer<float> idle (2, callback);
         player.process (idle.getArrayOfWritePointers(), 2, callback);
         for (int waited = 0; player.aheadSamples() < po.blockSize && waited < 1000; ++waited)
@@ -512,11 +522,11 @@ int cmdRealtime (const Args& a)
     const double blockSeconds = callback / po.sampleRate;
     double loadSum = 0.0, maxLoad = 0.0;
     int blocks = 0, late = 0;
-    juce::Array<juce::var> lateTimes;   // 늦은 블록의 곡 위치(초)와 부하, 가장 오래 걸린 악기, 앞의 30개
+    juce::Array<juce::var> lateTimes;   // 늦은 블록 앞의 30개에 대한 곡 위치(초), 부하, 가장 오래 걸린 악기입니다.
     const size_t trackCount = player.trackCount();
     std::vector<double> trackMax (trackCount, 0.0), trackSum (trackCount, 0.0);
-    std::vector<int> trackSlowest (trackCount, 0);   // 늦은 블록에서 가장 오래 걸린 트랙이었던 횟수
-    juce::Array<juce::var> dropoutTimes;              // 재생 버퍼가 빈 곡 위치(초)와 그때 쌓여 있던 샘플, 앞의 30개
+    std::vector<int> trackSlowest (trackCount, 0);   // 늦은 블록에서 가장 오래 걸린 트랙이었던 횟수입니다.
+    juce::Array<juce::var> dropoutTimes;              // 재생 버퍼가 빈 위치 앞의 30개에 대한 곡 위치(초)와 그때 쌓여 있던 샘플입니다.
     int dropoutsSeen = 0;
     auto deadline = std::chrono::steady_clock::now();
     for (int done = 0; done < total; done += callback)
@@ -538,7 +548,7 @@ int cmdRealtime (const Args& a)
         size_t slowest = 0;
         for (size_t i = 0; i < trackCount; ++i)
         {
-            const double s = player.trackRenderSeconds (i);   // 콜백이 블록을 나눴으면 마지막 조각의 시간
+            const double s = player.trackRenderSeconds (i);   // 콜백이 블록을 나눴으면 마지막 부분의 시간입니다.
             trackMax[i] = std::max (trackMax[i], s);
             trackSum[i] += s;
             if (s > player.trackRenderSeconds (slowest))
@@ -579,7 +589,7 @@ int cmdRealtime (const Args& a)
     o->setProperty ("late", lateTimes);
     if (po.aheadSeconds > 0.0)
     {
-        // 재생 버퍼: 오디오 콜백은 꺼내기만 하니 늦은 블록 대신 버퍼가 빈 자리를 센다
+        // 재생 버퍼를 사용하면 오디오 콜백은 꺼내기만 하므로 늦은 블록 대신 버퍼가 빈 횟수를 셉니다.
         o->setProperty ("aheadMs", number (po.aheadSeconds * 1000.0, 1));
         o->setProperty ("dropouts", player.dropouts());
         o->setProperty ("dropoutMs", number ((double) player.dropoutSamples() * 1000.0 / po.sampleRate, 1));
@@ -592,7 +602,7 @@ int cmdRealtime (const Args& a)
         auto* t = new juce::DynamicObject();
         t->setProperty ("name", juce::String (player.trackInfo (i).name));
         t->setProperty ("engine", juce::String (player.trackInfo (i).description));
-        t->setProperty ("averageMs", number (trackSum[i] * 1000.0 / std::max (1, blocks), 3));   // 악기가 블록마다 걸린 시간
+        t->setProperty ("averageMs", number (trackSum[i] * 1000.0 / std::max (1, blocks), 3));   // 악기가 블록마다 걸린 시간입니다.
         t->setProperty ("maxMs", number (trackMax[i] * 1000.0, 3));
         t->setProperty ("slowestInLateBlocks", trackSlowest[i]);
         tracks.add (juce::var (t));
@@ -609,7 +619,12 @@ int cmdRealtime (const Args& a)
     return exitOk;
 }
 
-// 마디마다의 크기와 대역, 음표 머리의 크기 (dB, 무음은 -120). 스템 파일 없이 크기를 견줄 때 쓴다 (tools/mix-report.py)
+/**
+ * 측정 결과를 JSON 객체로 변환합니다.
+ *
+ * 마디마다의 음량과 대역, 음표 머리의 음량(dB, 무음은 -120)을 담습니다.
+ * 스템 파일 없이 음량을 비교할 때 사용합니다(tools/mix-report.py).
+ */
 juce::var measureObject (const MeasureReport& m, const Composition& c)
 {
     auto round2 = [] (double v) { return juce::var (std::round (v * 100.0) / 100.0); };
@@ -661,7 +676,7 @@ juce::var measureObject (const MeasureReport& m, const Composition& c)
                 row.add (round2 (n.lateDb));
                 notes.add (row);
             }
-            so->setProperty ("notes", notes);   // [박, 음높이, 길이 (초), 머리 0.03~0.25 초, 0.05~0.1 초, 0.25~0.35 초]
+            so->setProperty ("notes", notes);   // [박, 음높이, 길이(초), 머리 0.03~0.25초, 0.05~0.1초, 0.25~0.35초]
         }
         stems.add (juce::var (so));
     }
@@ -1093,7 +1108,7 @@ int cmdInspect (const Args& a)
         throw UsageError ("inspect needs exactly one audio file");
     const auto file = fileArg (a.positional[0]);
     const auto data = readAudioFile (file);
-    // 정수 파일은 최대 코드값에 닿으면 클리핑으로 본다
+    // 정수 파일은 최대 코드값에 닿으면 클리핑으로 간주합니다.
     const float threshold = data.floatingPoint ? 1.0f : (float) (1.0 - 1.5 / std::pow (2.0, data.bitDepth - 1));
     const auto stats = analyseAudio (data.buffer, (int) data.samples, data.sampleRate, threshold);
     auto* o = new juce::DynamicObject();
@@ -1175,7 +1190,11 @@ int cmdSampler (const Args& a)
     return exitOk;
 }
 
-// 격자: 1/16 (16분음표), 1/8t (셋잇단 8분음표), 0.25 (박)
+/**
+ * 격자 인자를 박 단위로 변환합니다.
+ *
+ * 1/16(16분음표), 1/8t(셋잇단 8분음표), 0.25(박) 같은 형식을 입력받습니다.
+ */
 double gridArg (const std::string& text)
 {
     const juce::String t (text);
@@ -1219,7 +1238,12 @@ int cmdTempo (const Args& a)
     return tempo ? exitOk : exitFailed;
 }
 
-// --noise, --profile <s>:<len>, --hum 50|60|auto|off, --declick, --no-declick 를 base 위에 (없는 옵션은 그대로 둔다)
+/**
+ * 노이즈 제거 옵션을 base 위에 적용합니다.
+ *
+ * --noise, --profile <s>:<len>, --hum 50|60|auto|off, --declick, --no-declick를 읽습니다.
+ * 지정하지 않은 옵션은 base의 값을 유지합니다.
+ */
 ClipRestore restoreOptions (const Args& a, ClipRestore base)
 {
     if (const auto noise = numberValue (a, "--noise"))
@@ -1449,7 +1473,7 @@ int cmdTranscribe (const Args& a)
     const auto notes = transcribeMelody (audio, from, seconds);
     const auto instrument = a.value ("--instrument").value_or ("grand-piano");
     const auto title = a.value ("--title").value_or (audio.getFileNameWithoutExtension().toStdString());
-    // 받아 적은 구간의 처음이 0 박이다
+    // 받아 적은 범위의 처음이 0박입니다.
     const auto list = transcribedNotesJson (notes, [&] (double s) { return (s - from) * bpm / 60.0; });
     auto* track = new juce::DynamicObject();
     track->setProperty ("name", juce::String::fromUTF8 (title.c_str()));
@@ -1508,7 +1532,7 @@ int cmdExportMusicXml (const Args& a)
         for (const auto& part : parts)
             options.tracks.push_back (trackArg (c, part.trim().toStdString()));
     }
-    // 건반 이름이 있는 악기는 타악기 보표
+    // 건반 이름이 있는 악기는 타악기 보표로 표시합니다.
     options.percussion = [&registry] (const TrackSpec& t)
     {
         const auto* def = registry.find (t.instrument);
@@ -1650,7 +1674,11 @@ int cmdImportMidi (const Args& a)
     return exitOk;
 }
 
-// 트랙 하나: 1부터 센 번호나 이름
+/**
+ * 트랙 인자 하나를 트랙 번호로 변환합니다.
+ *
+ * 1부터 센 번호나 트랙 이름을 입력받습니다.
+ */
 size_t trackArg (const Composition& c, const std::string& text)
 {
     for (size_t i = 0; i < c.tracks.size(); ++i)
@@ -1667,7 +1695,11 @@ size_t trackArg (const Composition& c, const std::string& text)
     throw Failure ("invalid-input", "unknown track '" + text + "'" + (s.empty() ? std::string {} : " (did you mean '" + s + "'?)"));
 }
 
-// --tracks: "2-4" 또는 "Lead,Bass" (없으면 모든 트랙)
+/**
+ * --tracks 인자를 트랙 번호 목록으로 변환합니다.
+ *
+ * "2-4" 또는 "Lead,Bass" 형식을 입력받고 인자가 없으면 모든 트랙을 반환합니다.
+ */
 std::vector<size_t> tracksArg (const Args& a, const Composition& c)
 {
     std::vector<size_t> out;
@@ -1691,14 +1723,18 @@ std::vector<size_t> tracksArg (const Args& a, const Composition& c)
     for (const auto& part : parts)
         out.push_back (trackArg (c, part.trim().toStdString()));
     std::sort (out.begin(), out.end());
-    // 구간 편집은 이어진 트랙만 (붙이는 자리가 순서대로다)
+    // 범위 편집은 이어진 트랙에만 적용합니다. 붙여넣는 위치가 트랙 순서를 따르기 때문입니다.
     for (size_t i = 1; i < out.size(); ++i)
         if (out[i] != out[i - 1] + 1)
             throw UsageError ("--tracks must name adjacent tracks");
     return out;
 }
 
-// 그루브: 기본 그루브의 id 또는 JSON 파일
+/**
+ * 그루브 인자를 읽습니다.
+ *
+ * 기본 그루브의 id 또는 JSON 파일을 입력받습니다.
+ */
 Groove grooveArg (const std::string& text)
 {
     if (const auto* g = findFactoryGroove (text))
@@ -1885,12 +1921,12 @@ int cmdArrange (const Args& a)
     };
 
     const auto& root = doc->root();
-    const auto folder = source.getParentDirectory();   // 길이가 적히지 않은 클립의 파일
+    const auto folder = source.getParentDirectory();   // 길이가 적히지 않은 클립의 파일을 찾는 폴더입니다.
     juce::var after;
-    juce::Array<juce::var> restored;   // arrange restore 가 미리 만든 복원의 결과
+    juce::Array<juce::var> restored;   // arrange restore가 미리 계산한 노이즈 제거 결과입니다.
     if (op == "insert-bars")
     {
-        // 넣는 마디는 넣는 자리 앞의 박자로 (그 자리의 박자 바꾸기는 뒤로 밀린다)
+        // 삽입하는 마디는 삽입 위치 앞의 박자를 사용합니다. 그 위치의 박자 변경은 뒤로 밀립니다.
         const double at = barArg ("--at", op);
         const double barBeats = meters.barBeatsAt (at > 0.0 ? at - 1.0e-6 : 0.0);
         after = withTimeInserted (root, at, std::stod (need ("--count", op)) * barBeats, folder);
@@ -1917,7 +1953,7 @@ int cmdArrange (const Args& a)
         const size_t at = a.value ("--at") ? std::min (c.tracks.size(), (size_t) std::max (1, std::stoi (*a.value ("--at"))) - 1) : c.tracks.size();
         if (const auto templ = a.value ("--template"))
         {
-            // 기본 템플릿의 id 또는 템플릿 파일
+            // 기본 템플릿의 id 또는 템플릿 파일을 읽습니다.
             juce::var t;
             for (const auto& [id, value] : factoryTrackTemplates())
                 if (id == *templ)
@@ -1965,7 +2001,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "follow-tempo")
     {
-        // 곡의 템포를 오디오 클립의 연주에 맞춘다 (--clip 이 없으면 첫 들리는 클립)
+        // 곡의 템포를 오디오 클립의 연주에 맞춥니다. --clip이 없으면 처음 들리는 클립을 사용합니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         size_t k = 0;
@@ -1984,7 +2020,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "groove")
     {
-        // 음표 트랙은 음표를, 오디오 트랙은 클립의 어택(워프 마커)을 그루브로
+        // 음표 트랙은 음표를, 오디오 트랙은 클립의 어택(워프 마커)을 그루브로 추출합니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         const auto groove = grooveArg (need ("--groove", op));
@@ -2019,7 +2055,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "tune" || op == "untune")
     {
-        // 오디오 트랙의 클립 음높이 교정 (--clip 이 없으면 모든 들리는 클립)
+        // 오디오 트랙 클립에 피치 보정을 적용합니다. --clip이 없으면 들리는 클립 모두에 적용합니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         if (track.clips.empty())
@@ -2047,14 +2083,15 @@ int cmdArrange (const Args& a)
             auto clip = track.clips[k];
             clip.pitchCorrection = correction;
             if (correction)
-                clip.warpSlices = false;   // 자른 조각은 늘이지 않는다
+                clip.warpSlices = false;   // 자른 슬라이스는 타임 스트레치하지 않습니다.
             trackJson = withClip (trackJson, k, clip);
         }
         after.getProperty ("tracks", juce::var()).getArray()->set ((int) index, trackJson);
     }
     else if (op == "pitch-edit")
     {
-        // 오디오 트랙 클립의 음 하나 (음 번호는 클립이 트는 구간의 음 덩어리를 1 부터 센다)
+        // 오디오 트랙 클립의 오디오 음표 하나를 편집합니다.
+        // 음표 번호는 클립이 재생하는 범위의 오디오 음표를 1부터 셉니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         if (track.clips.empty())
@@ -2080,7 +2117,7 @@ int cmdArrange (const Args& a)
             clip.pitchEdits.clear();
         else
         {
-            // 앱과 같은 번호: 파일 전체의 음 가운데 클립이 트는 구간의 음
+            // 앱과 같은 번호를 사용합니다. 파일 전체의 오디오 음표 가운데 클립이 재생하는 범위의 음표를 셉니다.
             const auto all = fileNoteSegments (clipSourceFile (clip, folder));
             const auto [first, last] = segmentRange (*all, clip.offsetSeconds, clip.offsetSeconds + clipLengthSeconds (clip, folder));
             const int n = std::stoi (*noteArg);
@@ -2088,7 +2125,7 @@ int cmdArrange (const Args& a)
                 throw UsageError ("--note must be a note number from 1 to " + std::to_string (last - first) + " (the clip has "
                                   + std::to_string (last - first) + " notes)");
             const auto& s = (*all)[first + (size_t) n - 1];
-            // 이 음에 걸친 편집은 지우고, 처음 것의 값을 이어 쓴다
+            // 이 음표에 걸친 편집은 삭제하고 처음 편집의 값을 이어서 사용합니다.
             PitchEdit e;
             bool had = false;
             std::vector<PitchEdit> kept;
@@ -2117,7 +2154,7 @@ int cmdArrange (const Args& a)
                     const auto target = parseNoteName (*to);
                     if (! target)
                         throw UsageError ("--to must be a note name like E4 or Bb3");
-                    e.semitones = std::clamp (*target - (s.midi + clip.pitchSemitones), -24.0, 24.0);   // 들리는 가운데 높이를 그 음에
+                    e.semitones = std::clamp (*target - (s.midi + clip.pitchSemitones), -24.0, 24.0);   // 들리는 가운데 음높이를 목표 음에 맞춥니다.
                 }
                 if (const auto flatten = numberValue (a, "--flatten"))
                     e.flatten = std::clamp (*flatten, 0.0, 100.0) / 100.0;
@@ -2135,7 +2172,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "reverse" || op == "fade" || op == "crossfade" || op == "restore" || op == "unrestore")
     {
-        // 오디오 트랙의 클립 (--clip 이 없으면 모든 들리는 클립)
+        // 오디오 트랙의 클립을 편집합니다. --clip이 없으면 들리는 클립 모두를 편집합니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         if (track.clips.empty())
@@ -2172,14 +2209,14 @@ int cmdArrange (const Args& a)
                     clips[k].restore.reset();
                 else
                 {
-                    // 옵션이 하나도 없으면 잡음 12 dB (처음 켤 때), 있으면 지금 값 위에 그 옵션만
+                    // 처음 켤 때 옵션이 하나도 없으면 노이즈를 12 dB 줄입니다. 옵션이 있으면 현재 값 위에 그 옵션만 적용합니다.
                     const bool none = ! a.value ("--noise") && ! a.value ("--profile") && ! a.value ("--hum") && ! a.flag ("--declick")
                                       && ! a.flag ("--no-declick");
                     auto r = restoreOptions (a, clips[k].restore.value_or (ClipRestore {}));
                     if (none && ! clips[k].restore)
                         r.noiseDb = 12.0;
                     clips[k].restore = r.active() ? std::optional<ClipRestore> (r) : std::nullopt;
-                    // 복원한 소리를 미리 만들어 결과를 알린다 (클릭 수, 잰 험, 잡음 크기)
+                    // 노이즈를 제거한 소리를 미리 계산해 결과(클릭 수, 측정한 험, 노이즈 음량)를 알립니다.
                     std::string error;
                     dsp::RestoreReport report;
                     if (r.active() && clipAudio (clips[k], folder, 48000.0, error, &report) != nullptr)
@@ -2223,7 +2260,7 @@ int cmdArrange (const Args& a)
         }
         else
         {
-            // 클립과 그 뒤에서 겹치거나 맞붙은 다음 클립 (시작 순서, 들리는 클립끼리)
+            // 클립과 그 뒤에서 겹치거나 맞붙은 다음 클립을 찾습니다. 들리는 클립끼리 시작 순서로 비교합니다.
             const double length = std::clamp (numberValue (a, "--ms").value_or (20.0), 1.0, 10000.0) / 1000.0;
             std::vector<size_t> order;
             for (size_t k = 0; k < clips.size(); ++k)
@@ -2256,7 +2293,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "quantize-audio" || op == "unwarp")
     {
-        // 오디오 트랙의 클립 (--clip 이 없으면 모든 들리는 클립)
+        // 오디오 트랙의 클립을 편집합니다. --clip이 없으면 들리는 클립 모두를 편집합니다.
         const auto index = trackOperand();
         const auto& track = c.tracks[index];
         if (track.clips.empty())
@@ -2297,13 +2334,13 @@ int cmdArrange (const Args& a)
                 const double length = clipLengthSeconds (clip, folder);
                 clip.warp = quantizedWarp (clip, TempoMap (c.tempo), length, detectOnsets (clipSourceFile (clip, folder), clip.offsetSeconds, length), options);
                 if (clip.warp.empty())
-                    continue;   // 옮길 어택이 없다
-                clip.stretch = 1.0;   // 마커가 지금의 늘이기를 담는다
+                    continue;   // 이동할 어택이 없습니다.
+                clip.stretch = 1.0;   // 워프 마커가 현재의 타임 스트레치를 담습니다.
                 if (const auto mode = a.value ("--mode"))
                     clip.warpSlices = *mode == "slice";
                 if (clip.warpSlices)
                 {
-                    clip.pitchSemitones = 0.0;   // 자른 조각은 파일의 높이로 튼다
+                    clip.pitchSemitones = 0.0;   // 자른 슬라이스는 파일의 음높이로 재생합니다.
                     clip.pitchCorrection.reset();
                     clip.pitchEdits.clear();
                 }
@@ -2333,7 +2370,7 @@ int cmdArrange (const Args& a)
     }
     else if (op == "move-section" || op == "duplicate-section" || op == "delete-section")
     {
-        // 구간: 번호 (1부터) 나 그 마커의 이름
+        // 구간은 번호(1부터)나 구간을 시작하는 마커의 이름으로 지정합니다.
         const auto sections = sectionsOf (root, folder);
         auto sectionArg = [&] (const std::string& text, bool allowEnd) -> size_t
         {
@@ -2553,7 +2590,11 @@ int cmdNew (const Args& a)
     return exitOk;
 }
 
-// 곡을 읽어 앱의 저장과 같은 형식으로 다시 쓴다. --check 는 쓰지 않고 바뀌는지만 알린다.
+/**
+ * 곡을 읽어 앱의 저장과 같은 형식으로 다시 저장합니다.
+ *
+ * --check이면 저장하지 않고 내용이 바뀌는지만 알립니다.
+ */
 int cmdFormat (const Args& a)
 {
     if (a.positional.size() != 1)
@@ -2704,7 +2745,7 @@ int cmdPlugins (const Args& a)
             throw UsageError ("plugins " + sub + " needs exactly one plugin (a .vst3 path or an AudioUnit identifier)");
         const auto format = pluginFormatFor (a, rest[0]);
         const auto plugin = pluginPathArg (format, rest[0]);
-        host.allowLocation (plugin);   // 명령줄에 직접 준 플러그인
+        host.allowLocation (plugin);   // 명령줄에서 직접 지정한 플러그인입니다.
         juce::PluginDescription chosen;
         std::string error;
         auto instance = host.load (format, plugin, a.value ("--name").value_or (""), 48000.0, 512, chosen, error);
@@ -2794,7 +2835,7 @@ int main (int argc, char** argv)
         if (args.command == "validate") return cmdValidate (args);
         if (args.command == "render" || args.command == "plugins" || args.command == "realtime")
         {
-            HostSession session;   // 플러그인을 쓸 수 있는 동안 살아 있고, 돌아가기 전에 정리된다
+            HostSession session;   // 플러그인을 사용하는 동안 유지하고 반환하기 전에 정리합니다.
             if (args.command == "realtime")
                 return cmdRealtime (args);
             return args.command == "render" ? cmdRender (args) : cmdPlugins (args);

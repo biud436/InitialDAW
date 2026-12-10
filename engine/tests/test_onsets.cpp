@@ -16,7 +16,12 @@ namespace
 
 constexpr double rate = 48000.0;
 
-// 드럼 루프: 박마다 킥(1, 3박)이나 스네어(2, 4박), 8분음표마다 하이햇. 소리의 시작 시각을 hits 에 남긴다
+/**
+ * 드럼 루프를 생성합니다.
+ *
+ * 박마다 킥(1, 3박)이나 스네어(2, 4박)가 있고 8분음표마다 하이햇이 있습니다.
+ * 소리의 시작 시각을 hits에 기록합니다.
+ */
 std::vector<float> drumLoop (double bpm, double beats, std::vector<double>& hits, double swing = 0.0)
 {
     const double beat = 60.0 / bpm;
@@ -39,11 +44,11 @@ std::vector<float> drumLoop (double bpm, double beats, std::vector<double>& hits
             else
             {
                 const double w = noise.gaussian();
-                hp = 0.9 * (hp + w - previous);   // 고역 통과
+                hp = 0.9 * (hp + w - previous);   // 고역 통과 필터입니다.
                 previous = w;
                 v = (kind == 1 ? 0.35 * std::exp (-t * 22.0) : 0.12 * std::exp (-t * 90.0)) * hp;
             }
-            const double fade = std::min (1.0, (length - i) / (0.01 * rate));   // 끝을 10 ms 로 줄인다 (잘린 자리가 어택이 되지 않게)
+            const double fade = std::min (1.0, (length - i) / (0.01 * rate));   // 잘린 위치가 어택이 되지 않도록 끝을 10 ms에 걸쳐 줄입니다.
             x[(size_t) (start + i)] += (float) (v * fade);
         }
     };
@@ -74,7 +79,7 @@ TEST (onsets_mark_each_hit_of_a_drum_loop)
         worst = std::max (worst, std::abs (onsets[i] - hits[i]));
     std::printf ("    worst onset error %.2f ms\n", worst * 1000.0);
     CHECK (worst < 0.004);
-    // 어택 앞에서 자른다 (소리의 머리를 잃지 않는다)
+    // 소리의 머리를 잃지 않도록 어택 앞에서 자릅니다.
     for (size_t i = 0; i < hits.size(); ++i)
         CHECK (onsets[i] <= hits[i] + 0.0005);
 }
@@ -86,16 +91,16 @@ TEST (tempo_of_a_loop)
     const auto t = estimateTempo (loop.data(), (int) loop.size(), rate);
     REQUIRE (t.has_value());
     std::printf ("    128 BPM loop: %.3f BPM, confidence %.2f, first beat %.3f s\n", t->bpm, t->confidence, t->firstBeatSeconds);
-    CHECK_NEAR (t->bpm, 128.0, 1.0e-6);   // 두 마디 길이에 맞춘다
+    CHECK_NEAR (t->bpm, 128.0, 1.0e-6);   // 두 마디 길이에 맞춥니다.
     CHECK (t->firstBeatSeconds < 0.02);
-    // 마디에 맞지 않는 길이 (스윙 있는 92 BPM, 10 박 반): 길이에 맞추지 않고 잰다
+    // 마디에 맞지 않는 길이(스윙 있는 92 BPM, 10박 반)는 길이에 맞추지 않고 측정합니다.
     hits.clear();
     const auto swung = drumLoop (92.0, 10.5, hits, 0.2);
     const auto s = estimateTempo (swung.data(), (int) swung.size(), rate);
     REQUIRE (s.has_value());
     std::printf ("    92 BPM swung: %.3f BPM, confidence %.2f\n", s->bpm, s->confidence);
     CHECK_NEAR (s->bpm, 92.0, 0.5);
-    // 무음과 어택 하나는 템포가 없다
+    // 무음과 어택 하나에는 템포가 없습니다.
     std::vector<float> silence (96000, 0.0f);
     CHECK (! estimateTempo (silence.data(), (int) silence.size(), rate).has_value());
 }
@@ -103,7 +108,7 @@ TEST (tempo_of_a_loop)
 TEST (slices_play_back_the_loop)
 {
 #if MUSIC_RENDER_HAS_SFIZZ
-    // 120 BPM 에서 조각을 원래 자리(초 x 2 박)에서 치면 원래 루프와 같다 (조각 끝 5 ms 의 줄임만 다르다)
+    // 120 BPM에서 조각을 원래 위치(초 x 2박)에서 치면 원래 루프와 같습니다. 조각 끝 5 ms의 페이드만 다릅니다.
     std::vector<double> hits;
     const auto x = drumLoop (120.0, 8.0, hits);
     juce::AudioBuffer<float> b (1, (int) x.size());
@@ -134,8 +139,8 @@ TEST (slices_play_back_the_loop)
     o.output = dir.getChildFile ("song.wav");
     renderComposition (*parsed.composition, o);
     const auto out = readAudioFile (o.output).buffer;
-    // 크기는 그대로 (SFZ 가 sfizz 의 기본 감쇠를 되돌린다). 파형은 256 샘플 칸마다 -1~1 샘플의 어긋남을 허락해 견준다:
-    // 음의 박을 소수로 적어 샘플 자리가 반올림에 따라 움직이고, sfizz 가 미리 읽은 데이터에서 나중에 읽은 데이터로 바꿔 탈 때 한 샘플 걷는다
+    // SFZ가 sfizz의 기본 감쇠를 보정하므로 크기는 그대로입니다. 파형은 256 샘플 칸마다 -1~1 샘플의 어긋남을 허용해 비교합니다.
+    // 음표의 박을 소수로 적으므로 샘플 위치가 반올림에 따라 움직이고 sfizz는 미리 읽은 데이터에서 나중에 읽은 데이터로 전환할 때 한 샘플 밀립니다.
     const auto file = readAudioFile (loop).buffer;
     const int n = std::min (out.getNumSamples(), file.getNumSamples()) - 1;
     double energyIn = 0.0, energyOut = 0.0, error = 0.0;
@@ -170,7 +175,7 @@ TEST (slices_play_back_the_loop)
 
 TEST (beat_tracking_follows_a_speeding_performance)
 {
-    // 90 에서 110 BPM 으로 빨라지는 40 박 (박마다 ±8 ms 흔들림), 마디 첫 박이 크고 박 사이에 여린 8분음표
+    // 90에서 110 BPM으로 빨라지는 40박(박마다 ±8 ms 흔들림)이고 마디 첫 박이 크며 박 사이에 여린 8분음표가 있습니다.
     const double rate = 48000.0;
     Random rng (31);
     std::vector<double> truth;

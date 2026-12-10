@@ -14,7 +14,12 @@ namespace mr
 
 namespace
 {
-// SFZ 가 가리킬 소리의 경로: SFZ 의 폴더 안이거나, 둘 다 within(곡 폴더) 안이면 상대 경로 (폴더째 옮겨진다), 아니면 절대 경로
+/**
+ * SFZ가 가리킬 소리의 경로를 반환합니다.
+ *
+ * 소리가 SFZ의 폴더 안에 있거나 둘 다 within(곡 폴더) 안에 있으면 폴더째 이동해도 경로가 유지되도록 상대 경로를 반환합니다.
+ * 그 밖에는 절대 경로를 반환합니다.
+ */
 juce::String samplePath (const juce::File& sfzFile, const juce::File& sample, const juce::File& within)
 {
     const auto folder = sfzFile.getParentDirectory();
@@ -22,7 +27,12 @@ juce::String samplePath (const juce::File& sfzFile, const juce::File& sample, co
     return sample.isAChildOf (folder) || together ? sample.getRelativePathFrom (folder).replaceCharacter ('\\', '/') : sample.getFullPathName();
 }
 
-// sfizz 는 전체 크기(-7.35 dB)와 팬 법칙으로 샘플을 11.51 dB 작게 낸다 (모노와 스테레오 모두). 세기 127 이 녹음 크기 그대로 울리게 되돌린다
+/**
+ * sfizz의 음량 감소를 되돌리는 volume 값입니다.
+ *
+ * sfizz는 전체 음량(-7.35 dB)과 팬 법칙 때문에 모노와 스테레오 샘플을 모두 11.51 dB 작게 재생합니다.
+ * 이 값으로 벨로시티 127이 녹음의 음량 그대로 울리게 합니다.
+ */
 const char* const kUnityVolume = "11.51";
 } // namespace
 
@@ -45,7 +55,7 @@ std::optional<PitchEstimate> estimatePitch (const juce::File& audio, double star
     for (int ch = 0; ch < b.getNumChannels(); ++ch)
         for (int i = 0; i < b.getNumSamples(); ++i)
             mono[(size_t) i] += b.getSample (ch, i) / (float) b.getNumChannels();
-    // 어택 뒤 3초까지
+    // 어택 뒤 3초까지 측정합니다.
     const int first = (int) std::lround ((startSeconds + 0.05) * sr);
     int last = std::min (b.getNumSamples(), first + (int) std::lround (3.0 * sr));
     if (lengthSeconds)
@@ -82,12 +92,12 @@ SamplerResult writeSamplerSfz (const juce::File& sfzFile, const juce::File& samp
         if (result.pitch)
         {
             result.rootKey = std::clamp ((int) std::lround (result.pitch->midi), 0, 127);
-            result.tuneCents = std::round ((result.rootKey - result.pitch->midi) * 1000.0) / 10.0;   // 잰 높이를 건반에 맞춘다
+            result.tuneCents = std::round ((result.rootKey - result.pitch->midi) * 1000.0) / 10.0;   // 측정한 음높이를 건반에 맞춥니다.
             if (std::abs (result.tuneCents) < 0.05)
                 result.tuneCents = 0.0;
         }
     }
-    const auto info = readAudioFile (sample);   // 샘플레이트 (구간을 샘플로)
+    const auto info = readAudioFile (sample);   // 범위를 샘플로 변환할 샘플레이트입니다.
     juce::String text;
     text << "// InitialDAW quick sampler: " << sample.getFileName() << "\n";
     text << "<global>\namp_veltrack=100\nvolume=" << kUnityVolume << "\nampeg_release=" << juce::String (o.releaseSeconds, 3) << "\n";

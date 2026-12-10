@@ -31,7 +31,7 @@ Composition bounceComposition (const Composition& composition, size_t track)
     if (track >= composition.tracks.size())
         throw Failure ("invalid-input", "no track " + std::to_string (track));
     Composition c = composition;
-    // 그 트랙과 키 트랙들 (키의 키도)
+    // 바운스할 트랙과 키 트랙들을 모읍니다. 키 트랙의 키 트랙도 포함합니다.
     std::set<std::string> keep { c.tracks[track].name };
     std::vector<std::string> todo { c.tracks[track].name };
     while (! todo.empty())
@@ -99,7 +99,7 @@ BounceResult BounceRender::run (const juce::File& output)
     const int64_t total = buffer.getNumSamples();
     const double sr = options_.sampleRate;
 
-    // 소리가 있는 처음과 끝 (-120 dBFS 위)
+    // 소리가 있는(-120 dBFS 위) 처음과 끝을 찾습니다.
     constexpr float threshold = 1.0e-6f;
     int64_t first = -1, last = -1;
     float peak = 0.0f;
@@ -121,12 +121,12 @@ BounceResult BounceRender::run (const juce::File& output)
         result.silent = true;
         return result;
     }
-    // 앞은 그 소리가 든 마디의 첫 박에서. 클립 재생기와 같은 식으로 샘플을 정한다
+    // 앞은 소리가 든 마디의 첫 박에서 자릅니다. 샘플은 클립 재생기와 같은 식으로 계산합니다.
     const TempoMap tempo (composition_.tempo);
     const auto meters = composition_.meters();
     double startBeat = meters.floorToBar (std::max (0.0, tempo.beatAt ((double) first / sr)) + 1.0e-9);
     int64_t start = (int64_t) std::llround (tempo.secondsAt (startBeat) * sr);
-    while (start > first && startBeat > 0.0)   // 반올림으로 첫 소리를 넘으면 한 마디 앞으로
+    while (start > first && startBeat > 0.0)   // 반올림 때문에 첫 소리를 넘으면 한 마디 앞으로 이동합니다.
     {
         startBeat = meters.barStart (std::max (0, meters.barAt (startBeat) - 1));
         start = (int64_t) std::llround (tempo.secondsAt (startBeat) * sr);

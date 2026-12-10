@@ -32,7 +32,7 @@ void LaneGains::ramp (size_t lane, int64_t from, int64_t to, float target)
     while (! p.empty() && p.back().first >= from)
         p.pop_back();
     p.push_back ({ from, start });
-    // 등전력 (다른 높이의 두 소리를 바꿀 때 합한 세기가 고르다): 오르면 sin, 내리면 cos 꼴을 여덟 마디의 선으로
+    // 등전력 곡선이므로 음높이가 다른 두 소리를 전환할 때 합한 음량이 고릅니다. 오르면 sin, 내리면 cos 모양을 선분 여덟 개로 근사합니다.
     constexpr int segments = 8;
     if (to - from >= segments)
         for (int k = 1; k < segments; ++k)
@@ -88,7 +88,7 @@ void LegatoLanes::render (juce::AudioBuffer<float>& buffer, int numSamples, cons
                 lm.addEvent (m, meta.samplePosition);
     }
 
-    const int64_t outputStart = blockStart - latencySamples();   // 악기에서 나온 소리의 곡 위치
+    const int64_t outputStart = blockStart - latencySamples();   // 악기에서 나온 소리의 곡 위치입니다.
     for (size_t i = 0; i < lanes_.size(); ++i)
     {
         auto& target = i == 0 ? buffer : scratch_;

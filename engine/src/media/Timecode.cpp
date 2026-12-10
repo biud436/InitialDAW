@@ -24,7 +24,7 @@ FrameRate frameRateFromFps (double fps)
     const double whole = std::round (fps);
     if (std::abs (fps - whole) < 1.0e-3)
         return { (int) whole, 1 };
-    // NTSC 계열: n * 1000 / 1001
+    // NTSC 계열은 n * 1000 / 1001입니다.
     const double ntsc = std::round (fps * 1.001);
     if (std::abs (fps - ntsc / 1.001) < 2.0e-3)
         return { (int) ntsc * 1000, 1001 };
@@ -35,7 +35,7 @@ int64_t frameAtSeconds (double seconds, FrameRate rate)
 {
     if (! rate.valid())
         return 0;
-    // 프레임 경계의 반올림 오차를 막는다 (1 마이크로초 안은 다음 프레임)
+    // 프레임 경계의 반올림 오차를 막으려고 1마이크로초 안은 다음 프레임으로 간주합니다.
     return (int64_t) std::floor (seconds * rate.num / rate.den + 1.0e-6);
 }
 
@@ -54,8 +54,8 @@ std::string timecode (int64_t frame, FrameRate rate, bool dropFrame)
     const bool drop = dropFrame && rate.dropFrame();
     if (drop)
     {
-        // SMPTE 12M: 분마다 앞 프레임 번호 둘(59.94 는 넷)을 건너뛰고 10분째는 건너뛰지 않는다
-        const int64_t dropped = fps / 15;                       // 2 또는 4
+        // SMPTE 12M에 따라 1분마다 앞 프레임 번호 둘(59.94는 넷)을 건너뛰고 10분째에는 건너뛰지 않습니다.
+        const int64_t dropped = fps / 15;                       // 2 또는 4입니다.
         const int64_t perMinute = fps * 60 - dropped;           // 1798, 3596
         const int64_t perTen = perMinute * 10 + dropped;        // 17982, 35964
         const int64_t tens = n / perTen, rest = n % perTen;

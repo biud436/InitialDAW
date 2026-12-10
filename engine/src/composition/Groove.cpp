@@ -19,7 +19,12 @@ const GrooveStep& stepAt (const Groove& g, long long index)
     return g.steps[(size_t) (((index % n) + n) % n)];
 }
 
-// 짝의 둘째 음이 짝 길이의 percent 에 온다 (50 은 곧게)
+/**
+ * 스윙 그루브를 생성합니다.
+ *
+ * 짝의 둘째 음표가 짝 길이의 percent 위치에 옵니다.
+ * 50이면 스윙이 없습니다.
+ */
 Groove swing (const std::string& id, const std::string& name, double grid, double percent)
 {
     Groove g;
@@ -38,7 +43,9 @@ double median (std::vector<double> v)
 
 double tidy (double v) { return std::round (v * 1.0e5) / 1.0e5; }
 
-// 칸마다 모은 어긋남과 세기로
+/**
+ * 칸마다 모은 타이밍 차이와 벨로시티 가중치로 그루브를 생성합니다.
+ */
 Groove collect (const std::vector<double>& beats, const std::vector<double>& weights, double grid, double lengthBeats)
 {
     Groove g;

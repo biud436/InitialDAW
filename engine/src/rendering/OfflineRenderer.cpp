@@ -92,13 +92,24 @@ struct Meter
 
 struct TrackState
 {
-    int outputBus = -1;   // 페이더 뒤의 소리를 보낼 버스 (-1 은 마스터)
+    /**
+     * 페이더 뒤의 소리를 보낼 버스
+     *
+     * -1이면 마스터로 보냅니다.
+     */
+    int outputBus = -1;
     const TrackSpec* spec = nullptr;
     TrackChain chain;
     size_t cursor = 0;
     DelayLine align;
     juce::AudioBuffer<float> pre, post;
-    juce::AudioBuffer<float> key;   // 다른 트랙의 사이드체인 키일 때: 정렬 전의 프리 페이더 신호
+
+    /**
+     * 정렬 전의 프리 페이더 신호
+     *
+     * 이 트랙이 다른 트랙의 사이드체인 키일 때 사용합니다.
+     */
+    juce::AudioBuffer<float> key;
     std::unique_ptr<StreamingWavWriter> stem;
     std::unique_ptr<StemMeter> measure;
     Meter meter;
@@ -108,9 +119,21 @@ struct TrackState
 struct BusState
 {
     const BusSpec* spec = nullptr;
-    EffectChain chain;   // 만들기 단계에서 (플러그인 효과는 메시지 스레드에서 만든다)
+
+    /**
+     * 효과 체인
+     *
+     * 준비 단계에서 생성하고 플러그인 효과는 메시지 스레드에서 생성합니다.
+     */
+    EffectChain chain;
     ChannelGains fader;
-    juce::AudioBuffer<float> input;   // 곡 전체 길이 (효과는 루프 뒤에 전체 버퍼로)
+
+    /**
+     * 곡 전체 길이의 입력
+     *
+     * 효과는 블록 루프가 끝난 뒤 전체 버퍼에 적용합니다.
+     */
+    juce::AudioBuffer<float> input;
     std::unique_ptr<StreamingWavWriter> stem;
     std::unique_ptr<StemMeter> measure;
     Meter meter;
@@ -135,7 +158,9 @@ MeasuredStem measuredStem (const std::string& name, const std::string& kind, Ste
     return m;
 }
 
-// 마디의 경계 (샘플), 곡 끝 (꼬리 포함) 까지
+/**
+ * 곡 끝(꼬리 포함)까지 마디의 경계(샘플)를 반환합니다.
+ */
 std::vector<std::pair<double, int64_t>> barBounds (const Composition& c, const TempoMap& tempo, double sr, int64_t total)
 {
     const auto meters = c.meters();
@@ -178,12 +203,12 @@ MeasureReport measureReport (const Composition& c, const TempoMap& tempo, double
         if (! ts.measure)
             continue;
         auto stem = measuredStem (ts.spec->name, "track", *ts.measure, bars);
-        std::map<std::pair<int, int>, std::vector<std::pair<size_t, int64_t>>> open;   // (채널, 음높이) → 켜진 음 (번호, 샘플)
+        std::map<std::pair<int, int>, std::vector<std::pair<size_t, int64_t>>> open;   // (채널, 음높이) → 노트 온 상태인 음표(번호, 샘플)
         for (const auto& e : ts.chain.content->events)
             if (e.message.isNoteOn())
             {
                 NoteLevel n;
-                const int64_t heard = e.heard >= 0 ? e.heard : e.sample;   // 레가토로 이은 음은 바꾸기가 시작하는 때
+                const int64_t heard = e.heard >= 0 ? e.heard : e.sample;   // 레가토로 연결한 음은 넘어가기 시작하는 시각을 사용합니다.
                 n.beat = tempo.beatAt ((double) heard / sr);
                 n.pitch = e.message.getNoteNumber();
                 n.attackDb = window (*ts.measure, heard, 0.03, 0.25);
@@ -244,7 +269,11 @@ void raisedCosineFade (juce::AudioBuffer<float>& buffer, int64_t from, int64_t c
     }
 }
 
-// 두 창 [a - n, a) 와 [b - n, b) 의 차이 (b 쪽 크기에 대한 dB) 와 b 쪽 크기
+/**
+ * 두 창 [a - n, a)와 [b - n, b)의 차이와 b 쪽 음량을 반환합니다.
+ *
+ * 차이는 b 쪽 음량에 대한 dB입니다.
+ */
 std::pair<std::optional<double>, std::optional<double>> seamDifference (const juce::AudioBuffer<float>& x, int64_t a, int64_t b, int64_t n)
 {
     double power = 0.0, diff = 0.0;
@@ -287,7 +316,13 @@ struct OfflineRender::State
     EffectChain masterChain;
     double lastNoteEnd = 0.0;
     std::chrono::steady_clock::time_point clockStart;
-    std::chrono::steady_clock::time_point builtAt;   // 악기를 다 만든 때 (플러그인이 샘플을 읽기 시작한 때)
+
+    /**
+     * 악기 생성을 마친 시각
+     *
+     * 플러그인이 샘플을 읽기 시작한 시각입니다.
+     */
+    std::chrono::steady_clock::time_point builtAt;
     bool ran = false;
 };
 
@@ -369,7 +404,7 @@ OfflineRender::OfflineRender (const Composition& composition, const RenderOption
         ts.post.setSize (2, options.blockSize);
     }
 
-    // 트랙 사이의 사이드체인 키를 압축기 자리의 소리에 맞춘다 (키 트랙보다 덜 늦은 트랙은 압축기 앞에서 소리를 늦춘다)
+    // 트랙 사이의 사이드체인 키를 컴프레서 위치의 소리에 맞춥니다. 키 트랙보다 덜 늦은 트랙은 컴프레서 앞에서 소리를 늦춥니다.
     std::vector<TrackChain*> chains (s.tracks.size(), nullptr);
     for (size_t ti = 0; ti < s.tracks.size(); ++ti)
         if (s.tracks[ti].report.audible)
@@ -385,7 +420,7 @@ OfflineRender::OfflineRender (const Composition& composition, const RenderOption
                     if (key.spec->name == source && key.report.audible && key.key.getNumSamples() == 0)
                         key.key.setSize (2, options.blockSize);
 
-    // 버스와 마스터의 효과 사슬 (버스의 키는 버스 입력처럼 정렬되어 있다)
+    // 버스와 마스터의 효과 체인을 생성합니다. 버스의 키는 버스 입력처럼 정렬되어 있습니다.
     for (auto& bs : s.buses)
     {
         bs.chain = createEffectChain (bs.spec->effects, c.sourceFile.getParentDirectory(), options.sampleRate, options.blockSize, &s.tempo);
@@ -414,8 +449,8 @@ RenderReport OfflineRender::run()
     const int block = options.blockSize;
     setProgress (options, 0.0f);
 
-    // ---- 샘플을 뒤에서 읽는 플러그인 악기: 정의의 loadSeconds 가 지날 때까지 (악기를 만든 때부터) 기다린다.
-    //      기다리지 않으면 읽기가 끝나기 전의 곡 앞부분이 무음으로 나온다 ----
+    // ---- 샘플을 백그라운드에서 읽는 플러그인 악기: 악기를 생성한 때부터 정의의 loadSeconds가 지날 때까지 기다립니다.
+    //      기다리지 않으면 읽기가 끝나기 전의 곡 앞부분이 무음으로 출력됩니다 ----
     double loadSeconds = 0.0;
     for (const auto& ts : tracks)
         if (ts.report.audible && ts.chain.created.def != nullptr)
@@ -434,14 +469,14 @@ RenderReport OfflineRender::run()
         log::info ("waited " + formatNumber (report.pluginLoadWaitSeconds, 2) + " s for plugin instruments to load their samples");
     }
 
-    // ---- 길이: 마지막 음의 끝, 또는 컨트롤러 곡선의 마지막 점(페달을 떼는 시각 등) 중 늦은 쪽 ----
+    // ---- 길이: 마지막 음표의 끝과 컨트롤러 오토메이션의 마지막 포인트(페달을 떼는 시각 등) 가운데 늦은 쪽 ----
     const double endSec = songEndSeconds (c, tempo, s.lastNoteEnd, &report.warnings);
     const double totalSec = std::max (0.1, endSec + c.render.tailSeconds);
     const int64_t total = (int64_t) std::ceil (totalSec * sr);
     if (total > (int64_t) std::numeric_limits<int>::max())
         throw Failure ("invalid-input", "rendered length is too long");
 
-    // ---- 내보낼 구간: 반복이나 박 범위 ----
+    // ---- 내보낼 범위: 반복 구간이나 박 범위 ----
     int64_t outStart = 0, outEnd = total;
     if (options.loop)
     {
@@ -474,7 +509,7 @@ RenderReport OfflineRender::run()
         rr.fadeSeconds = (double) (outEnd - endSample) / sr;
     }
 
-    // ---- 지연 보상: 모든 트랙을 가장 긴 지연에 맞춘다 ----
+    // ---- 레이턴시 보상: 모든 트랙을 가장 긴 레이턴시에 맞춥니다 ----
     int maxLatency = 0;
     for (const auto& ts : tracks)
         if (ts.report.audible)
@@ -537,14 +572,14 @@ RenderReport OfflineRender::run()
     }
     juce::MidiBuffer midi;
 
-    // ---- 사이드체인: 키 트랙을 먼저 처리한다. 버스의 키는 곡 전체 길이로 모아 둔다 ----
+    // ---- 사이드체인: 키 트랙을 먼저 처리합니다. 버스의 키는 곡 전체 길이로 모아 둡니다 ----
     const auto order = trackProcessOrder (c);
     std::map<std::string, size_t> trackIndex;
     for (size_t i = 0; i < tracks.size(); ++i)
         trackIndex[c.tracks[i].name] = i;
     juce::AudioBuffer<float> silence (2, block);
     silence.clear();
-    std::map<size_t, juce::AudioBuffer<float>> busKeys;   // 트랙 번호 → 정렬된 프리 페이더 신호 (곡 전체, 버스와 마스터의 키)
+    std::map<size_t, juce::AudioBuffer<float>> busKeys;   // 트랙 번호 → 정렬된 프리 페이더 신호입니다. 곡 전체 길이이고 버스와 마스터의 키로 사용합니다.
     auto collectKeys = [&] (const std::vector<EffectSpec>& effects)
     {
         for (const auto& e : effects)
@@ -560,7 +595,7 @@ RenderReport OfflineRender::run()
         collectKeys (b.effects);
     collectKeys (c.master.effects);
 
-    // 반복 s 에서 정렬된 블록은 곡의 [s - maxLatency, s - maxLatency + n) 이다.
+    // 블록 위치 s에서 정렬된 블록은 곡의 [s - maxLatency, s - maxLatency + n)입니다.
     const int64_t renderEnd = total + maxLatency;
     for (int64_t start = 0; start < renderEnd; start += block)
     {
@@ -590,7 +625,8 @@ RenderReport OfflineRender::run()
             ts.chain.content->expression.process (ts.pre, n, start - ts.chain.instrumentLatency);
             for (const auto& source : ts.chain.effects.sidechainSources())
             {
-                // 키 트랙은 이 반복에서 이미 처리했다 (정렬 전의 프리 페이더 신호, 압축기가 자기 자리에 맞춘다). 뮤트된 키는 무음이다.
+                // 키 트랙은 이 블록에서 이미 처리했습니다. 키는 정렬 전의 프리 페이더 신호이고 컴프레서가 자기 위치에 맞춥니다.
+                // 뮤트된 키는 무음입니다.
                 const auto& key = tracks[trackIndex.at (source)];
                 const auto& signal = key.report.audible ? key.key : silence;
                 ts.chain.effects.setSidechainInput (source, signal.getReadPointer (0), signal.getReadPointer (1));
@@ -616,7 +652,7 @@ RenderReport OfflineRender::run()
             for (const auto& send : ts.chain.sends)
                 addSend (buses[send.bus].input, (int) (dst + srcOffset), send.preFader ? ts.pre : ts.post, srcOffset, count, send,
                          BlockPosition { dst + srcOffset, false });
-            auto& destination = ts.outputBus >= 0 ? buses[(size_t) ts.outputBus].input : master;   // 서브그룹 버스나 마스터
+            auto& destination = ts.outputBus >= 0 ? buses[(size_t) ts.outputBus].input : master;   // 서브그룹 버스나 마스터로 보냅니다.
             for (int ch = 0; ch < 2; ++ch)
                 destination.addFrom (ch, (int) (dst + srcOffset), ts.post, ch, srcOffset, count);
             ts.meter.add (ts.post, srcOffset, count);
@@ -629,7 +665,7 @@ RenderReport OfflineRender::run()
     }
     setProgress (options, 0.9f);
 
-    // ---- 버스: 효과는 전체 버퍼로 (지연을 되돌린다), 페이더, 마스터로 ----
+    // ---- 버스: 효과는 전체 버퍼에 적용하고(레이턴시를 되돌립니다) 페이더를 거쳐 마스터로 보냅니다 ----
     for (auto& bs : buses)
     {
         auto& chain = bs.chain;
@@ -667,7 +703,7 @@ RenderReport OfflineRender::run()
             masterKeys[source] = &it->second;
     if (c.master.targetLufs)
     {
-        // 끝의 리미터 앞까지 처리하고 재서 맞춘 뒤 리미터를 거친다. 리미터가 라우드니스를 깎으면 다시 맞춘다.
+        // 끝의 리미터 앞까지 처리하고 측정해 맞춘 뒤 리미터를 거칩니다. 리미터가 라우드니스를 깎으면 다시 맞춥니다.
         auto limiter = masterChain.takeTrailingLimiter();
         processOffline (masterChain, master, (int) total, block, &masterKeys);
         auto& norm = report.normalisation;
@@ -724,7 +760,7 @@ RenderReport OfflineRender::run()
         report.masterStem = f.getFullPathName().toStdString();
     }
 
-    // ---- 자르기: 반복은 끝을 반복 시작 앞의 소리로 잇는다, 구간은 앞뒤를 줄인다 ----
+    // ---- 자르기: 반복 구간은 끝을 반복 시작 앞의 소리로 연결하고 박 범위는 앞뒤 음량을 줄입니다 ----
     AudioFileTags tags;
     tags.title = c.title;
     if (report.loop.applied)

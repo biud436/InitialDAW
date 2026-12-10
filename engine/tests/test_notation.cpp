@@ -50,21 +50,21 @@ TEST (key_names_and_spelling)
     CHECK (keyName ({ -5, true }) == "Bb minor");
     CHECK (keyName ({ 6, false }) == "F# major");
     CHECK (! parseKeyName ("H major").has_value());
-    CHECK (! parseKeyName ("G# major").has_value());   // 여덟 샵
+    CHECK (! parseKeyName ("G# major").has_value());   // 샵이 여덟입니다.
     CHECK_EQ (parseKeyName ("C")->fifths, 0);
-    // 철자
+    // 철자를 확인합니다.
     const KeySignature bbMinor { -5, true }, eMajor { 4, false }, cMajor {}, dMinor { -1, true };
     CHECK (spellingName (spellPitch (61, bbMinor)) == "Db4");
-    CHECK (spellingName (spellPitch (69, bbMinor)) == "A4");    // 이끎음
+    CHECK (spellingName (spellPitch (69, bbMinor)) == "A4");    // 이끎음입니다.
     CHECK (spellingName (spellPitch (66, bbMinor)) == "Gb4");
     CHECK (spellingName (spellPitch (68, eMajor)) == "G#4");
     CHECK (spellingName (spellPitch (63, eMajor)) == "D#4");
     CHECK (spellingName (spellPitch (70, cMajor)) == "Bb4");
     CHECK (spellingName (spellPitch (66, cMajor)) == "F#4");
-    CHECK (spellingName (spellPitch (61, dMinor)) == "C#4");    // 이끎음
-    CHECK (spellingName (spellPitch (71, dMinor)) == "B4");     // 올린 6도
-    CHECK (spellingName (spellPitch (72, { 7, false })) == "B#4");   // C# 장조의 B#
-    // 추정: C 장조의 음계와 A 화성 단음계
+    CHECK (spellingName (spellPitch (61, dMinor)) == "C#4");    // 이끎음입니다.
+    CHECK (spellingName (spellPitch (71, dMinor)) == "B4");     // 올린 6도입니다.
+    CHECK (spellingName (spellPitch (72, { 7, false })) == "B#4");   // C# 장조의 B#입니다.
+    // 추정: C major 스케일과 A harmonic minor 스케일을 확인합니다.
     std::vector<double> major (12, 0.0), minor (12, 0.0);
     for (const int pc : { 0, 2, 4, 5, 7, 9, 11 })
         major[(size_t) pc] = 1.0;
@@ -78,7 +78,7 @@ TEST (key_names_and_spelling)
 
 TEST (score_measures_values_and_ties)
 {
-    // C4 4분, E4 8분, F#4 점4분(박을 넘어 8분 + 4분 붙임줄), 둘째 마디 처음부터 셋째 마디로 넘는 온음표
+    // C4 4분, E4 8분, F#4 점4분(박을 넘어 8분 + 4분 붙임줄), 둘째 마디 처음부터 셋째 마디로 넘는 온음표입니다.
     const auto c = song (n (60, 0, 1) + ", " + n (64, 1, 0.5) + ", " + n (66, 1.5, 1.5) + ", " + n (67, 6, 4), R"(, "key": "C major")");
     const auto score = buildScore (c);
     REQUIRE (score.parts.size() == 1);
@@ -93,7 +93,7 @@ TEST (score_measures_values_and_ties)
     CHECK (m1[3].type == "quarter" && m1[3].pitches[0].tieStop && ! m1[3].pitches[0].tieStart);
     CHECK (m1[2].pitches[0].accidental == std::optional<int> (1) && ! m1[3].pitches[0].accidental);
     CHECK (m1[4].rest && m1[4].type == "quarter");
-    // 둘째 마디: 반쉼표, 반음표(붙임줄 시작) / 셋째 마디: 반음표(붙임줄 끝), 반쉼표
+    // 둘째 마디는 반쉼표와 반음표(붙임줄 시작)이고 셋째 마디는 반음표(붙임줄 끝)와 반쉼표입니다.
     const auto& m2 = part.measures[1].staves[0];
     REQUIRE (m2.size() == 2);
     CHECK (m2[0].rest && m2[0].type == "half");
@@ -106,7 +106,7 @@ TEST (score_measures_values_and_ties)
 
 TEST (score_triplets_rests_accidentals_and_chords)
 {
-    // 셋잇단 8분 셋, 4분 화음 C E G, 빈 둘째 마디, 셋째 마디 F#, F#, F (제자리표)
+    // 셋잇단 8분 셋, 4분 화음 C E G, 빈 둘째 마디, 셋째 마디 F#, F#, F(제자리표)입니다.
     const auto c = song (n (60, 0, 1.0 / 3) + ", " + n (62, 1.0 / 3, 1.0 / 3) + ", " + n (64, 2.0 / 3, 1.0 / 3) + ", " + n (60, 1, 1) + ", "
                          + n (64, 1, 1) + ", " + n (67, 1, 1) + ", " + n (66, 8, 1) + ", " + n (66, 9, 1) + ", " + n (65, 10, 1), R"(, "key": "C major")");
     const auto score = buildScore (c);
@@ -126,7 +126,7 @@ TEST (score_triplets_rests_accidentals_and_chords)
 
 TEST (score_meter_and_key_changes_and_grand_staff)
 {
-    // 3/4 로 바뀐 셋째 마디, 셋째 마디의 E 장조, 건반 악기의 큰보표
+    // 3/4로 바뀐 셋째 마디, 셋째 마디의 E 장조, 건반 악기의 큰보표를 확인합니다.
     const auto c = song (n (48, 0, 1) + ", " + n (72, 0, 1) + ", " + n (50, 4, 1) + ", " + n (74, 4, 1) + ", " + n (68, 8, 3) + ", " + n (40, 8, 3),
                          R"(, "key": "C minor", "meterChanges": [ { "beat": 8, "timeSignature": [3, 4] } ], "keyChanges": [ { "beat": 8, "key": "E major" } ])",
                          "synth.piano");
@@ -138,16 +138,16 @@ TEST (score_meter_and_key_changes_and_grand_staff)
     CHECK (part.measures[2].timeChanged && part.measures[2].beatsPerBar == 3 && part.measures[2].length == 72);
     CHECK (part.measures[2].keyChanged && part.measures[2].key == (KeySignature { 4, false }));
     CHECK (pitches (part.measures[0].staves[1][0]) == "C3" && pitches (part.measures[0].staves[0][0]) == "C5");
-    CHECK (pitches (part.measures[2].staves[0][0]) == "G#4" && ! part.measures[2].staves[0][0].pitches[0].accidental);   // 조표의 G#
+    CHECK (pitches (part.measures[2].staves[0][0]) == "G#4" && ! part.measures[2].staves[0][0].pitches[0].accidental);   // 조표의 G#입니다.
     CHECK (part.measures[2].staves[0][0].type == "half" && part.measures[2].staves[0][0].dots == 1);
-    // 조가 C 단조인 첫 마디의 Ab 는 조표
+    // 조가 C 단조인 첫 마디의 Ab는 조표에 있습니다.
     const auto c2 = song (n (68, 0, 1), R"(, "key": "C minor")");
     CHECK (pitches (buildScore (c2).parts[0].measures[0].staves[0][0]) == "Ab4");
 }
 
 TEST (score_part_groups_tracks_as_staves)
 {
-    // scorePart 가 같은 두 트랙은 한 파트의 두 보표: 가운데 C 를 넘는 음도 제 트랙의 보표에 남는다
+    // scorePart가 같은 두 트랙은 한 파트의 두 보표이고 가운데 C를 넘는 음도 자기 트랙의 보표에 남습니다.
     auto r = mrtest::parse (R"({ "tempo": 120, "timeSignature": [4, 4], "tracks": [
         { "name": "Right", "instrument": "synth.piano", "scorePart": "Piano", "notes": [ )" + n (72, 0, 2) + ", " + n (55, 2, 2) + R"( ] },
         { "name": "Solo", "instrument": "synth.pluck", "notes": [ )" + n (67, 0, 4) + R"( ] },
@@ -161,7 +161,7 @@ TEST (score_part_groups_tracks_as_staves)
     CHECK (piano.clefs[0] == Clef::treble && piano.clefs[1] == Clef::bass);
     CHECK (pitches (piano.measures[0].staves[0][0]) == "C5" && pitches (piano.measures[0].staves[0][1]) == "G3");
     CHECK (pitches (piano.measures[0].staves[1][0]) == "C2" && pitches (piano.measures[0].staves[1][1]) == "E4");
-    // 묶인 트랙 가운데 하나만 골라도 묶음 전체가 한 파트
+    // 묶인 트랙 가운데 하나만 선택해도 묶음 전체가 한 파트입니다.
     ScoreOptions one;
     one.tracks = { 2 };
     const auto picked = buildScore (*r.composition, one);
@@ -171,7 +171,7 @@ TEST (score_part_groups_tracks_as_staves)
 
 TEST (score_performance_marks)
 {
-    // 앞꾸밈음, 굴린 화음, 스타카토 (페달 없이), 페달 (밟기, 갈아 밟기, 떼기), 셈여림 (바뀐 마디에만)
+    // 앞꾸밈음, 굴린 화음, 스타카토(페달 없이), 페달(밟기, 갈아 밟기, 떼기), 셈여림(바뀐 마디에만)을 확인합니다.
     auto r = mrtest::parse (R"({ "tempo": 120, "timeSignature": [4, 4], "tracks": [ { "name": "Piano", "instrument": "synth.pluck",
         "automation": { "cc64": [ { "beat": 0, "value": 0, "curve": "step" }, { "beat": 8, "value": 110, "curve": "step" }, { "beat": 11.97, "value": 0, "curve": "step" },
                                   { "beat": 12.08, "value": 110, "curve": "step" }, { "beat": 15, "value": 0, "curve": "step" } ] },
@@ -187,7 +187,7 @@ TEST (score_performance_marks)
     CHECK (first[0].rest && first[0].type == "quarter");
     CHECK (pitches (first[1]) == "C5" && first[1].type == "quarter" && first[1].grace.size() == 1 && spellingName (first[1].grace[0].spelling) == "B4");
     CHECK (pitches (first[2]) == "C4 E4 G4" && first[2].arpeggio && ! first[1].arpeggio);
-    // 페달 없는 둘째 마디의 끊은 8분음표는 점이 찍힌 8분음표, 페달을 밟은 셋째 마디의 같은 음은 그대로
+    // 페달 없는 둘째 마디의 끊은 8분음표는 점이 찍힌 8분음표이고 페달을 밟은 셋째 마디의 같은 음은 그대로입니다.
     CHECK (m[1].staves[0][0].staccato && m[1].staves[0][0].type == "eighth" && m[1].staves[0][1].staccato && ! m[1].staves[0][2].staccato);
     CHECK (! m[2].staves[0][0].staccato);
     auto kinds = [] (const NotatedMeasure& measure)
@@ -218,7 +218,7 @@ TEST (musicxml_document)
     CHECK (juce::String::fromUTF8 (text.c_str()).contains ("<!DOCTYPE score-partwise"));
     const auto* part = xml->getChildByName ("part");
     REQUIRE (part != nullptr);
-    CHECK_EQ (part->getNumChildElements(), 2);   // 두 마디 (붙임줄로 넘는 음)
+    CHECK_EQ (part->getNumChildElements(), 2);   // 붙임줄로 넘는 음이 있어 두 마디입니다.
     const auto* m1 = part->getChildByName ("measure");
     CHECK (m1->getChildByName ("attributes")->getChildByName ("divisions")->getAllSubText() == "24");
     CHECK (m1->getChildByName ("attributes")->getChildByName ("key")->getChildByName ("fifths")->getAllSubText() == "1");
@@ -231,9 +231,9 @@ TEST (musicxml_document)
         for (auto* tie : note->getChildWithTagNameIterator ("tie"))
             ties += tie->getStringAttribute ("type") == "start" ? 1 : 0;
     }
-    CHECK_EQ (durations, 96);   // 마디를 채운다
+    CHECK_EQ (durations, 96);   // 마디를 채웁니다.
     CHECK_EQ (triplets, 3);
-    CHECK_EQ (ties, 1);         // G4 가 다음 마디로
+    CHECK_EQ (ties, 1);         // G4가 다음 마디로 이어집니다.
     CHECK (juce::String::fromUTF8 (text.c_str()).contains ("<rehearsal>A</rehearsal>"));
     CHECK (juce::String::fromUTF8 (text.c_str()).contains ("<per-minute>120</per-minute>"));
 }
@@ -252,7 +252,7 @@ TEST (midi_carries_key_signatures)
 
 TEST (score_reads_detached_notes_to_the_next_start)
 {
-    // 12/8 의 끊어 쓴 8분음표 (0.4 박), 한 박 뒤에 다음 음이 오는 0.84 박 (4분음표), 마지막 4분음표 뒤의 진짜 쉼표
+    // 12/8의 끊어 쓴 8분음표(0.4박), 한 박 뒤에 다음 음이 오는 0.84박(4분음표), 마지막 4분음표 뒤의 실제 쉼표입니다.
     auto c = song (n (60, 0, 0.4) + ", " + n (62, 0.5, 0.4) + ", " + n (64, 1, 0.4) + ", " + n (65, 1.5, 0.84) + ", " + n (67, 2.5, 0.4) + ", "
                    + n (69, 3, 1), R"(, "key": "C major")");
     c.beatsPerBar = 12;
@@ -264,12 +264,12 @@ TEST (score_reads_detached_notes_to_the_next_start)
     CHECK (m1[3].type == "quarter" && m1[3].dots == 0 && pitches (m1[3]) == "F4");
     CHECK (m1[4].type == "eighth" && pitches (m1[4]) == "G4");
     CHECK (m1[5].type == "quarter" && pitches (m1[5]) == "A4");
-    CHECK (m1[6].rest);   // 그 뒤의 쉼표는 남는다
+    CHECK (m1[6].rest);   // 그 뒤의 쉼표는 남습니다.
 }
 
 TEST (score_gathers_strummed_chords)
 {
-    // 줄마다 0.02 박씩 늦게 친 화음 (끝도 조금씩 다르다)과 그 뒤 8분음표 둘
+    // 줄마다 0.02박씩 늦게 친 화음(끝도 조금씩 다릅니다)과 그 뒤 8분음표 둘입니다.
     const auto c = song (n (55, 0, 0.98) + ", " + n (59, 0.02, 0.96) + ", " + n (62, 0.04, 0.95) + ", " + n (67, 0.06, 0.94) + ", " + n (67, 1, 0.5)
                          + ", " + n (69, 1.5, 0.5), R"(, "key": "G major")");
     const auto score = buildScore (c);
@@ -287,8 +287,8 @@ TEST (key_at_a_beat_and_its_scale)
     CHECK (keyAt (c, 0.0) == (KeySignature { -3, true }));
     CHECK (keyAt (c, 7.99) == (KeySignature { -3, true }));
     CHECK (keyAt (c, 8.0) == (KeySignature { 4, false }));
-    CHECK (! keyAt (song (n (60, 0, 1)), 4.0).has_value());   // 적히지 않은 조는 추정하지 않는다
-    // C 단조: C D Eb F G Ab Bb, E 장조: E F# G# A B C# D#
+    CHECK (! keyAt (song (n (60, 0, 1)), 4.0).has_value());   // 적히지 않은 조는 추정하지 않습니다.
+    // C 단조는 C D Eb F G Ab Bb이고 E 장조는 E F# G# A B C# D#입니다.
     const KeySignature cMinor { -3, true }, eMajor { 4, false };
     std::string inC, inE;
     for (int p = 60; p < 72; ++p)

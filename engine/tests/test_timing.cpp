@@ -29,7 +29,7 @@ TEST (tempo_steps_accumulate)
 TEST (tempo_ramp_matches_numeric_integration)
 {
     TempoMap t ({ { 0.0, 60.0, true }, { 4.0, 120.0, false } });
-    // 60 → 120 bpm 를 4박 동안: ∫ 60/bpm(b) db = 4 ln 2
+    // 4박 동안 60 → 120 bpm이면 ∫ 60/bpm(b) db = 4 ln 2입니다.
     CHECK_NEAR (t.secondsAt (4.0), 4.0 * std::log (2.0), 1e-9);
     double numeric = 0.0;
     const int steps = 200000;
@@ -40,7 +40,7 @@ TEST (tempo_ramp_matches_numeric_integration)
     }
     CHECK_NEAR (t.secondsAt (2.0), numeric, 1e-6);
     CHECK_NEAR (t.bpmAt (2.0), 90.0, 1e-12);
-    CHECK_NEAR (t.secondsAt (6.0), 4.0 * std::log (2.0) + 1.0, 1e-9);   // 램프 뒤는 120 고정
+    CHECK_NEAR (t.secondsAt (6.0), 4.0 * std::log (2.0) + 1.0, 1e-9);   // 램프 뒤는 120 고정입니다.
     for (double b : { 0.25, 1.0, 3.3, 4.0, 7.5 })
         CHECK_NEAR (t.beatAt (t.secondsAt (b)), b, 1e-9);
 }

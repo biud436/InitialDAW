@@ -13,7 +13,11 @@ using namespace mr;
 namespace
 {
 
-// 두 채널의 사인파를 블록마다 넣는다 (오른쪽은 sign 배)
+/**
+ * 두 채널의 사인파를 블록마다 입력합니다.
+ *
+ * 오른쪽은 왼쪽의 sign배입니다.
+ */
 StemMeter sineMeter (double hz, double amplitude, float sign, double seconds = 1.0, double sr = 48000.0)
 {
     StemMeter m (sr);
@@ -47,10 +51,10 @@ TEST (stem_meter_reads_power_bands_and_side)
         sum += v;
     CHECK_NEAR (powerDb (sum), 10.0 * std::log10 (0.125), 0.1);
     CHECK (bands[6] / sum > 0.99);                           // 500~1000 Hz
-    CHECK (m.sidePower (0, 48000) < 1.0e-10);                // 두 채널이 같으면 사이드가 없다
+    CHECK (m.sidePower (0, 48000) < 1.0e-10);                // 두 채널이 같으면 사이드가 없습니다.
     CHECK_NEAR (powerDb (m.power (12000, 24000)), 10.0 * std::log10 (0.125), 0.05);
 
-    auto wide = sineMeter (700.0, 0.5, -1.0f);               // 반대 위상이면 모두 사이드다
+    auto wide = sineMeter (700.0, 0.5, -1.0f);               // 반대 위상이면 모두 사이드입니다.
     CHECK_NEAR (powerDb (wide.sidePower (0, 48000)), 10.0 * std::log10 (0.125), 0.05);
 }
 
@@ -79,7 +83,7 @@ TEST (render_measures_bars_bands_and_note_heads_without_stems)
     const auto report = renderComposition (*r.composition, o);
     const auto& m = report.measure;
     REQUIRE (m.applied);
-    REQUIRE (m.barStartBeats.size() == 4);                   // 0, 4, 8 박과 꼬리의 끝 (3.75 + 0.5 = 4.25 초 = 8.5 박)
+    REQUIRE (m.barStartBeats.size() == 4);                   // 0, 4, 8박과 꼬리의 끝(3.75 + 0.5 = 4.25초 = 8.5박)입니다.
     CHECK_NEAR (m.barStartBeats[1], 4.0, 1.0e-9);
     CHECK_NEAR (m.barStartBeats.back(), 8.5, 1.0e-6);
     CHECK_NEAR (m.barStartSeconds[2], 4.0, 1.0e-6);
@@ -89,18 +93,18 @@ TEST (render_measures_bars_bands_and_note_heads_without_stems)
     CHECK_EQ (m.stems[1].kind, std::string ("master"));
     REQUIRE (tone.barDb.size() == 3);
     CHECK (tone.barDb[0] > -30.0);
-    CHECK (tone.barDb[2] < tone.barDb[0] - 20.0);            // 음이 끝난 뒤의 꼬리는 거의 무음
+    CHECK (tone.barDb[2] < tone.barDb[0] - 20.0);            // 음표가 끝난 뒤의 꼬리는 거의 무음입니다.
     int loudest = 0;
     for (int b = 1; b < measureBandCount; ++b)
         if (tone.barBandDb[0][(size_t) b] > tone.barBandDb[0][(size_t) loudest])
             loudest = b;
-    CHECK_EQ (loudest, 5);                                   // A4 (440 Hz) 는 400~500 Hz
+    CHECK_EQ (loudest, 5);                                   // A4(440 Hz)는 400~500 Hz 대역입니다.
     REQUIRE (tone.notes.size() == 2);
     CHECK_NEAR (tone.notes[1].beat, 4.0, 0.01);
     CHECK_EQ (tone.notes[1].pitch, 69);
     CHECK_NEAR (tone.notes[0].seconds, 1.5, 0.01);
     CHECK_NEAR (tone.notes[1].seconds, 1.75, 0.01);
     CHECK (tone.notes[0].attackDb > -30.0);
-    CHECK_NEAR (tone.notes[0].lateDb, tone.notes[0].attackDb, 1.5);   // 이어지는 사인파는 머리 뒤에 사라지지 않는다
-    CHECK (report.tracks[0].stem.empty());                   // 스템 파일을 쓰지 않는다
+    CHECK_NEAR (tone.notes[0].lateDb, tone.notes[0].attackDb, 1.5);   // 이어지는 사인파는 머리 뒤에 사라지지 않습니다.
+    CHECK (report.tracks[0].stem.empty());                   // 스템 파일을 저장하지 않습니다.
 }

@@ -21,7 +21,7 @@ TEST (factory_presets_are_valid_effects)
             validateEffectSpec (spec, d);
             if (! CHECK (d.ok() && d.warnings.empty()))
                 std::fprintf (stderr, "    preset %s: %s\n", p.id.c_str(), d.errors.empty() ? "warning" : d.errors[0].message.c_str());
-            // 만들어 소리를 지날 수 있다
+            // 생성한 효과에 소리를 통과시킵니다.
             auto chain = createEffectChain ({ spec }, mrtest::sourceDir(), 48000.0, 512);
             juce::AudioBuffer<float> b (2, 512);
             b.clear();
@@ -40,7 +40,7 @@ TEST (presets_keep_routing_bypass_and_usable_curves)
     CHECK_EQ ((double) applied.getProperty ("thresholdDb", 0.0), (double) presets.front().effect.getProperty ("thresholdDb", 0.0));
     CHECK (applied.getProperty ("sidechain", "").toString() == "Kick" && (bool) applied.getProperty ("bypass", false)
            && applied.getProperty ("comment", "").toString() == "pump");
-    // 딜레이: 박 시간 프리셋이 timeMs 를 지우고, mix 곡선은 남는다
+    // 딜레이: 박 시간 프리셋이 timeMs를 삭제하고 mix 오토메이션은 남습니다.
     const auto delay = juce::JSON::parse (R"({ "type": "delay", "timeMs": 300, "automation": { "mix": [ { "beat": 0, "value": 0.2 } ] } })");
     juce::var dotted;
     for (const auto& p : effectPresets ("delay"))

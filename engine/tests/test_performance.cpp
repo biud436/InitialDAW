@@ -90,7 +90,7 @@ TEST (editing_one_note_keeps_the_others_humanization)
     PerformanceContext ctx { tempo, 4.0, "piano", 0 };
     auto notes = scale (16);
     const auto before = perform (notes, humanized (99), ctx);
-    notes[5].pitch = 40;   // 한 음만 고친다
+    notes[5].pitch = 40;   // 한 음만 수정합니다.
     const auto after = perform (notes, humanized (99), ctx);
     for (size_t i = 0; i < before.size(); ++i)
         if (before[i].sourceIndex != 5)
@@ -112,7 +112,7 @@ TEST (swing_delays_off_beat_eighths)
     p.swing = 1.0;
     const auto out = perform ({ { 42, 0.0, 0.5, 90, 1, {}, true }, { 42, 0.5, 0.5, 90, 1, {}, true } }, p, ctx);
     CHECK_NEAR (out[1].startSec, 0.5 + 1.0 / 6.0, 1e-9);
-    CHECK_NEAR (out[0].endSec, 0.5 + 1.0 / 6.0 - 0.001, 1e-9);   // 같은 음 겹침 방지로 1ms 앞에서 끊긴다
+    CHECK_NEAR (out[0].endSec, 0.5 + 1.0 / 6.0 - 0.001, 1e-9);   // 같은 음 겹침 방지로 1ms 앞에서 끊깁니다.
 }
 
 TEST (accent_pattern_follows_the_bar)
