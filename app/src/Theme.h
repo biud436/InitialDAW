@@ -1,4 +1,8 @@
-// 앱의 색과 글꼴. 어두운 배경에 트랙마다 다른 색을 쓴다.
+/**
+ * 앱의 색과 글꼴을 정의합니다.
+ *
+ * 어두운 배경에 트랙마다 다른 색을 사용합니다.
+ */
 #pragma once
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -25,8 +29,17 @@ const juce::Colour selection { 0xff3b82f6 };
 const juce::Colour mute { 0xffe0a03a };
 const juce::Colour solo { 0xff47c97a };
 const juce::Colour danger { 0xffef5b5b };
-const juce::Colour marker { 0xffc9a2f2 };      // 마커 깃발
-const juce::Colour clipGain { 0xffff9f43 };    // 클립 안의 게인 곡선
+
+/**
+ * 마커 깃발
+ */
+const juce::Colour marker { 0xffc9a2f2 };
+
+/**
+ * 클립 안의 게인 곡선
+ */
+const juce::Colour clipGain { 0xffff9f43 };
+
 const juce::Colour whiteKey { 0xffd9dde4 };
 const juce::Colour blackKey { 0xff2a2e37 };
 } // namespace colours

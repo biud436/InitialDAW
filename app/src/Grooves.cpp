@@ -38,7 +38,7 @@ bool saveGroove (const juce::File& folder, mr::Groove groove, const juce::String
     groove.name = name.trim().toStdString();
     if (! folder.createDirectory() || ! folder.getChildFile (file + ".json").replaceWithText (juce::JSON::toString (mr::grooveJson (groove))))
     {
-        error = juce::String::fromUTF8 ("그루브를 쓰지 못했습니다: ") + folder.getChildFile (file + ".json").getFullPathName();
+        error = juce::String::fromUTF8 ("그루브 저장 실패: ") + folder.getChildFile (file + ".json").getFullPathName();
         return false;
     }
     return true;
@@ -49,7 +49,7 @@ juce::String grooveName (const mr::Groove& g)
     static const std::map<std::string, const char*> names {
         { "swing-16-54", "16분음표 스윙 54%" }, { "swing-16-58", "16분음표 스윙 58%" }, { "swing-16-62", "16분음표 스윙 62%" },
         { "swing-16-66", "16분음표 스윙 66%" }, { "swing-8-55", "8분음표 스윙 55%" }, { "swing-8-60", "8분음표 스윙 60%" },
-        { "swing-8-67", "8분음표 스윙 67% (셋잇단)" }, { "laid-back", "느긋하게 (엇박이 늦다)" }, { "push", "서두르게 (엇박이 이르다)" },
+        { "swing-8-67", "8분음표 스윙 67% (셋잇단)" }, { "laid-back", "느긋하게 (늦은 엇박)" }, { "push", "서두르게 (이른 엇박)" },
         { "backbeat-accent", "2, 4박 강세" },
     };
     if (const auto it = names.find (g.id); it != names.end())

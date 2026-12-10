@@ -47,7 +47,7 @@ juce::String durationText (double seconds)
 
 juce::String barsText (double startBeat, double endBeat, const mr::MeterMap& meters)
 {
-    // 마디 줄이 아니면 그 마디 안의 비율로
+    // 마디선이 아닌 위치는 그 마디 안의 비율로 나타냅니다.
     auto barNumber = [&meters] (double beat) { return meters.barAt (beat) + meters.beatInBar (beat) / meters.barBeatsAt (beat); };
     const double first = barNumber (startBeat) + 1.0, last = barNumber (endBeat);
     auto number = [] (double v) { return std::abs (v - std::round (v)) < 1.0e-6 ? juce::String ((int) std::lround (v)) : juce::String (v, 2); };
@@ -88,7 +88,7 @@ ExportDialog::ExportDialog (Song song, ExportSettings defaults, juce::File direc
     const auto& c = song_.composition;
     range_.addItem (c.loop ? u8 ("반복 구간 (") + barsText (c.loop->startBeat, c.loop->endBeat, c.meters()) + ")" : u8 ("반복 구간 (곡에 없음)"), 2);
     range_.setItemEnabled (2, c.loop.has_value());
-    range_.addItem (u8 ("마디 구간"), 3);
+    range_.addItem (u8 ("마디 범위"), 3);
     stems_.setButtonText (u8 ("트랙별 스템 (WAV)"));
     midi_.setButtonText ("MIDI");
     videoSound_.setButtonText (u8 ("영상의 원래 소리 섞기"));
@@ -103,12 +103,12 @@ ExportDialog::ExportDialog (Song song, ExportSettings defaults, juce::File direc
     file_.setMinimumHorizontalScale (0.6f);
     status_.setJustificationType (juce::Justification::topLeft);
     status_.setColour (juce::Label::textColourId, colours::textDim);
-    change_.setButtonText (u8 ("바꾸기..."));
+    change_.setButtonText (u8 ("변경..."));
     start_.setButtonText (u8 ("내보내기"));
     start_.setColour (juce::TextButton::buttonColourId, colours::accent.withAlpha (0.85f));
     start_.setColour (juce::TextButton::textColourOffId, juce::Colours::black);
    #if JUCE_MAC
-    reveal_.setButtonText (u8 ("Finder 에서 보기"));
+    reveal_.setButtonText (u8 ("Finder에서 보기"));
    #else
     reveal_.setButtonText (u8 ("폴더 열기"));
    #endif
@@ -145,7 +145,7 @@ ExportDialog::ExportDialog (Song song, ExportSettings defaults, juce::File direc
 
 ExportDialog::~ExportDialog()
 {
-    job_.reset();   // 렌더링을 멈추고 기다린다 (악기는 메시지 스레드에서 지운다)
+    job_.reset();   // 렌더링을 멈추고 기다립니다. 악기는 메시지 스레드에서 삭제합니다.
 }
 
 ExportSettings ExportDialog::settings() const
@@ -286,15 +286,15 @@ void ExportDialog::updateState()
     firstBar_.setVisible (s.range == ExportRange::bars);
     lastBarField_.setVisible (s.range == ExportRange::bars);
     close_.setButtonText (running ? u8 ("멈추기") : u8 ("닫기"));
-    progress_.setTextToDisplay (running || result_ ? juce::String() : juce::String (" "));   // 시작 전에는 0% 를 보이지 않는다
+    progress_.setTextToDisplay (running || result_ ? juce::String() : juce::String (" "));   // 시작 전에는 0%를 표시하지 않습니다.
     reveal_.setVisible (! running && result_ && result_->ok);
     repaint();
 
     juce::String problem;
     if (s.range == ExportRange::loop && s.type == mr::AudioFileType::mp3)
-        problem = u8 ("MP3 는 앞뒤에 빈 샘플이 붙어 반복 구간을 샘플 단위로 이을 수 없습니다. Ogg Vorbis, FLAC, WAV 가운데에서 고르십시오.");
+        problem = u8 ("MP3는 앞뒤에 빈 샘플이 붙으므로 반복 구간을 샘플 단위로 연결할 수 없습니다. Ogg Vorbis, FLAC, WAV 가운데 하나를 선택하십시오.");
     else if (s.range == ExportRange::bars && (s.firstBar < 1 || s.lastBar < s.firstBar))
-        problem = u8 ("마디 구간은 1 마디부터 셉니다. 끝 마디가 첫 마디보다 앞일 수 없습니다.");
+        problem = u8 ("마디 범위는 1마디부터 셉니다. 끝 마디가 첫 마디보다 앞일 수 없습니다.");
     else if (s.range == ExportRange::bars && s.firstBar > lastBar_)
         problem = u8 ("곡은 ") + juce::String (lastBar_) + u8 ("마디까지입니다.");
     start_.setEnabled (! running && problem.isEmpty());
@@ -310,25 +310,25 @@ void ExportDialog::updateState()
         if (s.video)
         {
             const double offset = c.video ? c.video->offsetSeconds : 0.0;
-            text = u8 ("곡을 영상 ") + video_.getFileName() + u8 ("에 입힙니다. 영상의 화면은 다시 인코딩하지 않고, 소리는 AAC 로 영상 길이만큼 씁니다 (영상 0초에 곡의 ")
-                   + juce::String (offset, 3) + u8 ("초).") + (s.videoMixOriginal ? u8 (" 영상의 원래 소리를 섞습니다.") : juce::String());
+            text = u8 ("곡을 영상 ") + video_.getFileName() + u8 ("에 입힙니다. 영상의 화면은 다시 인코딩하지 않습니다. 소리는 AAC로 영상 길이만큼 인코딩합니다. 영상 0초는 곡의 ")
+                   + juce::String (offset, 3) + u8 ("초입니다.") + (s.videoMixOriginal ? u8 (" 영상의 원래 소리를 섞습니다.") : juce::String());
         }
         else switch (s.range)
         {
             case ExportRange::song:
-                text = u8 ("곡 전체 (약 ") + durationText (mr::estimateDurationSeconds (c)) + u8 (")를 내보냅니다.");
+                text = u8 ("곡 전체를 내보냅니다. 길이는 약 ") + durationText (mr::estimateDurationSeconds (c)) + u8 ("입니다.");
                 break;
             case ExportRange::loop:
-                text = u8 ("처음부터 반복 끝까지 내보내고 반복 자리를 ")
-                       + (s.type == mr::AudioFileType::wav ? u8 ("smpl 청크") : u8 ("LOOPSTART, LOOPLENGTH 주석")) + u8 ("로 적습니다.");
+                text = u8 ("처음부터 반복 구간의 끝까지 내보내고 반복 구간의 위치를 ")
+                       + (s.type == mr::AudioFileType::wav ? u8 ("smpl 청크로") : u8 ("LOOPSTART, LOOPLENGTH 주석으로")) + u8 (" 기록합니다.");
                 break;
             case ExportRange::bars:
                 text = juce::String (s.firstBar) + "~" + juce::String (s.lastBar) + u8 ("마디와 그 뒤 ") + juce::String (s.fadeSeconds, 0)
-                       + u8 ("초를 내보냅니다. 뒤 ") + juce::String (s.fadeSeconds, 0) + u8 ("초 동안 줄어듭니다.");
+                       + u8 ("초를 내보냅니다. 마지막 ") + juce::String (s.fadeSeconds, 0) + u8 ("초 동안 음량이 줄어듭니다.");
                 break;
         }
         if (c.master.targetLufs)
-            text << u8 (" 곡의 목표 음량 ") << juce::String (*c.master.targetLufs, 1) << u8 (" LUFS 에 맞춥니다.");
+            text << u8 (" 음량을 곡의 목표 음량 ") << juce::String (*c.master.targetLufs, 1) << u8 (" LUFS에 맞춥니다.");
     }
     status_.setText (text, juce::dontSendNotification);
 }
@@ -361,9 +361,9 @@ void ExportDialog::startExport (bool askBeforeOverwrite)
     progressValue_ = 0.0;
     updateState();
     const bool plugins = usesPluginInstruments (song_.composition);
-    status_.setText (plugins ? u8 ("플러그인 악기를 준비하고 있습니다.") : u8 ("내보내는 중입니다."), juce::dontSendNotification);
+    status_.setText (plugins ? u8 ("플러그인 악기 준비 중") : u8 ("내보내는 중"), juce::dontSendNotification);
     startTimerHz (15);
-    if (plugins)   // 악기를 만드는 동안 화면이 멈추므로 문구를 먼저 그린다
+    if (plugins)   // 악기를 생성하는 동안 화면이 멈추므로 문구를 먼저 그립니다.
         juce::Timer::callAfterDelay (40, [safe = juce::Component::SafePointer<ExportDialog> (this)]
         {
             if (safe != nullptr && safe->job_ != nullptr)
@@ -385,7 +385,7 @@ void ExportDialog::timerCallback()
     {
         progressValue_ = job_->progress();
         if (progressValue_ > 0.0 && ! status_.getText().startsWith (u8 ("내보내는")))
-            status_.setText (u8 ("내보내는 중입니다."), juce::dontSendNotification);
+            status_.setText (u8 ("내보내는 중"), juce::dontSendNotification);
     }
 }
 
@@ -394,17 +394,17 @@ void ExportDialog::finished (const ExportResult& r)
     stopTimer();
     result_ = r;
     builtOnMessageThread_ = job_ != nullptr && job_->builtOnMessageThread();
-    job_.reset();   // 악기를 메시지 스레드에서 지운다
+    job_.reset();   // 악기를 메시지 스레드에서 삭제합니다.
     progressValue_ = r.ok ? 1.0 : 0.0;
     juce::String text;
     if (r.ok)
     {
         const auto& st = r.report.stats;
         if (r.video)
-            text << u8 ("영상에 입혔습니다. 영상 길이 ") << durationText (r.video->durationSeconds) << u8 (", 곡이 들어간 길이 ")
+            text << u8 ("영상에 입히기 완료. 영상 길이 ") << durationText (r.video->durationSeconds) << u8 (", 곡이 들어간 길이 ")
                  << durationText (r.video->musicSeconds) << u8 (", 곡 길이 ") << durationText (st.durationSeconds);
         else
-            text << u8 ("내보냈습니다. 길이 ") << durationText (st.durationSeconds);
+            text << u8 ("내보내기 완료. 길이 ") << durationText (st.durationSeconds);
         if (st.lufs)
             text << ", " << juce::String (*st.lufs, 1) << " LUFS";
         text << u8 (", 트루 피크 ") << juce::String (st.truePeakDb, 1) << " dBTP";
@@ -418,12 +418,12 @@ void ExportDialog::finished (const ExportResult& r)
         if (r.midi != juce::File())
             text << (r.stems != juce::File() ? u8 (", MIDI") : u8 (" MIDI"));
         if (r.stems != juce::File() || r.midi != juce::File())
-            text << u8 ("도 함께 썼습니다.");
+            text << u8 ("도 함께 저장했습니다.");
     }
     else if (r.cancelled)
-        text = u8 ("내보내기를 멈췄습니다.");
+        text = u8 ("내보내기 중지");
     else
-        text = u8 ("내보내지 못했습니다. ") + r.error;
+        text = u8 ("내보내기 실패: ") + r.error;
     status_.setText (text, juce::dontSendNotification);
     status_.setColour (juce::Label::textColourId, r.ok || r.cancelled ? colours::text : colours::danger);
     updateState();

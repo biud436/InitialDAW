@@ -1,4 +1,8 @@
-// MainComponent 의 영상: 붙이기, 자리 옮기기, 떼기, 장면 바뀜 찾기와 마커, 영상의 소리 가져오기, 영상 창.
+/**
+ * MainComponent의 영상 명령입니다.
+ *
+ * 영상 연결, 위치 이동, 연결 해제, 장면 전환 찾기와 마커, 영상의 소리 가져오기, 영상 창을 다룹니다.
+ */
 #include "MainComponent.h"
 
 #include "Theme.h"
@@ -113,7 +117,7 @@ void MainComponent::updateVideoWindow()
     if (auto p = player())
     {
         playing = p->isPlaying();
-        // 들리는 소리의 곡 위치: 재생기의 출력 지연과 장치의 출력 지연을 뺀다
+        // 들리는 소리의 곡 위치는 실시간 재생기의 출력 레이턴시와 장치의 출력 레이턴시를 뺀 위치입니다.
         int64_t heard = p->position();
         if (playing)
             heard -= p->outputLatencySamples() + (audio_ != nullptr ? audio_->outputLatency() : 0);
@@ -144,14 +148,14 @@ bool MainComponent::attachVideo (const juce::File& file, juce::String& error)
     o->setProperty ("file", path);
     o->setProperty ("offsetSeconds", 0);
     juce::String editError;
-    if (! project_.edit ({ Project::Change { -1, "video", juce::var (o) } }, u8 ("영상 붙이기: ") + file.getFileName(), editError))
+    if (! project_.edit ({ Project::Change { -1, "video", juce::var (o) } }, u8 ("영상 연결: ") + file.getFileName(), editError))
     {
         error = editError;
         return false;
     }
-    setStatus (u8 ("영상을 붙였습니다: ") + file.getFileName() + " (" + juce::String (mr::media::timecodeAt (info->durationSeconds, info->rate)) + ", "
+    setStatus (u8 ("영상 연결 완료: ") + file.getFileName() + " (" + juce::String (mr::media::timecodeAt (info->durationSeconds, info->rate)) + ", "
                + juce::String (info->rate.fps(), info->rate.den == 1 ? 0 : 2) + " fps). "
-               + u8 ("영상 레인을 끌어 자리를 옮기고, 오른쪽 클릭으로 영상 창과 장면 바뀜 찾기를 엽니다."));
+               + u8 ("영상 레인을 드래그해 위치를 이동합니다. 우클릭하면 영상 창과 장면 전환 찾기를 엽니다."));
     return true;
 }
 
@@ -168,13 +172,13 @@ bool MainComponent::setVideoOffset (double offsetSeconds)
         return false;
     o->setProperty ("offsetSeconds", rounded);
     juce::String error;
-    if (! project_.edit ({ Project::Change { -1, "video", video } }, u8 ("영상 자리: 곡의 ") + secondsText (rounded), error))
+    if (! project_.edit ({ Project::Change { -1, "video", video } }, u8 ("영상 위치: 곡의 ") + secondsText (rounded), error))
     {
         if (error.isNotEmpty())
             setStatus (error.replaceCharacter ('\n', ' '), true);
         return false;
     }
-    setStatus (u8 ("영상 처음을 곡의 ") + secondsText (rounded) + u8 ("에 두었습니다 (") + describeBeats (project_.beatAtSeconds (std::max (0.0, rounded)), project_.meters())
+    setStatus (u8 ("영상 처음을 곡의 ") + secondsText (rounded) + u8 ("에 놓았습니다 (") + describeBeats (project_.beatAtSeconds (std::max (0.0, rounded)), project_.meters())
                + ").");
     return true;
 }
@@ -184,13 +188,13 @@ bool MainComponent::detachVideo()
     if (! project_.loaded() || ! project_.composition().video)
         return false;
     juce::String error;
-    if (! project_.edit ({ Project::Change { -1, "video", juce::var() } }, u8 ("영상 떼기"), error))
+    if (! project_.edit ({ Project::Change { -1, "video", juce::var() } }, u8 ("영상 연결 해제"), error))
     {
         if (error.isNotEmpty())
             setStatus (error.replaceCharacter ('\n', ' '), true);
         return false;
     }
-    setStatus (u8 ("영상을 뗐습니다 (곡의 소리는 그대로입니다)."));
+    setStatus (u8 ("영상 연결 해제 완료. 곡의 소리는 변경되지 않습니다."));
     return true;
 }
 
@@ -198,7 +202,7 @@ void MainComponent::showAttachVideoDialog()
 {
     if (! project_.loaded())
         return;
-    chooser_ = std::make_unique<juce::FileChooser> (u8 ("곡에 붙일 영상"), project_.file().getParentDirectory(), "*.mp4;*.mov;*.m4v");
+    chooser_ = std::make_unique<juce::FileChooser> (u8 ("곡에 연결할 영상"), project_.file().getParentDirectory(), "*.mp4;*.mov;*.m4v");
     chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                            [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& fc)
                            {
@@ -217,10 +221,10 @@ void MainComponent::showSceneChanges (const std::vector<mr::media::SceneChange>&
         seconds.push_back (s.seconds);
     arrangement_.setSceneChanges (seconds);
     if (seconds.empty())
-        setStatus (u8 ("장면 바뀜을 찾지 못했습니다."));
+        setStatus (u8 ("장면 전환을 찾지 못했습니다."));
     else
-        setStatus (u8 ("장면 바뀜 후보 ") + juce::String ((int) seconds.size())
-                   + u8 ("곳을 찾았습니다. 영상 레인의 표시를 두 번 누르면 그 자리에 마커를 두고, 오른쪽 클릭 메뉴로 모두 마커로 바꿉니다."));
+        setStatus (u8 ("장면 전환 후보 ") + juce::String ((int) seconds.size())
+                   + u8 ("곳을 찾았습니다. 영상 레인의 표시를 더블클릭하면 그 위치에 마커를 추가합니다. 우클릭 메뉴로 모두 마커로 변환합니다."));
 }
 
 bool MainComponent::findSceneChanges (bool wait)
@@ -234,7 +238,7 @@ bool MainComponent::findSceneChanges (bool wait)
         const auto scenes = mr::media::detectSceneChanges (file.getFullPathName().toStdString(), {}, error);
         if (! scenes)
         {
-            setStatus (u8 ("장면 바뀜을 찾지 못했습니다: ") + juce::String::fromUTF8 (error.c_str()), true);
+            setStatus (u8 ("장면 전환 찾기 실패: ") + juce::String::fromUTF8 (error.c_str()), true);
             return false;
         }
         showSceneChanges (*scenes);
@@ -249,14 +253,14 @@ bool MainComponent::findSceneChanges (bool wait)
             return;
         safe->sceneJob_.reset();
         if (safe->videoInfoFile_ != file)
-            return;   // 그 사이 영상이 바뀌었다
+            return;   // 그 사이 영상이 변경되었습니다.
         if (scenes)
             safe->showSceneChanges (*scenes);
         else
-            safe->setStatus (u8 ("장면 바뀜을 찾지 못했습니다: ") + error, true);
+            safe->setStatus (u8 ("장면 전환 찾기 실패: ") + error, true);
     });
     sceneJob_->startThread();
-    setStatus (u8 ("장면 바뀜을 찾는 중입니다."));
+    setStatus (u8 ("장면 전환 찾는 중"));
     return true;
 }
 
@@ -288,7 +292,7 @@ bool MainComponent::addSceneMarkers (const std::vector<double>& videoSeconds)
             ++skipped;
             continue;
         }
-        // 이름의 번호는 찾은 후보 가운데의 차례 (하나씩 넣어도 모두 넣어도 같다)
+        // 이름의 번호는 찾은 후보 가운데의 순서입니다. 그래서 하나씩 추가해도 모두 추가해도 번호가 같습니다.
         int number = (int) i + 1;
         for (size_t k = 0; k < all.size(); ++k)
             if (std::abs (all[k] - sorted[i]) < 1.0e-9)
@@ -299,13 +303,13 @@ bool MainComponent::addSceneMarkers (const std::vector<double>& videoSeconds)
     }
     if (added == 0)
     {
-        setStatus (u8 ("넣을 장면 마커가 없습니다 (곡 앞이거나 같은 자리에 마커가 있습니다)."));
+        setStatus (u8 ("추가할 장면 마커가 없습니다. 후보가 곡 앞에 있거나 같은 위치에 마커가 있습니다."));
         return false;
     }
-    if (! editMarkers (root.getProperty ("markers", {}), u8 ("장면 마커 넣기 (") + juce::String (added) + u8 ("개)")))
+    if (! editMarkers (root.getProperty ("markers", {}), u8 ("장면 마커 추가 (") + juce::String (added) + u8 ("개)")))
         return false;
     if (skipped > 0)
-        setStatus (u8 ("장면 마커 ") + juce::String (added) + u8 ("개를 넣었습니다 (") + juce::String (skipped) + u8 ("곳은 곡 앞이거나 이미 마커가 있어 뺐습니다)."));
+        setStatus (u8 ("장면 마커 ") + juce::String (added) + u8 ("개 추가 완료 (") + juce::String (skipped) + u8 ("곳은 곡 앞이거나 이미 마커가 있어 제외)."));
     return true;
 }
 
@@ -323,14 +327,14 @@ bool MainComponent::importVideoSound (juce::String& error)
     }
     if (recording_)
     {
-        error = u8 ("녹음하는 동안에는 가져오지 않습니다.");
+        error = u8 ("녹음하는 동안에는 영상의 소리를 가져오지 않습니다.");
         return false;
     }
     std::string reason;
     const auto sound = mr::media::readVideoAudio (videoInfoFile_.getFullPathName().toStdString(), 0.0, reason);
     if (! sound || sound->frames <= 0)
     {
-        error = u8 ("영상의 소리를 읽지 못했습니다: ") + juce::String::fromUTF8 (reason.c_str());
+        error = u8 ("영상의 소리 읽기 실패: ") + juce::String::fromUTF8 (reason.c_str());
         return false;
     }
     const double offset = project_.composition().video->offsetSeconds;
@@ -356,7 +360,7 @@ bool MainComponent::importVideoSound (juce::String& error)
     }
     catch (const std::exception& e)
     {
-        error = u8 ("소리 파일을 쓰지 못했습니다: ") + juce::String::fromUTF8 (e.what());
+        error = u8 ("소리 파일 저장 실패: ") + juce::String::fromUTF8 (e.what());
         return false;
     }
     mr::AudioClip clip;
@@ -374,10 +378,10 @@ bool MainComponent::importVideoSound (juce::String& error)
     if (! editTracks (root, u8 ("영상의 소리 가져오기"), (int) at))
     {
         target.deleteFile();
-        error = u8 ("트랙을 더하지 못했습니다.");
+        error = u8 ("트랙 추가 실패");
         return false;
     }
-    setStatus (u8 ("영상의 소리를 오디오 트랙으로 넣었습니다: ") + target.getFileName());
+    setStatus (u8 ("영상의 소리를 오디오 트랙으로 가져오기 완료: ") + target.getFileName());
     return true;
 }
 
@@ -417,10 +421,10 @@ void MainComponent::showVideoMenu()
     const auto scenes = arrangement_.sceneChanges();
     m.addItem (u8 ("영상 창"), ready, videoWindowShown(), [this] { showVideoWindow (! videoWindowShown()); });
     m.addSeparator();
-    m.addItem (searching ? u8 ("장면 바뀜을 찾는 중") : u8 ("장면 바뀜 찾기"), ready && ! searching, false, [this] { findSceneChanges(); });
-    m.addItem (u8 ("장면 바뀜을 모두 마커로 (") + juce::String ((int) scenes.size()) + u8 ("곳)"), ! scenes.empty(), false,
+    m.addItem (searching ? u8 ("장면 전환 찾는 중") : u8 ("장면 전환 찾기"), ready && ! searching, false, [this] { findSceneChanges(); });
+    m.addItem (u8 ("장면 전환을 모두 마커로 (") + juce::String ((int) scenes.size()) + u8 ("곳)"), ! scenes.empty(), false,
                [this, scenes] { addSceneMarkers (scenes); });
-    m.addItem (u8 ("장면 후보 지우기"), ! scenes.empty(), false, [this] { arrangement_.setSceneChanges ({}); });
+    m.addItem (u8 ("장면 후보 삭제"), ! scenes.empty(), false, [this] { arrangement_.setSceneChanges ({}); });
     m.addSeparator();
     m.addItem (u8 ("영상 처음을 곡의 처음에"), true, false, [this] { setVideoOffset (0.0); });
     m.addItem (u8 ("영상 처음을 재생 위치에"), true, false, [this] { setVideoOffset (project_.secondsAtBeat (timeline_.playheadBeat())); });
@@ -431,10 +435,10 @@ void MainComponent::showVideoMenu()
             setStatus (error, true);
     });
     m.addSeparator();
-    m.addItem (u8 ("다른 영상으로 바꾸기..."), true, false, [this] { showAttachVideoDialog(); });
-    m.addItem (u8 ("Finder 에서 보기"), mr::videoFileOf (project_.composition()).exists(), false,
+    m.addItem (u8 ("다른 영상으로 교체..."), true, false, [this] { showAttachVideoDialog(); });
+    m.addItem (u8 ("Finder에서 보기"), mr::videoFileOf (project_.composition()).exists(), false,
                [file = mr::videoFileOf (project_.composition())] { file.revealToUser(); });
-    m.addItem (u8 ("영상 떼기"), true, false, [this] { detachVideo(); });
+    m.addItem (u8 ("영상 연결 해제"), true, false, [this] { detachVideo(); });
     m.showMenuAsync (juce::PopupMenu::Options());
 }
 

@@ -1,5 +1,13 @@
-// 피아노 롤: 고른 트랙의 음표를 음높이 격자에 그리고 고친다. 아래 칸은 벨로시티와 컨트롤러 곡선. 가로축은 트랙 보기와 같다.
-// 끌기는 미리 보여 주기만 하고, 마우스를 뗄 때 편집 하나로 프로젝트에 넣는다 (실행 취소 한 번에 되돌아간다).
+/**
+ * 피아노 롤입니다.
+ *
+ * 선택한 트랙의 음표를 음높이 격자에 그리고 편집합니다.
+ * 아래 레인은 벨로시티와 오토메이션을 표시합니다.
+ * 가로축은 트랙 보기와 같습니다.
+ *
+ * 드래그하는 동안에는 미리 보여 주기만 합니다.
+ * 마우스를 떼면 편집 하나로 곡에 기록하고 실행 취소 한 번에 되돌아갑니다.
+ */
 #pragma once
 
 #include "analysis/NoteSegments.h"
@@ -31,7 +39,12 @@ class PianoRollPanel final : public juce::Component,
                              private juce::ScrollBar::Listener
 {
 public:
-    static constexpr int leftWidth = 230;      // 트랙 보기의 머리 너비와 같다 (가로축이 맞는다)
+    /**
+     * 왼쪽 영역의 너비
+     *
+     * 트랙 보기의 머리 너비와 같아서 가로축이 맞습니다.
+     */
+    static constexpr int leftWidth = 230;
     static constexpr int keyboardWidth = 64;
     static constexpr int rulerHeight = 24;
     static constexpr int laneHeight = 110;
@@ -42,59 +55,196 @@ public:
 
     void projectChanged();
     std::function<void (double beat)> onSeek;
-    std::function<void()> onRowsChanged;   // 드럼 보기의 줄이 바뀌었다
-    std::function<void()> onPressed;   // 마우스를 눌렀다 (트랙 보기의 구간 고르기를 푼다)
+
+    /**
+     * 드럼 보기의 줄이 변경되면 호출하는 함수
+     */
+    std::function<void()> onRowsChanged;
+
+    /**
+     * 마우스를 누르면 호출하는 함수
+     *
+     * 트랙 보기의 범위 선택을 해제합니다.
+     */
+    std::function<void()> onPressed;
     std::function<void (const juce::String& text, bool error)> onStatus;
-    std::function<std::vector<std::string> (size_t track)> articulationsFor;   // 악기 프로필의 아티큘레이션
-    std::function<std::map<int, juce::String> (size_t track)> keyNamesFor;     // 악기 정의의 건반 이름 (드럼과 타악기)
+
+    /**
+     * 악기 프로필의 아티큘레이션을 반환하는 함수
+     */
+    std::function<std::vector<std::string> (size_t track)> articulationsFor;
+
+    /**
+     * 악기 정의의 건반 이름을 반환하는 함수
+     *
+     * 드럼과 타악기에서 사용합니다.
+     */
+    std::function<std::map<int, juce::String> (size_t track)> keyNamesFor;
     const std::map<int, juce::String>& keyNames() const noexcept { return keyNames_; }
-    // 누른 음을 바로 들려준다 (건반, 음표 누르기와 옮기기, 새 음): 트랙, 곡의 음높이, 벨로시티(0 은 끄기), 아티큘레이션, 채널
+
+    /**
+     * 누른 음표를 바로 들려주는 함수
+     *
+     * 건반, 음표 누르기와 이동, 새 음표에서 호출합니다.
+     * 인자는 트랙, 곡의 음높이, 벨로시티, 아티큘레이션, 채널입니다.
+     * 벨로시티가 0이면 소리를 끕니다.
+     */
     std::function<void (size_t track, int pitch, int velocity, const std::string& articulation, int channel)> onAudition;
-    std::function<void (std::optional<std::pair<double, double>>)> onLoopEdited;   // 눈금자에서 반복 구간을 끌어 놓았다 (비면 지운다)
+
+    /**
+     * 눈금자에서 반복 구간을 드래그해 놓으면 호출하는 함수
+     *
+     * 값이 비어 있으면 반복 구간을 삭제합니다.
+     */
+    std::function<void (std::optional<std::pair<double, double>>)> onLoopEdited;
 
     // ---- 여러 트랙 ----
-    // 다른 트랙의 음을 그 트랙 색으로 흐리게 보인다 (보기). 함께 고치는 트랙은 고르기, 옮기기, 길이, 지우기, 조옮김, 음표 다듬기가 넘어간다
-    // (실행 취소 한 번). 새 음, 벨로시티, 복사와 붙여 넣기는 보이는 트랙만. 흐린 음을 두 번 누르면 그 트랙을 보인다.
-    // 트랙 이름으로 기억한다 (화면 상태, 곡에 쓰지 않는다)
+
+    /**
+     * 다른 트랙을 피아노 롤에 함께 표시하는 방식입니다.
+     *
+     * shown은 다른 트랙의 음표를 그 트랙 색으로 흐리게 표시합니다.
+     * edited는 함께 편집하는 트랙입니다.
+     * 함께 편집하는 트랙에는 선택, 이동, 길이, 삭제, 조옮김, 음표 다듬기를 함께 적용하고 실행 취소 한 번에 되돌아갑니다.
+     * 새 음표, 벨로시티, 복사와 붙여넣기는 보이는 트랙에만 적용합니다.
+     * 흐린 음표를 더블클릭하면 그 트랙을 표시합니다.
+     * 방식은 트랙 이름으로 기억하는 화면 상태이고 곡에 저장하지 않습니다.
+     */
     enum class Companion { none, shown, edited };
     void setCompanion (size_t track, Companion mode);
     Companion companion (size_t track) const;
-    std::vector<size_t> companionTracks (Companion mode) const;   // 그 방식인 트랙 (보이는 트랙과 오디오 트랙은 빼고, 트랙 순서)
+
+    /**
+     * mode 방식인 트랙을 트랙 순서로 반환합니다.
+     *
+     * 보이는 트랙과 오디오 트랙은 제외합니다.
+     */
+    std::vector<size_t> companionTracks (Companion mode) const;
     const std::map<size_t, mr::NoteSelection>& otherSelection() const noexcept { return others_; }
     juce::PopupMenu companionMenu();
-    // 그 박의 조(곡의 key, keyChanges)의 음계에 든 음인가 (조가 적히지 않았으면 false). 피아노 롤이 그 줄을 밝게 그린다
+
+    /**
+     * pitch가 beat 위치의 조(곡의 key, keyChanges) 스케일에 속하는지 반환합니다.
+     *
+     * 조가 적혀 있지 않으면 false를 반환합니다.
+     * 피아노 롤은 조에 속한 줄을 밝게 그립니다.
+     */
     bool inKey (double beat, int pitch) const;
 
-    // ---- 오디오 트랙의 음 ----
-    // 오디오 트랙을 보이면 클립마다 녹음의 음 덩어리(가운데 높이의 막대와 높이 곡선)를 높이 줄에 그린다. 음은 뒤 스레드에서 파일마다 한 번 잰다.
-    // 위아래로 끌면 가운데 높이가 반음에 맞고 (⌥ 는 센트 단위), 고른 음 위의 손잡이로 펴기와 비브라토, 양 끝 끌기는 워프 마커를 옮긴다
+    // ---- 오디오 트랙의 오디오 음표 ----
+
+    /**
+     * 오디오 트랙의 오디오 음표를 가리킵니다.
+     *
+     * 오디오 트랙을 표시하면 클립마다 오디오 음표를 음높이 줄에 그립니다.
+     * 오디오 음표는 가운데 음높이의 막대와 음높이 곡선으로 그립니다.
+     * 오디오 음표는 백그라운드 스레드에서 파일마다 한 번 측정합니다.
+     * 위아래로 드래그하면 가운데 음높이가 반음에 맞고 ⌥를 누르면 센트 단위로 움직입니다.
+     * 선택한 오디오 음표 위의 핸들로 펴기와 비브라토를 조절합니다.
+     * 양 끝을 드래그하면 워프 마커를 이동합니다.
+     */
     struct AudioNoteRef
     {
-        size_t clip = 0, note = 0;   // 클립 번호, 클립이 트는 음 가운데 번호 (0 부터)
+        /**
+         * 클립 번호와 그 클립이 재생하는 오디오 음표 가운데 번호 (0부터)
+         */
+        size_t clip = 0, note = 0;
         bool operator== (const AudioNoteRef& o) const { return clip == o.clip && note == o.note; }
     };
     std::optional<AudioNoteRef> selectedAudioNote() const noexcept { return audioNote_; }
     void selectAudioNote (std::optional<AudioNoteRef> ref);
-    void measureAudioNotes();                                 // 보이는 오디오 트랙의 음을 지금 잰다 (시험과 스냅숏)
-    size_t audioNoteCount (size_t clip) const;                // 잰 음의 수 (아직 재지 않았으면 0)
+
+    /**
+     * 보이는 오디오 트랙의 오디오 음표를 즉시 측정합니다.
+     *
+     * 테스트와 스냅샷에서 사용합니다.
+     */
+    void measureAudioNotes();
+
+    /**
+     * 측정한 오디오 음표의 수를 반환합니다.
+     *
+     * 아직 측정하지 않았으면 0을 반환합니다.
+     */
+    size_t audioNoteCount (size_t clip) const;
     const mr::NoteSegment* audioNoteSegment (AudioNoteRef ref) const;
     std::optional<mr::PitchEdit> audioNoteEdit (AudioNoteRef ref) const;
-    // 그 음의 편집을 바꾼다 (nullopt 는 되돌리기). 편집 하나
-    bool setAudioNoteEdit (AudioNoteRef ref, std::optional<mr::PitchEdit> edit, const juce::String& name);
-    bool shiftAudioNote (AudioNoteRef ref, int semitones);   // 반음씩 (↑↓)
-    bool snapAudioNote (AudioNoteRef ref);                   // 가운데 높이를 가까운 반음에
-    bool moveAudioNoteEdge (AudioNoteRef ref, bool end, double songBeat);   // 음의 시작이나 끝을 곡의 그 박으로 (워프 마커)
-    juce::Point<float> audioNotePoint (AudioNoteRef ref, float xFraction) const;   // 막대 가운데 줄의 자리 (0 왼쪽 끝, 1 오른쪽 끝)
-    juce::Point<float> audioNoteHandle (AudioNoteRef ref, bool vibrato) const;    // 고른 음 위의 손잡이 (펴기, 비브라토)
 
-    // 편집 명령 (메뉴와 단축키가 부른다). 할 일이 없으면 false.
+    /**
+     * 오디오 음표의 피치 편집을 변경합니다.
+     *
+     * edit가 nullopt이면 원래 음높이로 되돌립니다.
+     * 변경은 편집 하나입니다.
+     */
+    bool setAudioNoteEdit (AudioNoteRef ref, std::optional<mr::PitchEdit> edit, const juce::String& name);
+
+    /**
+     * 오디오 음표를 반음 단위로 이동합니다 (↑↓).
+     */
+    bool shiftAudioNote (AudioNoteRef ref, int semitones);
+
+    /**
+     * 가운데 음높이를 가까운 반음에 맞춥니다.
+     */
+    bool snapAudioNote (AudioNoteRef ref);
+
+    /**
+     * 오디오 음표의 시작이나 끝을 곡의 songBeat 위치로 이동합니다.
+     *
+     * 워프 마커로 이동합니다.
+     */
+    bool moveAudioNoteEdge (AudioNoteRef ref, bool end, double songBeat);
+
+    /**
+     * 막대 가운데 줄의 위치를 반환합니다.
+     *
+     * xFraction은 0이면 왼쪽 끝이고 1이면 오른쪽 끝입니다.
+     */
+    juce::Point<float> audioNotePoint (AudioNoteRef ref, float xFraction) const;
+
+    /**
+     * 선택한 오디오 음표 위의 펴기 핸들이나 비브라토 핸들의 위치를 반환합니다.
+     */
+    juce::Point<float> audioNoteHandle (AudioNoteRef ref, bool vibrato) const;
+
+    // 아래는 메뉴와 단축키가 호출하는 편집 명령입니다. 할 일이 없으면 false를 반환합니다.
     bool hasSelection() const noexcept;
-    std::optional<std::pair<double, double>> selectionRange() const;   // 고른 음표의 첫 시작부터 마지막 끝까지 (박)
-    void setTypingKeys (std::map<int, juce::String> labels);   // 건반에 자판 글자를 쓴다 (비우면 지운다)
-    void setTypedNotes (std::vector<int> pitches);             // 자판과 MIDI 입력으로 누르고 있는 음을 건반에 칠한다
-    void setRecordingNotes (std::vector<mr::Note> notes);      // 녹음 중인 음표 (아직 곡에 없다)
-    void setSelection (mr::NoteSelection selection);           // 고른 음표를 바꾼다 (녹음한 음)
-    size_t selectionSize() const noexcept;   // 함께 고치는 트랙의 고른 음 포함
+
+    /**
+     * 선택한 음표의 첫 시작부터 마지막 끝까지의 박 범위를 반환합니다.
+     */
+    std::optional<std::pair<double, double>> selectionRange() const;
+
+    /**
+     * 건반에 컴퓨터 키보드의 글자를 적습니다.
+     *
+     * labels가 비어 있으면 글자를 삭제합니다.
+     */
+    void setTypingKeys (std::map<int, juce::String> labels);
+
+    /**
+     * 컴퓨터 키보드와 MIDI 입력으로 누르고 있는 음을 건반에 칠합니다.
+     */
+    void setTypedNotes (std::vector<int> pitches);
+
+    /**
+     * 녹음 중이라 아직 곡에 없는 음표를 지정합니다.
+     */
+    void setRecordingNotes (std::vector<mr::Note> notes);
+
+    /**
+     * 선택한 음표를 변경합니다.
+     *
+     * 녹음한 음표를 선택할 때 사용합니다.
+     */
+    void setSelection (mr::NoteSelection selection);
+
+    /**
+     * 선택한 음표의 수를 반환합니다.
+     *
+     * 함께 편집하는 트랙에서 선택한 음표도 포함합니다.
+     */
+    size_t selectionSize() const noexcept;
     bool canPaste() const;
     bool selectAll();
     void deselect();
@@ -106,51 +256,180 @@ public:
     bool transposeSelection (int semitones);
     bool nudgeSelection (int gridSteps);
     bool quantize();
-    // 음표 다듬기 (고른 음표, 없으면 트랙의 모든 음표). 편집 하나
+
+    /**
+     * 음표 다듬기의 퀀타이즈를 적용합니다.
+     *
+     * 아래의 음표 다듬기는 선택한 음표에 적용하고 선택한 음표가 없으면 트랙의 모든 음표에 적용합니다.
+     * 각 다듬기는 편집 하나입니다.
+     */
     bool quantizeWith (const mr::QuantizeOptions& options, const juce::String& name);
-    bool scaleVelocities (double factor);              // 평균을 가운데로 넓히거나 좁힌다
-    bool rampVelocities (bool up);                      // 크레셴도(가장 여린 값에서 가장 센 값으로)나 디미누엔도
-    bool humanize (int velocity, double milliseconds);  // 세기 ±velocity, 시작 ±ms (곡의 템포로 박으로 바꾼다)
-    bool legato();                                      // 다음 음의 시작까지
+
+    /**
+     * 벨로시티를 평균 중심으로 넓히거나 좁힙니다.
+     */
+    bool scaleVelocities (double factor);
+
+    /**
+     * 크레셴도나 디미누엔도를 적용합니다.
+     *
+     * 크레셴도는 가장 여린 값에서 가장 센 값으로 벨로시티를 키웁니다.
+     */
+    bool rampVelocities (bool up);
+
+    /**
+     * 벨로시티를 ±velocity, 시작을 ±milliseconds만큼 흔듭니다.
+     *
+     * 밀리초는 곡의 템포로 박으로 변환합니다.
+     */
+    bool humanize (int velocity, double milliseconds);
+
+    /**
+     * 음표를 다음 음표의 시작까지 늘입니다.
+     */
+    bool legato();
     bool setLengths (double beats);
     bool snapToScale (int root, const std::string& scaleId);
     bool retrograde();
     bool invert();
-    bool arpeggiate (mr::ArpeggioOrder order);          // 화음을 지금 격자마다 한 음씩
-    bool strum (bool upward, double milliseconds);      // 화음의 음을 ms 씩 늦춘다 (곡의 템포로 박으로)
-    // 그루브: 고른 음표(비면 모두)의 시작을 그루브 자리로 timing 만큼, 세기를 그 칸의 강세 쪽으로 velocity 만큼
+
+    /**
+     * 화음을 현재 격자마다 한 음씩 펼칩니다.
+     */
+    bool arpeggiate (mr::ArpeggioOrder order);
+
+    /**
+     * 화음의 음을 milliseconds씩 늦춥니다.
+     *
+     * 밀리초는 곡의 템포로 박으로 변환합니다.
+     */
+    bool strum (bool upward, double milliseconds);
+
+    /**
+     * 그루브를 적용합니다.
+     *
+     * 선택한 음표의 시작을 그루브 위치 쪽으로 timing만큼 이동합니다.
+     * 벨로시티는 그 칸의 강세 쪽으로 velocity만큼 이동합니다.
+     * 선택한 음표가 없으면 모든 음표에 적용합니다.
+     */
     bool applyGroove (const mr::Groove& groove, double timing, double velocity);
-    // 고른 음표(비면 모두)에서 지금 격자로 한 마디 그루브를 뽑아 grooveFolder 에 저장한다
+
+    /**
+     * 선택한 음표에서 현재 격자로 한 마디 그루브를 추출해 grooveFolder에 저장합니다.
+     *
+     * 선택한 음표가 없으면 모든 음표를 사용합니다.
+     */
     bool saveGrooveFromNotes (const juce::String& name, juce::String& error);
-    juce::File grooveFolder;                            // 내 그루브 (비면 기본 그루브만)
-    juce::PopupMenu toolsMenu();                        // 위의 도구 (편집 메뉴와 음표 오른쪽 클릭)
-    bool setArticulation (const std::string& articulation);   // 고른 음표 (빈 문자열은 트랙 기본값)
+
+    /**
+     * 내 그루브 폴더
+     *
+     * 비어 있으면 기본 그루브만 사용합니다.
+     */
+    juce::File grooveFolder;
+
+    /**
+     * 위의 다듬기 도구 메뉴를 반환합니다.
+     *
+     * 편집 메뉴와 음표 우클릭 메뉴에서 사용합니다.
+     */
+    juce::PopupMenu toolsMenu();
+
+    /**
+     * 선택한 음표의 아티큘레이션을 지정합니다.
+     *
+     * 빈 문자열이면 트랙 기본값을 사용합니다.
+     */
+    bool setArticulation (const std::string& articulation);
     double grid() const noexcept { return grid_; }
-    // 드럼 보기: 이름 있는 건반과 쓰인 건반만 줄로 (위에서 아래로 높은 음부터), 음표는 친 자리의 마름모, 빈 칸을 누르면 그 칸에 친다
+
+    /**
+     * 드럼 보기인지 반환합니다.
+     *
+     * 드럼 보기는 이름 있는 건반과 사용한 건반만 위에서 아래로 높은 음부터 줄로 표시합니다.
+     * 음표는 친 위치의 마름모로 그리고 빈 칸을 누르면 그 칸에 음표를 추가합니다.
+     */
     bool drumView() const noexcept { return ! rows_.empty(); }
     bool canUseDrumView() const noexcept { return ! keyNames_.empty(); }
     void setDrumView (bool on);
     const std::vector<int>& drumRows() const noexcept { return rows_; }
-    void setGrid (double beats);   // 격자 상자의 항목 가운데 같은 값을 고른다
 
-    // 코드와 스케일 넣기 (빈 곳 오른쪽 클릭, 편집 메뉴). 넣은 음표를 고르고 들려준다. 할 일이 없거나 넣지 못하면 false.
+    /**
+     * 격자 상자의 항목 가운데 beats와 같은 값을 선택합니다.
+     */
+    void setGrid (double beats);
+
+    /**
+     * 화음을 삽입합니다.
+     *
+     * 빈 곳 우클릭 메뉴와 편집 메뉴가 화음 삽입과 스케일 삽입을 호출합니다.
+     * 삽입한 음표를 선택하고 들려줍니다.
+     * 할 일이 없거나 삽입하지 못하면 false를 반환합니다.
+     */
     bool insertChord (int rootPitch, const std::string& chordId, double atBeat);
     bool insertScale (int rootPitch, const std::string& scaleId, double atBeat);
-    // 코드와 스케일 고르기 패널: 넣기는 atBeat 에 (rootPitch 가 없으면 곡의 조의 으뜸음, 4옥타브), 음계에 맞추기는 고른 음이나 모든 음을.
-    // show 는 화면의 anchor 아래에 옮길 수 있는 창으로 띄운다 (anchor 가 피아노 롤 밖이면 피아노 롤 가운데)
+
+    /**
+     * 화음과 스케일 선택 패널을 생성합니다.
+     *
+     * 삽입 패널은 atBeat 위치에 삽입합니다.
+     * rootPitch가 없으면 곡의 조의 으뜸음을 4옥타브에서 사용합니다.
+     * 스케일에 맞추기 패널은 선택한 음표나 모든 음표에 적용합니다.
+     */
     std::unique_ptr<HarmonyPicker> makeHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat);
+
+    /**
+     * 선택 패널을 화면의 anchor 아래에 이동할 수 있는 창으로 엽니다.
+     *
+     * anchor가 피아노 롤 밖이면 피아노 롤 가운데에 엽니다.
+     */
     void showHarmonyPicker (HarmonyPicker::Mode mode, std::optional<int> rootPitch, double atBeat, juce::Point<int> anchor);
     std::shared_ptr<HarmonyOptions> harmonyOptions() const { return harmony_; }
-    // 아래 칸: 비면 벨로시티, 아니면 곡선의 열쇠 (cc1, mixer/gainDb, mixer/pan, sends/<버스>, effects/<번호>:<종류>/<매개변수>)
+
+    /**
+     * 아래 레인에 표시하는 오토메이션의 키를 반환합니다.
+     *
+     * 비어 있으면 벨로시티를 표시합니다.
+     * 키는 cc1, mixer/gainDb, mixer/pan, sends/<버스>, effects/<번호>:<종류>/<파라미터> 같은 형식입니다.
+     */
     const std::string& laneShown() const noexcept { return laneKey_; }
-    void showLane (const std::string& key);              // 그 곡선이 있으면 보인다 (비면 벨로시티)
-    // 곡선을 더한다 (그 대상의 지금 값 한 점). 오디오 트랙의 볼륨처럼 처음 그리는 곡선. 더했으면 true
+
+    /**
+     * key의 오토메이션이 있으면 아래 레인에 표시합니다.
+     *
+     * key가 비어 있으면 벨로시티를 표시합니다.
+     */
+    void showLane (const std::string& key);
+
+    /**
+     * 오토메이션을 추가합니다.
+     *
+     * 대상의 현재 값으로 포인트 하나를 추가합니다.
+     * 오디오 트랙의 볼륨처럼 처음 그리는 오토메이션에 사용합니다.
+     * 추가했으면 true를 반환합니다.
+     */
     bool addLane (const std::string& key);
 
-    // 화면 위치 (편집 시험이 마우스를 흉내 낼 때 쓴다): 음높이 줄의 가운데, 아래 칸 값 영역의 비율(0 아래, 1 위)
+    // 아래 함수는 화면 위치를 반환하고 편집 테스트가 마우스 동작을 재현할 때 사용합니다.
+
+    /**
+     * beat 위치에서 pitch 음높이 줄의 가운데를 반환합니다.
+     */
     juce::Point<float> notePoint (double beat, int pitch) const;
+
+    /**
+     * 아래 레인 값 영역의 위치를 반환합니다.
+     *
+     * fraction은 0이면 아래쪽이고 1이면 위쪽입니다.
+     */
     juce::Point<float> lanePoint (double beat, float fraction) const;
-    juce::Point<float> keyPoint (int pitch, float fraction) const;   // 건반의 가로 비율(0 왼쪽, 1 오른쪽)
+
+    /**
+     * 건반의 위치를 반환합니다.
+     *
+     * fraction은 건반의 가로 비율이고 0이면 왼쪽, 1이면 오른쪽입니다.
+     */
+    juce::Point<float> keyPoint (int pitch, float fraction) const;
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -169,27 +448,61 @@ private:
     void projectEdited (int track) override;
     void scrollBarMoved (juce::ScrollBar* bar, double newRangeStart) override;
 
-    int track() const;   // 보이는 트랙, 없으면 -1
-    bool audioTrack() const;   // 보이는 트랙이 오디오 트랙 (음표를 고치지 않는다)
+
+    /**
+     * 보이는 트랙을 반환합니다.
+     *
+     * 없으면 -1을 반환합니다.
+     */
+    int track() const;
+
+    /**
+     * 보이는 트랙이 오디오 트랙인지 반환합니다.
+     *
+     * 오디오 트랙이면 음표를 편집하지 않습니다.
+     */
+    bool audioTrack() const;
     void centreOnTrack();
     void updateScrollBars();
     void refreshLaneBox();
     void pruneSelection();
     juce::Rectangle<int> gridArea() const;
     juce::Rectangle<int> keyboardArea() const;
-    int keyVelocity (float x) const;   // 건반의 오른쪽을 누를수록 세게
-    void audition (int pitch, int velocity, const std::string& articulation = {}, int channel = 1, int onTrack = -1);   // 들리는 음을 바꾼다
+
+    /**
+     * 건반을 누른 가로 위치의 벨로시티를 반환합니다.
+     *
+     * 건반의 오른쪽을 누를수록 벨로시티가 커집니다.
+     */
+    int keyVelocity (float x) const;
+
+    /**
+     * 들리는 음을 변경합니다.
+     */
+    void audition (int pitch, int velocity, const std::string& articulation = {}, int channel = 1, int onTrack = -1);
     void auditionBriefly (int pitch, int velocity, const std::string& articulation = {}, int channel = 1);
     void stopAudition();
     juce::Rectangle<int> laneArea() const;
     juce::Rectangle<float> laneValueArea() const;
     float pitchY (int pitch) const;
     int pitchAt (float y) const;
-    // 세로 자리: 피아노 보기는 음높이, 드럼 보기는 127 - 줄 번호 (맨 위 줄이 127)
+
+    /**
+     * 음높이를 세로 위치로 변환합니다.
+     *
+     * 피아노 보기의 세로 위치는 음높이입니다.
+     * 드럼 보기의 세로 위치는 127에서 줄 번호를 뺀 값이고 맨 위 줄이 127입니다.
+     */
     int virtualOf (int pitch) const;
     int pitchOfVirtual (int v) const;
     int lowestVirtual() const noexcept { return rows_.empty() ? 0 : 128 - (int) rows_.size(); }
-    int movedPitch (int pitch, int delta) const;   // 세로로 delta 칸 (드럼 보기는 줄 단위)
+
+    /**
+     * pitch를 세로로 delta 칸 이동한 음높이를 반환합니다.
+     *
+     * 드럼 보기에서는 줄 단위로 이동합니다.
+     */
+    int movedPitch (int pitch, int delta) const;
     void rebuildRows();
     void scrollToUsedRows();
     double snapRound (double beat) const;
@@ -201,25 +514,65 @@ private:
     int pointAt (juce::Point<float> p) const;
     double laneValueAt (float y) const;
     float laneY (double value) const;
-    std::optional<mr::AutomationLane> currentLane() const;   // 보이는 곡선 (없으면 nullopt)
+
+    /**
+     * 보이는 오토메이션을 반환합니다.
+     *
+     * 없으면 nullopt를 반환합니다.
+     */
+    std::optional<mr::AutomationLane> currentLane() const;
     std::optional<LaneTarget> currentTarget() const;
 
     bool commitNotes (const mr::NoteEditResult& result, const juce::String& name);
-    // 트랙 여럿의 편집 결과를 편집 하나로 (보이는 트랙 하나뿐이면 commitNotes). 고른 음은 결과의 것으로
     using TrackEdits = std::vector<std::pair<size_t, mr::NoteEditResult>>;
+
+    /**
+     * 여러 트랙의 편집 결과를 편집 하나로 기록합니다.
+     *
+     * 보이는 트랙 하나뿐이면 commitNotes를 사용합니다.
+     * 선택한 음표는 결과의 선택으로 교체합니다.
+     */
     bool commitTracks (TrackEdits results, const juce::String& name);
-    // 고른 음이 있는 트랙마다 (보이는 트랙과 함께 고치는 트랙) edit 를 부른다. 고른 음이 없으면 false
+
+    /**
+     * 선택한 음표가 있는 트랙마다 edit를 호출합니다.
+     *
+     * 대상은 보이는 트랙과 함께 편집하는 트랙입니다.
+     * 선택한 음표가 없으면 false를 반환합니다.
+     */
     bool editSelection (const std::function<mr::NoteEditResult (const std::vector<mr::EditNote>&, const mr::NoteSelection&)>& edit,
                         const juce::String& name);
-    bool editable (size_t track) const;   // 함께 고치는 트랙인가
+
+    /**
+     * 함께 편집하는 트랙인지 반환합니다.
+     */
+    bool editable (size_t track) const;
     struct Hit
     {
         size_t track = 0, note = 0;
-        bool edge = false;   // 오른쪽 끝 (길이)
+
+        /**
+         * 오른쪽 끝 여부
+         *
+         * true이면 길이를 조절합니다.
+         */
+        bool edge = false;
     };
-    // 그 자리의 음: 보이는 트랙, 함께 고치는 트랙, (shown 이면) 흐리게 보는 트랙 순서
+
+    /**
+     * p 위치의 음표를 반환합니다.
+     *
+     * 보이는 트랙, 함께 편집하는 트랙 순서로 찾습니다.
+     * shown이 true이면 흐리게 표시하는 트랙도 찾습니다.
+     */
     std::optional<Hit> hitNote (juce::Point<float> p, bool shown) const;
-    // 다듬기 도구 하나를 고른 음표(없으면 모두)에: 바뀐 것이 없으면 알리고 false
+
+    /**
+     * 다듬기 도구 하나를 선택한 음표에 적용합니다.
+     *
+     * 선택한 음표가 없으면 모든 음표에 적용합니다.
+     * 변경된 것이 없으면 상태 줄에 알리고 false를 반환합니다.
+     */
     bool applyTool (const std::function<mr::NoteEditResult (const std::vector<mr::EditNote>&, const mr::NoteSelection&)>& tool,
                     const juce::String& name);
     bool commitLane (const std::string& key, const mr::AutomationLane& lane, const juce::String& name);
@@ -229,13 +582,26 @@ private:
     void showInsertMenu (int pitch, double beat);
     void auditionChord (const std::vector<int>& pitches, int velocity);
     void status (const juce::String& text, bool error = false) { if (onStatus) onStatus (text, error); }
-    std::unique_ptr<juce::AlertWindow> grooveDialog_;   // 그루브 이름
 
-    struct ShownNote   // 그린 음표: 가사를 그 위에 쓴다
+    /**
+     * 그루브 이름 대화상자
+     */
+    std::unique_ptr<juce::AlertWindow> grooveDialog_;
+
+    /**
+     * 그린 음표입니다.
+     *
+     * 가사를 그 위에 적습니다.
+     */
+    struct ShownNote
     {
         juce::Rectangle<float> rect;
         std::string lyric;
-        juce::String label;   // 높이 이름 (아티큘레이션 포함)
+
+        /**
+         * 아티큘레이션을 포함한 음높이 이름
+         */
+        juce::String label;
         float alpha = 1.0f;
     };
     void paintNotes (juce::Graphics& g, const TimelineGeometry& geo);
@@ -250,36 +616,128 @@ private:
     TimelineState& timeline_;
     int shownTrack_ = -1;
     float keyHeight_ = 12.0f;
-    double topPitch_ = 84.0;     // 격자 맨 위 줄의 음높이 (실수: 부드럽게 스크롤)
-    std::string laneKey_;                  // 아래 칸에 보이는 곡선 (비면 벨로시티)
-    std::vector<std::string> laneItems_;   // 칸 상자의 곡선 항목 (번호 - laneItemBase)  // 아래 칸에 보이는 것: 벨로시티 또는 컨트롤러 번호
+
+    /**
+     * 격자 맨 위 줄의 음높이
+     *
+     * 부드럽게 스크롤하려고 실수로 저장합니다.
+     */
+    double topPitch_ = 84.0;
+
+    /**
+     * 아래 레인에 표시하는 오토메이션의 키
+     *
+     * 비어 있으면 벨로시티를 표시합니다.
+     */
+    std::string laneKey_;
+
+    /**
+     * 레인 상자의 오토메이션 항목 (번호 - laneItemBase)
+     */
+    std::vector<std::string> laneItems_;
 
     mr::NoteSelection selection_;
-    mr::NoteSelection bandBase_;   // 사각형 고르기를 시작할 때의 선택 (⇧ 로 더할 때)
-    std::map<size_t, mr::NoteSelection> others_;      // 함께 고치는 트랙의 고른 음
-    std::map<size_t, mr::NoteSelection> othersBase_;  // 사각형 고르기를 시작할 때
-    std::map<std::string, Companion> companions_;     // 트랙 이름마다 보기 방식
-    int anchorTrack_ = -1;                            // 끌기를 시작한 음의 트랙
+
+    /**
+     * 사각형 선택을 시작할 때의 선택
+     *
+     * ⇧를 눌러 선택을 추가할 때 사용합니다.
+     */
+    mr::NoteSelection bandBase_;
+
+    /**
+     * 함께 편집하는 트랙마다 선택한 음표
+     */
+    std::map<size_t, mr::NoteSelection> others_;
+
+    /**
+     * 사각형 선택을 시작할 때 함께 편집하는 트랙의 선택
+     */
+    std::map<size_t, mr::NoteSelection> othersBase_;
+
+    /**
+     * 트랙 이름마다의 보기 방식
+     */
+    std::map<std::string, Companion> companions_;
+
+    /**
+     * 드래그를 시작한 음표의 트랙
+     */
+    int anchorTrack_ = -1;
     juce::TextButton companionButton_;
     Drag drag_ = Drag::none;
-    int anchor_ = -1;              // 끌기를 시작한 음
-    double dragBeats_ = 0.0;       // 미리보기: 옮기는 박 또는 늘이는 길이
+
+    /**
+     * 드래그를 시작한 음표
+     */
+    int anchor_ = -1;
+
+    /**
+     * 미리보기에서 이동하는 박 수나 늘이는 길이
+     */
+    double dragBeats_ = 0.0;
     int dragPitch_ = 0;
     bool dragCopy_ = false;
     bool dragMoved_ = false;
-    bool pendingToggle_ = false;   // ⇧ 클릭한 고른 음: 끌지 않으면 뗄 때 선택에서 뺀다
+
+    /**
+     * ⇧ 클릭한 선택 음표의 선택 해제 대기 여부
+     *
+     * 드래그하지 않고 마우스를 떼면 그 음표를 선택에서 뺍니다.
+     */
+    bool pendingToggle_ = false;
     juce::Rectangle<float> band_;
-    int velocityValue_ = 0;        // 미리보기: 끄는 막대의 세기
+
+    /**
+     * 미리보기에서 드래그하는 막대의 벨로시티
+     */
+    int velocityValue_ = 0;
     int pointIndex_ = -1;
-    mr::AutomationLane laneEdit_;  // 미리보기: 끄는 점이 반영된 곡선
+
+    /**
+     * 미리보기에서 드래그하는 포인트를 반영한 오토메이션
+     */
+    mr::AutomationLane laneEdit_;
     bool committing_ = false;
-    int auditionPitch_ = -1;       // 들려주고 있는 음 (곡의 음높이)
+
+    /**
+     * 들려주고 있는 음 (곡의 음높이)
+     */
+    int auditionPitch_ = -1;
     int auditionTrack_ = -1;
-    int auditionToken_ = 0;        // 짧게 들려준 음을 끌 때 그 사이에 새로 누른 음은 두기 위한 번호
-    std::map<int, juce::String> keyNames_;   // 보이는 트랙 악기의 건반 이름
-    std::vector<int> rows_;                  // 드럼 보기의 줄 (비면 피아노 보기)
-    std::map<std::string, bool> drumChoice_; // 트랙 이름마다 사람이 고른 보기 (없으면 건반 이름이 있으면 드럼 보기)
-    int clickAdded_ = -1;                    // 드럼 보기에서 클릭으로 막 넣은 음 (이어지는 두 번 클릭이 지우지 않게)
+
+    /**
+     * 짧게 들려준 음을 끌 때 사용하는 번호
+     *
+     * 그 사이에 새로 누른 음은 끄지 않습니다.
+     */
+    int auditionToken_ = 0;
+
+    /**
+     * 보이는 트랙 악기의 건반 이름
+     */
+    std::map<int, juce::String> keyNames_;
+
+    /**
+     * 드럼 보기의 줄
+     *
+     * 비어 있으면 피아노 보기입니다.
+     */
+    std::vector<int> rows_;
+
+    /**
+     * 트랙 이름마다 사람이 선택한 보기
+     *
+     * 선택이 없으면 건반 이름이 있는 트랙을 드럼 보기로 표시합니다.
+     */
+    std::map<std::string, bool> drumChoice_;
+
+    /**
+     * 드럼 보기에서 클릭으로 막 추가한 음표
+     *
+     * 이어지는 더블클릭이 이 음표를 삭제하지 않게 합니다.
+     */
+    int clickAdded_ = -1;
     juce::TextButton drumButton_;
     void refreshKeyNames();
     std::map<int, juce::String> typingLabels_;
@@ -289,7 +747,13 @@ private:
 
     uint64_t humanizeCount_ = 0;
     double grid_ = 0.25;
-    double lastLength_ = 0.25;     // 새 음의 길이 (마지막으로 누른 음의 길이)
+
+    /**
+     * 새 음표의 길이
+     *
+     * 마지막으로 누른 음표의 길이를 사용합니다.
+     */
+    double lastLength_ = 0.25;
     int lastVelocity_ = 100;
     std::shared_ptr<HarmonyOptions> harmony_ = std::make_shared<HarmonyOptions>();
 
@@ -298,24 +762,62 @@ private:
     juce::ScrollBar vertical_ { true };
     juce::ScrollBar horizontal_ { false };
 
-    // 오디오 트랙의 음 (PianoRollAudio.cpp)
+    /**
+     * 오디오 트랙의 오디오 음표입니다.
+     *
+     * 오디오 음표의 편집은 PianoRollAudio.cpp에 있습니다.
+     */
     struct AudioNote
     {
         AudioNoteRef ref;
         std::shared_ptr<const std::vector<mr::NoteSegment>> owner;
         const mr::NoteSegment* segment = nullptr;
         std::optional<mr::PitchEdit> edit;
-        double startBeat = 0.0, endBeat = 0.0;   // 곡의 박 (클립이 트는 구간으로 자른다)
-        double heard = 0.0;                      // 들리는 가운데 높이 (클립의 음높이와 편집 포함)
+
+        /**
+         * 곡의 박 범위
+         *
+         * 클립이 재생하는 범위로 자릅니다.
+         */
+        double startBeat = 0.0, endBeat = 0.0;
+
+        /**
+         * 들리는 가운데 음높이
+         *
+         * 클립의 음높이와 피치 편집을 포함합니다.
+         */
+        double heard = 0.0;
     };
     juce::File songFolder() const;
-    std::shared_ptr<const std::vector<mr::NoteSegment>> notesOfClip (const mr::AudioClip& clip) const;   // 클립 소리의 파일의 음, 없으면 뒤 스레드에 맡긴다
+
+    /**
+     * 클립 소리 파일의 오디오 음표를 반환합니다.
+     *
+     * 아직 없으면 백그라운드 스레드에 측정을 맡깁니다.
+     */
+    std::shared_ptr<const std::vector<mr::NoteSegment>> notesOfClip (const mr::AudioClip& clip) const;
     std::vector<AudioNote> audioNotes() const;
     std::optional<AudioNote> findAudioNote (AudioNoteRef ref) const;
-    float centreY (double midi) const;   // 소수 높이의 줄 가운데
+
+    /**
+     * 소수 음높이의 줄 가운데를 반환합니다.
+     */
+    float centreY (double midi) const;
     juce::Rectangle<float> audioNoteRect (const AudioNote& n, const TimelineGeometry& geo) const;
-    std::optional<AudioNoteRef> audioNoteAt (juce::Point<float> p, int& edge) const;   // edge: -1 시작, 1 끝, 0 몸통
-    int audioHandleAt (juce::Point<float> p) const;   // 0 펴기, 1 비브라토, -1 없음
+
+    /**
+     * p 위치의 오디오 음표를 반환합니다.
+     *
+     * edge는 시작이면 -1, 끝이면 1, 몸통이면 0입니다.
+     */
+    std::optional<AudioNoteRef> audioNoteAt (juce::Point<float> p, int& edge) const;
+
+    /**
+     * p 위치의 핸들을 반환합니다.
+     *
+     * 펴기는 0, 비브라토는 1, 핸들이 없으면 -1입니다.
+     */
+    int audioHandleAt (juce::Point<float> p) const;
     mr::PitchEdit editOrDefault (const AudioNote& n) const;
     bool commitClip (size_t clip, const mr::AudioClip& edited, const juce::String& name);
     void paintAudioNotes (juce::Graphics& g, const TimelineGeometry& geo);
@@ -327,11 +829,33 @@ private:
     void centreOnAudioNotes();
 
     std::optional<AudioNoteRef> audioNote_;
-    mr::PitchEdit audioPreview_;     // 끄는 동안의 편집
-    double edgePreview_ = 0.0;       // 끄는 동안의 경계 (곡의 박)
-    bool audioCentred_ = false;      // 잰 음의 높이로 화면을 맞췄다
-    mutable std::set<juce::String> measuring_;   // 뒤 스레드에서 재는 파일
-    std::unique_ptr<juce::ThreadPool> measurePool_ = std::make_unique<juce::ThreadPool> (1);   // 맨 먼저 지운다 (일이 끝나기를 기다린다)
+
+    /**
+     * 드래그하는 동안의 피치 편집
+     */
+    mr::PitchEdit audioPreview_;
+
+    /**
+     * 드래그하는 동안의 경계 (곡의 박)
+     */
+    double edgePreview_ = 0.0;
+
+    /**
+     * 측정한 오디오 음표의 음높이로 화면을 맞췄는지 여부
+     */
+    bool audioCentred_ = false;
+
+    /**
+     * 백그라운드 스레드에서 측정하는 파일
+     */
+    mutable std::set<juce::String> measuring_;
+
+    /**
+     * 측정 스레드 풀
+     *
+     * 소멸할 때 가장 먼저 삭제하고 작업이 끝나기를 기다립니다.
+     */
+    std::unique_ptr<juce::ThreadPool> measurePool_ = std::make_unique<juce::ThreadPool> (1);
 };
 
 } // namespace daw

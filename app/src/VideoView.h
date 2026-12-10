@@ -1,4 +1,10 @@
-// 영상 보기: 트랙 보기의 영상 레인 섬네일(뒤 스레드가 읽어 둔다)과 재생 위치의 프레임을 보이는 영상 창.
+/**
+ * 영상 보기입니다.
+ *
+ * 트랙 보기의 영상 레인에 섬네일을 표시합니다.
+ * 섬네일은 백그라운드 스레드가 미리 읽어 둡니다.
+ * 영상 창은 재생 위치의 프레임을 표시합니다.
+ */
 #pragma once
 
 #include "media/Timecode.h"
@@ -20,8 +26,14 @@ namespace daw
 
 juce::Image toImage (const mr::media::VideoImage& image);
 
-// 영상 레인의 섬네일. 칸(step 초)마다 그 시각 둘레의 프레임을 뒤 스레드가 읽는다 (칸의 절반 안의 프레임이면 된다).
-// synchronous 면 get 이 그 자리에서 읽는다 (스냅숏과 시험).
+/**
+ * 영상 레인의 섬네일 캐시입니다.
+ *
+ * step초 길이의 칸마다 그 시각 주변의 프레임을 백그라운드 스레드가 읽습니다.
+ * 프레임은 칸 길이의 절반 안에 있으면 됩니다.
+ * synchronous이면 get이 그 자리에서 프레임을 읽습니다.
+ * 이 방식은 스냅샷과 테스트에서 사용합니다.
+ */
 class VideoThumbnails final : private juce::Thread, private juce::AsyncUpdater
 {
 public:
@@ -29,11 +41,22 @@ public:
     ~VideoThumbnails() override;
 
     const juce::File& file() const noexcept { return file_; }
-    // 칸 번호 index (시각 index * step) 의 섬네일. 없으면 읽기를 부탁하고 빈 그림
+
+    /**
+     * 칸 번호 index의 섬네일을 반환합니다.
+     *
+     * 칸의 시각은 index * step입니다.
+     * 섬네일이 없으면 읽기를 요청하고 빈 그림을 반환합니다.
+     */
     juce::Image get (int64_t index, double step);
 
 private:
-    using Key = std::pair<int64_t, int64_t>;   // 칸 번호, 칸 길이 (마이크로초)
+    /**
+     * 캐시 키
+     *
+     * 칸 번호와 마이크로초 단위의 칸 길이입니다.
+     */
+    using Key = std::pair<int64_t, int64_t>;
     void run() override;
     void handleAsyncUpdate() override;
     juce::Image read (const Key& key);
@@ -43,31 +66,80 @@ private:
     const int height_;
     const bool synchronous_;
     std::function<void()> changed_;
-    std::unique_ptr<mr::media::VideoFrames> frames_;   // 읽는 스레드 하나만 쓴다
+
+    /**
+     * 프레임 읽기 객체
+     *
+     * 읽는 스레드 하나만 사용합니다.
+     */
+    std::unique_ptr<mr::media::VideoFrames> frames_;
     std::mutex lock_;
     std::map<Key, juce::Image> cache_;
-    std::deque<Key> order_;                            // 오래된 것부터 (캐시 크기를 지킨다)
-    std::vector<Key> pending_;                         // 나중에 부탁한 것을 먼저 읽는다
+
+    /**
+     * 캐시에 추가한 순서
+     *
+     * 오래된 키부터 놓고 캐시 크기를 제한할 때 사용합니다.
+     */
+    std::deque<Key> order_;
+
+    /**
+     * 읽기를 요청한 키
+     *
+     * 나중에 요청한 키를 먼저 읽습니다.
+     */
+    std::vector<Key> pending_;
     std::set<Key> failed_;
 };
 
-// 재생 위치의 프레임. 멈춘 동안은 그 시각의 프레임을 찾아 읽고, 재생 중에는 차례로 풀어 앞서 읽어 둔다 (뒤 스레드).
+/**
+ * 재생 위치의 프레임을 표시합니다.
+ *
+ * 프레임은 백그라운드 스레드가 읽습니다.
+ * 멈춘 동안에는 그 시각의 프레임을 찾아 읽습니다.
+ * 재생 중에는 순차 디코딩으로 프레임을 미리 읽어 둡니다.
+ */
 class VideoView final : public juce::Component, private juce::AsyncUpdater
 {
 public:
     VideoView();
     ~VideoView() override;
 
-    // 빈 File 이면 영상이 없다
+    /**
+     * 영상 파일을 지정합니다.
+     *
+     * 빈 File이면 영상이 없는 상태입니다.
+     */
     void setVideo (const juce::File& file, mr::media::FrameRate rate, double durationSeconds);
-    // 보일 시각 (영상의 초, 곡이 영상 밖이면 영상 밖의 시각)
+
+    /**
+     * 표시할 시각을 영상의 초 단위로 지정합니다.
+     *
+     * 곡의 위치가 영상 밖이면 영상 밖의 시각을 지정합니다.
+     */
     void setTime (double videoSeconds, bool playing);
-    // 그 시각의 프레임을 지금 읽어 보인다 (스냅숏과 시험)
+
+    /**
+     * videoSeconds 시각의 프레임을 바로 읽어 표시합니다.
+     *
+     * 스냅샷과 테스트에서 사용합니다.
+     */
     void showFrameNow (double videoSeconds);
-    // 보이는 프레임의 시각 (없으면 비어 있다)
+
+    /**
+     * 표시 중인 프레임의 시각을 반환합니다.
+     *
+     * 표시 중인 프레임이 없으면 빈 값을 반환합니다.
+     */
     std::optional<double> shownSeconds() const;
     const juce::Image& shownImage() const noexcept { return image_; }
-    // 뒤 스레드가 새로 읽은 프레임을 가져온다 (보통은 알림으로 가져온다, 메시지 루프 없이 기다리는 시험이 부른다)
+
+    /**
+     * 백그라운드 스레드가 새로 읽은 프레임을 가져옵니다.
+     *
+     * 보통은 알림을 받아 프레임을 가져옵니다.
+     * 메시지 루프 없이 기다리는 테스트가 이 함수를 호출합니다.
+     */
     bool pollFrame();
 
     void paint (juce::Graphics& g) override;

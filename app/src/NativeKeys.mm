@@ -20,11 +20,11 @@ NativeKeys::NativeKeys (juce::Component& owner, Handler handler) : owner_ (owner
         const bool down = [ev type] == NSEventTypeKeyDown;
         const auto flags = [ev modifierFlags];
         if (down && (flags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagOption)) != 0)
-            return ev;   // 단축키
+            return ev;   // 단축키는 앱에 넘깁니다.
         auto* peer = self->owner_.getPeer();
         auto* view = peer != nullptr ? (NSView*) peer->getNativeHandle() : nil;
         if (view == nil || [ev window] != [view window])
-            return ev;   // 다른 창
+            return ev;   // 다른 창의 이벤트는 그대로 넘깁니다.
         return self->handler_ (code, down, down && [ev isARepeat]) ? nil : ev;
     }];
     monitor_ = [monitor retain];

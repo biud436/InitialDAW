@@ -141,7 +141,7 @@ void VideoThumbnails::handleAsyncUpdate()
 }
 
 // ---------------------------------------------------------------------------
-// VideoView 의 뒤 스레드
+// VideoView의 백그라운드 스레드
 // ---------------------------------------------------------------------------
 
 class VideoView::Feed final : private juce::Thread
@@ -183,7 +183,11 @@ public:
         maxHeight_ = std::max (36, height);
     }
 
-    // 보일 프레임 (그림, 시각). 새것이 없으면 false
+    /**
+     * 표시할 프레임의 그림과 시각을 가져옵니다.
+     *
+     * 새 프레임이 없으면 false를 반환합니다.
+     */
     bool take (juce::Image& image, std::optional<double>& seconds)
     {
         std::lock_guard<std::mutex> hold (lock_);
@@ -205,7 +209,7 @@ private:
             publishedSeconds_ = frame != nullptr ? std::optional<double> (frame->seconds) : std::nullopt;
             fresh_ = true;
         }
-        owner_.triggerAsyncUpdate();   // 주인은 이 스레드를 멈춘 뒤에 사라진다
+        owner_.triggerAsyncUpdate();   // 소유자는 이 스레드를 멈춘 뒤에 삭제됩니다.
     }
 
     void run() override
@@ -252,7 +256,7 @@ private:
             const double duration = frames->ok() ? frames->info().durationSeconds : 0.0;
             if (target < 0.0 || target >= duration)
             {
-                // 곡이 영상 밖이다
+                // 곡의 위치가 영상 밖입니다.
                 if (! shownNothing)
                 {
                     publish (nullptr);
@@ -283,7 +287,7 @@ private:
                 continue;
             }
             lastStill = std::numeric_limits<double>::quiet_NaN();
-            // 재생: 뒤로 갔거나 멀리 앞으로 갔으면 그 자리에서 다시 푼다
+            // 재생 중에 위치가 뒤로 가거나 멀리 앞으로 가면 그 위치에서 다시 디코딩합니다.
             const bool behind = shown && target < *shown - 1.0e-3;
             const bool farAhead = ! queue.empty() ? target > queue.back().seconds + 1.0 : (shown && target > *shown + 1.0);
             if (decoder == nullptr || behind || farAhead)
@@ -428,13 +432,13 @@ void VideoView::paint (juce::Graphics& g)
     {
         g.setColour (colours::textDim);
         g.setFont (uiFont (14.0f));
-        const juce::String text = file_ == juce::File() ? u8 ("곡에 영상이 없습니다. 파일 메뉴의 영상 붙이기로 영상을 고릅니다.")
+        const juce::String text = file_ == juce::File() ? u8 ("곡에 영상이 없습니다. 파일 메뉴의 영상 연결로 영상을 선택합니다.")
                                                         : (time_ < 0.0 || time_ >= duration_ ? u8 ("영상 밖") : juce::String());
         g.drawFittedText (text, getLocalBounds().reduced (16), juce::Justification::centred, 3);
     }
     if (file_ != juce::File() && rate_.valid())
     {
-        // 재생 위치의 타임코드 (왼쪽 아래)
+        // 재생 위치의 타임코드를 왼쪽 아래에 그립니다.
         const auto text = juce::String (mr::media::timecodeAt (time_, rate_));
         g.setFont (monoFont (13.0f));
         const auto box = juce::Rectangle<float> (8.0f, area.getBottom() - 26.0f, 112.0f, 20.0f);

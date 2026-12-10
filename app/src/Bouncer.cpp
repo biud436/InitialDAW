@@ -87,7 +87,7 @@ void BounceJob::start()
     outputExisted_ = output_.exists();
     if (usesPluginInstruments (composition_))
     {
-        // 플러그인 악기는 메시지 스레드에서만 만들 수 있다
+        // 플러그인 악기는 메시지 스레드에서만 생성할 수 있습니다.
         mr::BounceOptions o;
         o.cancel = &cancel_;
         o.progress = &progress_;
@@ -130,7 +130,7 @@ void BounceJob::run()
         outcome.error = juce::String::fromUTF8 (e.what());
     }
     if (! outcome.ok && ! outputExisted_)
-        output_.deleteFile();   // 쓰다 만 파일
+        output_.deleteFile();   // 일부만 저장된 파일을 삭제합니다.
     std::weak_ptr<bool> alive = alive_;
     juce::MessageManager::callAsync ([this, alive, outcome]
     {

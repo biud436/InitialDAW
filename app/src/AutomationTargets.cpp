@@ -171,7 +171,7 @@ std::vector<mr::TempoPoint> tempoPoints (const mr::AutomationLane& lane)
     }
     if (out.empty())
         out.push_back ({ 0.0, 120.0, false });
-    out.front().beat = 0.0;   // 첫 점은 늘 곡의 처음
+    out.front().beat = 0.0;   // 첫 포인트는 항상 곡의 처음에 놓습니다.
     if (out.size() > 1 && out[1].beat <= 0.0)
         out.erase (out.begin());
     return out;

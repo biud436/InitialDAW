@@ -1,4 +1,9 @@
-// 새 곡 대화상자: 템플릿 목록과 그 편성, 제목. 만들기를 누르면 저장할 곳을 고르고 템플릿에서 곡을 만들어 연다.
+/**
+ * 새 곡 대화상자입니다.
+ *
+ * 템플릿 목록, 선택한 템플릿의 편성, 제목을 표시합니다.
+ * 생성 버튼을 누르면 저장할 위치를 선택하고 템플릿으로 곡을 생성해 엽니다.
+ */
 #pragma once
 
 #include "composition/Templates.h"
@@ -17,13 +22,23 @@ class NewSongDialog final : public juce::Component, private juce::ListBoxModel
 public:
     NewSongDialog (std::vector<mr::SongTemplate> templates, juce::File directory, juce::String missingFolder = {});
 
-    // 고른 템플릿과 파일로 곡을 만든다. 성공하면 true (대화상자를 닫는다), 실패하면 문구를 보인다.
+    /**
+     * 선택한 템플릿과 파일로 곡을 생성하는 함수
+     *
+     * 성공하면 true를 반환하고 대화상자를 닫습니다.
+     * 실패하면 대화상자에 오류 문구를 표시합니다.
+     */
     std::function<bool (const mr::SongTemplate&, const juce::String& title, const juce::File& file, juce::String& error)> onCreate;
 
     int selectedTemplate() const { return list_.getSelectedRow(); }
     void selectTemplate (int row) { list_.selectRow (row); }
     juce::String title() const { return title_.getText().trim(); }
-    void create (const juce::File& file);   // 파일 고르기를 건너뛴다 (시험)
+    /**
+     * 파일 선택을 건너뛰고 곡을 생성합니다.
+     *
+     * 테스트에서 사용합니다.
+     */
+    void create (const juce::File& file);
 
     void paint (juce::Graphics&) override;
     void resized() override;

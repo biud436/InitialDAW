@@ -1,44 +1,74 @@
-// InitialDAW 앱의 시작점. 인자가 프로젝트 파일이면 연다.
-//
-//   InitialDAW [프로젝트.json]
-//   InitialDAW --snapshot 화면.png [--size 1600x1000] [--track N] [--at 초] [--bars 41-49] [--lane cc1]
-//              [--mixer] [--score] [--effect 트랙:번호 | bus번호:번호 | master:번호] 프로젝트.json
-//     창을 띄우지 않고 화면을 PNG 로 그려 끝낸다 (문서와 화면 검증용). --mixer 는 아래 칸에 믹서를 그리고,
-//     오디오 장치 없이 재생기를 만들어 --at 부터 잠깐 돌린 미터 값을 보인다. --effect 는 효과 매개변수 칸을 연다.
-//     --instrument 트랙 은 그 트랙의 내장 신스 패널만 그린다. --export 는 내보내기 대화상자만, --new 는 새 곡 대화상자만 그린다.
-//     --companions 1,+3 은 피아노 롤에 1번 트랙을 흐리게 함께 보이고 3번 트랙을 함께 고치는 트랙으로 둔다.
-//     --harmony-picker scale|chord|snap 은 --track 의 코드나 스케일 고르기 패널만 그린다 (--pick m7 은 아래 건반에 보일 화음이나 음계).
-//     --video-window 는 곡의 영상에서 --at 의 곡 위치에 보이는 프레임(영상 창)만, --export-video 는 영상 형식을 고른 내보내기 대화상자만 그린다.
-//     오디오 트랙은 녹음의 음 덩어리를 재서 그린다. --audio-note 0:2 는 0번 클립의 셋째 음을 고른다 (손잡이가 보인다).
-//   InitialDAW --score-pdf 악보.pdf [--track N | --all-tracks] 프로젝트.json
-//     창 없이 악보를 A4 쪽으로 나눠 PDF 로 쓴다 (파일 > 악보 PDF 내보내기와 같은 길). --all-tracks 는 음표가 있는 트랙마다 새 쪽에서 시작한다.
-//     표준 출력에 쪽 수와 실린 마디 수를 적는다.
-//   InitialDAW --edit-test 프로젝트.json
-//     창 없이 프로젝트의 편집 경로를 시험한다: 임시 사본에 음 옮기기, 곡선, 템포를 편집하고, 되돌리고, 다시 실행하고,
-//     저장한 파일을 다시 읽어 맞는지 본다. 피아노 롤과 믹서에는 마우스를 흉내 내 보낸다. 녹음기의 결과 넣기와 눈금자의 반복 구간 끌기도 본다.
-//     결과는 표준 출력의 JSON 한 줄, 종료 코드 0 이면 통과.
-//   InitialDAW --plugin-test 플러그인.vst3
-//     창 없이 악기 패널을 시험한다: 그 플러그인을 곡 안의 정의로 쓰는 곡을 만들고, 재생기를 장치 없이 만들고, 패널(일반 편집기)의
-//     슬라이더를 움직여 플러그인 상태가 곡에 쓰이는지, 실행 취소와 다시 실행이 플러그인 값을 돌리는지, 저장한 곡을 다시 열면 같은지 본다.
-//     Dexed 가 받아져 있으면 자체 화면이 만들어지는지도 본다. 결과는 표준 출력의 JSON 한 줄, 종료 코드 0 이면 통과.
-//   InitialDAW --new-test [--png 화면.png]
-//     창 없이 새 곡 대화상자를 시험한다: 템플릿 목록이 차는지, 대화상자의 만들기 길로 임시 폴더에 곡을 만들어 열고 템플릿과 같은 트랙인지,
-//     있는 파일에는 만들지 않는지 본다. --png 는 대화상자를 그린다. 결과는 표준 출력의 JSON 한 줄, 종료 코드 0 이면 통과.
-//   InitialDAW --export-test [플러그인.vst3] [--png 화면.png]
-//     창 없이 내보내기 대화상자를 시험한다: 시험 곡을 만들어 대화상자의 내보내기를 누르고, 32비트 WAV 가 엔진의 renderComposition 과
-//     바이트까지 같은지, 스템과 MIDI, Ogg 반복 구간(LOOPSTART), 마디 구간(MP3), 멈추기, 시험 영상에 입힌 MP4 (영상 샘플이 원본 그대로, 소리가 엔진으로 입힌 것과 같은지)를 본다. 플러그인을 주면 플러그인 악기 트랙이 있는
-//     곡을 내보내 악기를 메시지 스레드에서 만들고 뒤에서 렌더링한 결과가 엔진과 같은지 본다. --png 는 끝난 대화상자를 그린다.
-//     결과는 표준 출력의 JSON 한 줄, 종료 코드 0 이면 통과.
-//   InitialDAW --scan-plugins 캐시.json [폴더...]
-//     VST3(기본 위치와 준 폴더)와 AU 를 찾아 플러그인 캐시를 쓴다. 앱의 "플러그인 찾기"가 이것을 따로 실행한다.
-//   InitialDAW --self-test [--at 초] [--loudness] 프로젝트.json
-//     창 없이 오디오 장치를 열고, 재생기를 뒤에서 만들고, 아주 작은 소리(-60 dB)로 3초 재생해 위치가 나아가는지 본다.
-//     재생하기 전에 멈춘 채로 피아노 롤의 음 누르기(가장 음이 많은 트랙의 가운데 음)를 0.5초 들려주고 그 트랙의 크기(페이더 뒤)가 오르는지 본다.
-//     이어서 그 트랙을 고르고 자판 연주(Z)를 같은 길로 눌러 그 트랙의 크기가 오르는지 본다.
-//     재생한 뒤에는 두 박 구간 재생(⇧스페이스와 같은 길)이 스스로 끝 샘플에서 멈추고 재생 위치가 구간의 처음으로 돌아오는지 본다.
-//     끝으로 카운트인 없이 녹음을 켜고 MIDI 입력의 길로 음을 0.3초 눌러 그 트랙에 음표 하나가 그 자리에 들어가는지 본다.
-//     --loudness 면 재생 전에 뒤에서 잰 음량(모니터 게인)을 기다려 함께 알린다.
-//     결과는 표준 출력의 JSON 한 줄, 종료 코드 0 이면 통과.
+/**
+ * InitialDAW 앱의 시작점입니다.
+ *
+ * 인자가 곡 파일이면 그 곡을 엽니다.
+ *
+ *   InitialDAW [곡.json]
+ *   InitialDAW --snapshot 화면.png [--size 1600x1000] [--track N] [--at 초] [--bars 41-49] [--lane cc1]
+ *              [--mixer] [--score] [--effect 트랙:번호 | bus번호:번호 | master:번호] 곡.json
+ *     창을 띄우지 않고 화면을 PNG로 그린 뒤 종료합니다.
+ *     문서와 화면을 검증할 때 사용합니다.
+ *     --mixer는 아래 패널에 믹서를 그립니다.
+ *     이때 오디오 장치 없이 실시간 재생기를 생성하고 --at부터 잠깐 실행한 미터 값을 표시합니다.
+ *     --effect는 효과 파라미터 영역을 엽니다.
+ *     --instrument 트랙은 그 트랙의 내장 신스 패널만 그립니다.
+ *     --export는 내보내기 대화상자만 그리고 --new는 새 곡 대화상자만 그립니다.
+ *     --companions 1,+3은 피아노 롤에 1번 트랙을 흐리게 함께 표시하고 3번 트랙을 함께 편집하는 트랙으로 지정합니다.
+ *     --harmony-picker scale|chord|snap은 --track의 화음 선택 패널이나 스케일 선택 패널만 그립니다.
+ *     --pick m7은 그 패널의 아래 건반에 표시할 화음이나 스케일입니다.
+ *     --video-window는 곡의 영상에서 --at의 곡 위치에 보이는 프레임을 영상 창으로만 그립니다.
+ *     --export-video는 영상 형식을 선택한 내보내기 대화상자만 그립니다.
+ *     오디오 트랙은 녹음의 오디오 음표를 측정해 그립니다.
+ *     --audio-note 0:2는 0번 클립의 셋째 오디오 음표를 선택하고 핸들을 표시합니다.
+ *   InitialDAW --score-pdf 악보.pdf [--track N | --all-tracks] 곡.json
+ *     창 없이 악보를 A4 쪽으로 나눠 PDF로 저장합니다.
+ *     파일 > 악보 PDF 내보내기와 같은 경로를 사용합니다.
+ *     --all-tracks는 음표가 있는 트랙마다 새 쪽에서 시작합니다.
+ *     표준 출력에 쪽 수와 실린 마디 수를 적습니다.
+ *   InitialDAW --edit-test 곡.json
+ *     창 없이 곡의 편집 경로를 테스트합니다.
+ *     임시 사본에서 음표 이동, 오토메이션, 템포를 편집하고 실행 취소와 다시 실행을 확인합니다.
+ *     저장한 파일을 다시 읽어 내용이 맞는지 확인합니다.
+ *     피아노 롤과 믹서에는 마우스 동작을 재현해 보냅니다.
+ *     녹음기의 결과 삽입과 눈금자의 반복 구간 드래그도 확인합니다.
+ *     결과는 표준 출력의 JSON 한 줄이고 종료 코드가 0이면 통과입니다.
+ *   InitialDAW --plugin-test 플러그인.vst3
+ *     창 없이 악기 패널을 테스트합니다.
+ *     그 플러그인을 곡 안의 악기 정의로 사용하는 곡을 생성하고 실시간 재생기를 장치 없이 생성합니다.
+ *     패널(일반 편집기)의 슬라이더를 움직여 플러그인 상태가 곡에 기록되는지 확인합니다.
+ *     실행 취소와 다시 실행이 플러그인 값을 되돌리는지, 저장한 곡을 다시 열면 같은지도 확인합니다.
+ *     Dexed를 내려받았으면 자체 화면이 생성되는지도 확인합니다.
+ *     결과는 표준 출력의 JSON 한 줄이고 종료 코드가 0이면 통과입니다.
+ *   InitialDAW --new-test [--png 화면.png]
+ *     창 없이 새 곡 대화상자를 테스트합니다.
+ *     템플릿 목록이 채워지는지 확인합니다.
+ *     대화상자의 만들기 경로로 임시 폴더에 곡을 생성해 열고 트랙이 템플릿과 같은지 확인합니다.
+ *     이미 있는 파일에는 생성하지 않는지도 확인합니다.
+ *     --png는 대화상자를 그립니다.
+ *     결과는 표준 출력의 JSON 한 줄이고 종료 코드가 0이면 통과입니다.
+ *   InitialDAW --export-test [플러그인.vst3] [--png 화면.png]
+ *     창 없이 내보내기 대화상자를 테스트합니다.
+ *     테스트 곡을 생성해 대화상자의 내보내기를 누르고 32비트 WAV가 엔진의 renderComposition과 바이트까지 같은지 확인합니다.
+ *     스템과 MIDI, Ogg 반복 구간(LOOPSTART), 마디 범위(MP3), 정지도 확인합니다.
+ *     테스트 영상에 음악을 입힌 MP4에서는 영상 샘플이 원본 그대로이고 소리가 엔진으로 입힌 것과 같은지 확인합니다.
+ *     플러그인을 지정하면 플러그인 악기 트랙이 있는 곡을 내보냅니다.
+ *     이때 악기를 메시지 스레드에서 생성하고 백그라운드 스레드에서 렌더링한 결과가 엔진과 같은지 확인합니다.
+ *     --png는 끝난 대화상자를 그립니다.
+ *     결과는 표준 출력의 JSON 한 줄이고 종료 코드가 0이면 통과입니다.
+ *   InitialDAW --scan-plugins 캐시.json [폴더...]
+ *     VST3(기본 위치와 지정한 폴더)와 AU를 찾아 플러그인 캐시를 기록합니다.
+ *     앱의 "플러그인 찾기"가 이 명령을 별도 프로세스로 실행합니다.
+ *   InitialDAW --self-test [--at 초] [--loudness] 곡.json
+ *     창 없이 오디오 장치를 열고 실시간 재생기를 백그라운드 스레드에서 생성합니다.
+ *     아주 작은 소리(-60 dB)로 3초 재생해 위치가 나아가는지 확인합니다.
+ *     재생하기 전에는 정지한 채로 피아노 롤의 음 누르기를 0.5초 들려주고 그 트랙의 페이더 뒤 음량이 오르는지 확인합니다.
+ *     누르는 음은 음표가 가장 많은 트랙의 가운데 음입니다.
+ *     이어서 그 트랙을 선택하고 컴퓨터 키보드 연주(Z)를 같은 경로로 눌러 그 트랙의 음량이 오르는지 확인합니다.
+ *     재생한 뒤에는 두 박 범위 재생(⇧스페이스와 같은 경로)이 스스로 끝 샘플에서 멈추고 재생 위치가 범위의 처음으로 돌아오는지 확인합니다.
+ *     끝으로 카운트인 없이 녹음을 켜고 MIDI 입력 경로로 음을 0.3초 눌러 그 트랙의 그 위치에 음표 하나가 삽입되는지 확인합니다.
+ *     --loudness를 지정하면 재생 전에 백그라운드 스레드에서 측정한 음량(모니터 게인)을 기다려 함께 알립니다.
+ *     결과는 표준 출력의 JSON 한 줄이고 종료 코드가 0이면 통과입니다.
+ */
 
 #include "AutomationTargets.h"
 #include "EffectEditor.h"
@@ -111,8 +141,8 @@ public:
     void initialise (const juce::String&) override
     {
         juce::LookAndFeel::setDefaultLookAndFeel (&lookAndFeel_);
-        mr::log::setLevel (mr::log::Level::quiet);   // 엔진의 진행 로그는 앱에서 쓰지 않는다
-        hostSession_ = std::make_unique<mr::HostSession>();   // 플러그인 악기 (창과 재생기보다 늦게 닫는다)
+        mr::log::setLevel (mr::log::Level::quiet);   // 엔진의 진행 로그는 앱에서 사용하지 않습니다.
+        hostSession_ = std::make_unique<mr::HostSession>();   // 플러그인 악기의 세션이고 창과 실시간 재생기보다 늦게 닫습니다.
         const auto args = getCommandLineParameterArray();
         if (args.contains ("--scan-plugins"))
         {
@@ -198,7 +228,12 @@ public:
         content->askToSave ([] { juce::JUCEApplication::getInstance()->quit(); });
     }
 
-    // macOS 에서 `open -a InitialDAW 곡.json` 이나 아이콘에 파일을 끌어 놓으면 여기로 온다 (실행 중인 창에서 연다)
+    /**
+     * 실행 중인 앱에 넘긴 파일을 엽니다.
+     *
+     * macOS에서 `open -a InitialDAW 곡.json`을 실행하거나 아이콘에 파일을 끌어 놓으면 이 함수가 호출됩니다.
+     * 파일은 실행 중인 창에서 엽니다.
+     */
     void anotherInstanceStarted (const juce::String& commandLine) override
     {
         if (window_ == nullptr)
@@ -220,7 +255,11 @@ public:
     }
 
 private:
-    // 창 없이 앱의 재생 경로를 시험한다: 불러오기(뒤 스레드), 재생기 바꿔 끼우기, 오디오 콜백, 위치
+    /**
+     * 창 없이 앱의 재생 경로를 테스트합니다.
+     *
+     * 백그라운드 스레드의 불러오기, 실시간 재생기 교체, 오디오 콜백, 재생 위치를 확인합니다.
+     */
     class SelfTest final : private juce::Timer
     {
     public:
@@ -243,7 +282,7 @@ private:
                 return;
             }
             if (! waitLoudness_)
-                view_.setMonitorGainDb (-24.0);   // 사람이 정한 값으로 친다: 음량을 재도 바꾸지 않는다
+                view_.setMonitorGainDb (-24.0);   // 사람이 지정한 값으로 간주하므로 음량을 측정해도 변경하지 않습니다.
             startTimer (5);
         }
 
@@ -293,21 +332,21 @@ private:
             }
             if (stage_ == 20)
             {
-                if (now - stageStart_ < 700.0)   // 앞 음의 울림이 그칠 때까지
+                if (now - stageStart_ < 700.0)   // 앞 음의 울림이 그칠 때까지 기다립니다.
                     return;
                 peakOf (*player);
                 view_.selectTrack ((int) auditionTrack_);
                 auto& keys = view_.typingKeyboard();
                 keys.setEnabled (true);
                 keys.setBase (auditionPitch_);
-                keys.update ([] (int code) { return code == 'Z'; });   // 앱의 타이머가 실제 자판을 읽어 곧 뗀다
+                keys.update ([] (int code) { return code == 'Z'; });   // 앱의 타이머가 실제 컴퓨터 키보드를 읽어 곧 뗍니다.
                 stageStart_ = now;
                 stage_ = 21;
                 return;
             }
             if (stage_ == 21)
             {
-                // 앱의 타이머(30 Hz)가 실제 자판을 읽어 흉내 낸 Z 를 떼므로 5 ms 마다 다시 누른다
+                // 앱의 타이머(30 Hz)가 실제 컴퓨터 키보드를 읽어 재현한 Z를 떼므로 5 ms마다 다시 누릅니다.
                 view_.typingKeyboard().update ([] (int code) { return code == 'Z'; });
                 typingPeak_ = std::max (typingPeak_, peakOf (*player));
                 if (now - stageStart_ < 300.0)
@@ -334,7 +373,7 @@ private:
             const double rangeSeconds = view_.project().secondsAtBeat (rangeTo_) - view_.project().secondsAtBeat (rangeFrom_);
             if (stage_ == 4)
             {
-                // 가장 멀리 간 자리 (멈춘 뒤 앱의 타이머가 곧 처음으로 돌리므로 멈춘 순간의 위치 대신)
+                // 멈춘 뒤 앱의 타이머가 곧 처음으로 되돌리므로 멈춘 순간의 위치 대신 가장 멀리 간 위치를 사용합니다.
                 rangeEnd_ = std::max (rangeEnd_, player->position());
                 if (player->isPlaying() && now - stageStart_ < rangeSeconds * 1000.0 + 1500.0)
                     return;
@@ -349,16 +388,16 @@ private:
                     return;
                 const auto expectedEnd = (int64_t) std::llround (view_.project().secondsAtBeat (rangeTo_) * player->sampleRate());
                 const bool returned = std::abs (player->positionSeconds() - view_.project().secondsAtBeat (rangeFrom_)) < 0.01;
-                const bool reachedEnd = rangeEnd_ <= expectedEnd && rangeEnd_ >= expectedEnd - 2 * player->blockSize();   // 끝 샘플은 엔진 시험이 본다
+                const bool reachedEnd = rangeEnd_ <= expectedEnd && rangeEnd_ >= expectedEnd - 2 * player->blockSize();   // 끝 샘플은 엔진 테스트가 확인합니다.
                 rangeResult_ = rangeOk_ && ! player->isPlaying() && reachedEnd && rangeElapsed_ < rangeSeconds + 0.5 && returned;
 
-                // 녹음: 카운트인 없이 at_ 에서 시작해 자판 Z 를 0.3초 누른다
+                // 녹음은 카운트인 없이 at_에서 시작하고 컴퓨터 키보드의 Z를 0.3초 누릅니다.
                 view_.selectTrack ((int) auditionTrack_);
                 view_.setPlayheadSeconds (at_);
                 view_.setCountInBars (0);
                 notesBefore_ = view_.project().composition().tracks[auditionTrack_].notes.size();
                 recordStarted_ = view_.startRecording();
-                // MIDI 입력의 길로 음을 넣는다 (자판 연주는 앱의 타이머가 실제 자판을 읽어 바로 떼므로 녹음 길이를 잴 수 없다)
+                // MIDI 입력 경로로 음을 입력합니다. 컴퓨터 키보드 연주는 앱의 타이머가 실제 키보드를 읽어 바로 떼므로 녹음 길이를 측정할 수 없습니다.
                 typedPitch_ = auditionPitch_;
                 if (auto* midi = view_.midiInputs())
                     midi->inject (juce::MidiMessage::noteOn (1, typedPitch_, (juce::uint8) 100));
@@ -401,7 +440,7 @@ private:
                         + (record ? "" : ", the typed key was not recorded as one note at the start position"), advanced_);
         }
 
-        // 5 ms 마다 읽어 가장 큰 값을 둔다 (화면의 미터도 30 Hz 로 읽어 0 으로 돌린다. 마스터는 -60 dB 모니터 게인 뒤라 0 이다)
+        // 5 ms마다 읽어 가장 큰 값을 보관합니다. 화면의 미터도 30 Hz로 읽어 0으로 되돌리고 마스터는 -60 dB 모니터 게인 뒤라 0입니다.
         float peakOf (mr::RealtimePlayer& player) const
         {
             const auto p = player.takeTrackPeaks (auditionTrack_);
@@ -475,7 +514,7 @@ private:
             if (a.endsWithIgnoreCase (".json"))
                 source = juce::File::getCurrentWorkingDirectory().getChildFile (a);
         const auto dir = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("initialdaw-edit-test");
-        dir.deleteRecursively();   // 멈춘 실행이 남긴 파일 (테이크와 굳힌 파일의 번호가 어긋난다)
+        dir.deleteRecursively();   // 멈춘 실행이 남긴 파일이 있으면 테이크와 바운스한 파일의 번호가 어긋나므로 삭제합니다.
         dir.createDirectory();
         const auto copy = dir.getChildFile (source.getFileName());
         const auto saved = dir.getChildFile ("saved-" + source.getFileName());
@@ -521,7 +560,7 @@ private:
         expect (project.barBeats() == 3.0, "time signature applied");
         const auto edited = project.toJson();
 
-        // 형식에 맞지 않는 편집은 받지 않고 아무것도 바꾸지 않는다
+        // 형식에 맞지 않는 편집은 거부하고 아무것도 변경하지 않습니다.
         auto bad = project.trackJson (0);
         bad["notes"][0].getDynamicObject()->setProperty ("velocity", 0);
         expect (! project.editTrack (0, bad, "bad", error) && error.isNotEmpty(), "invalid edit rejected");
@@ -586,8 +625,13 @@ private:
         return failures.isEmpty() ? 0 : 1;
     }
 
-    // 구간 띠: 마커에서 다음 마커까지의 덩어리를 끌어 순서 바꾸기 (편집 하나, 실행 취소), 누르면 그 처음으로, 두 번 누르면 모든 트랙의 구간 고르기,
-    // 복제와 지우기, 마디 줄이 아닌 경계의 구간은 옮기지 않기
+    /**
+     * 구간 띠를 테스트합니다.
+     *
+     * 마커에서 다음 마커까지의 구간을 드래그해 순서를 변경하는 편집 하나와 실행 취소를 확인합니다.
+     * 클릭하면 구간의 처음으로 이동하고 더블클릭하면 모든 트랙의 구간을 선택하는지 확인합니다.
+     * 복제와 삭제를 확인하고 마디선이 아닌 경계의 구간은 이동하지 않는지 확인합니다.
+     */
     template <typename Expect>
     static void runSectionTest (const juce::File& dir, Expect& expect)
     {
@@ -630,7 +674,7 @@ private:
         const float y = (float) arrangement.sectionStrip().getCentreY();
         expect (arrangement.sections().size() == 3, "the section strip shows three sections");
 
-        // B 를 끌어 A 앞에 놓는다
+        // B를 드래그해 A 앞에 놓습니다.
         const juce::Point<float> from (arrangement.sectionX (1, 0.5f), y), to (arrangement.sectionX (0, 0.05f), y);
         send ("down", from, from);
         send ("drag", from.translated (-20.0f, 0.0f), from);
@@ -642,7 +686,7 @@ private:
         project.undoManager().undo();
         expect (project.toJson() == original, "one undo puts the section back");
 
-        // 누르면 그 처음으로, 두 번 누르면 모든 트랙의 구간
+        // 클릭하면 구간의 처음으로 이동하고 더블클릭하면 모든 트랙의 구간을 선택합니다.
         const juce::Point<float> c (arrangement.sectionX (2, 0.5f), y);
         send ("down", c, c);
         send ("up", c, c);
@@ -659,12 +703,17 @@ private:
             project.undoManager().undo();
         expect (project.toJson() == original, "undoing every section edit restores the song");
 
-        // 마디 줄이 아닌 경계
+        // 마디선이 아닌 경계입니다.
         expect (view.addMarker (17.0, "D", false) && ! view.moveSection (3, 0) && project.markers().size() == 4, "a section off the bar lines is not moved");
     }
 
-    // 피아노 롤의 여러 트랙: 함께 고치는 트랙을 사각형으로 함께 고르고, 끌어 옮기고, 조옮김, 지우기, 다듬기가 실행 취소 한 번에 돌아오기,
-    // 한 음 누르기, 흐리게 보는 트랙의 음을 두 번 눌러 트랙 바꾸기, 조 바꾸기 앞뒤의 조의 줄
+    /**
+     * 피아노 롤의 여러 트랙 편집을 테스트합니다.
+     *
+     * 함께 편집하는 트랙의 음표를 사각형으로 함께 선택하는지 확인합니다.
+     * 드래그 이동, 조옮김, 삭제, 음표 다듬기가 실행 취소 한 번에 돌아오는지 확인합니다.
+     * 한 음표 클릭, 흐리게 표시한 트랙의 음표를 더블클릭해 트랙 전환, 조 변경 앞뒤의 조의 줄도 확인합니다.
+     */
     template <typename Expect>
     static void runCompanionTest (const juce::File& dir, Expect& expect)
     {
@@ -719,17 +768,17 @@ private:
         expect (roll.companionTracks (Companion::edited) == std::vector<size_t> { 1 } && roll.companionTracks (Companion::shown) == std::vector<size_t> { 2 },
                 "tracks are shown and edited together");
 
-        // 사각형: 함께 고치는 Bass 의 음도 고르고, 흐리게 보는 Pad 는 고르지 않는다
+        // 사각형은 함께 편집하는 Bass의 음표도 선택하고 흐리게 표시한 Pad는 선택하지 않습니다.
         dragFromTo (roll.notePoint (-0.0, 70).translated (2.0f, 0.0f), roll.notePoint (7.5, 58));
         expect (roll.selectionSize() == 4 && roll.otherSelection().count (1) && roll.otherSelection().at (1).size() == 2,
                 "a band selects notes on the track edited together, not on the one only shown");
-        // 끌기: 고른 음 넷이 한 박 오른쪽으로, 편집 하나
+        // 드래그하면 선택한 음표 넷이 편집 하나로 한 박 오른쪽으로 이동합니다.
         dragFromTo (roll.notePoint (0.5, 64), roll.notePoint (1.5, 64));
         expect (starts (0) == "64@1 65@2" && starts (1) == "60@1 62@3" && starts (2) == "67@5", "dragging moves the selected notes on both tracks");
         project.undoManager().undo();
         expect (project.toJson() == original, "one undo puts both tracks back");
         project.undoManager().redo();
-        expect (roll.selectAll() && roll.selectionSize() == 4, "select all takes the track edited together");   // 다시 실행은 선택을 푼다
+        expect (roll.selectAll() && roll.selectionSize() == 4, "select all takes the track edited together");   // 다시 실행은 선택을 해제합니다.
         expect (roll.transposeSelection (2) && starts (0) == "66@1 67@2" && starts (1) == "62@1 64@3", "transposing reaches the track edited together");
         expect (roll.setLengths (0.5) && project.composition().tracks[1].notes[0].durationBeat == 0.5 && project.composition().tracks[0].notes[1].durationBeat == 0.5,
                 "note tools reach the track edited together");
@@ -740,7 +789,7 @@ private:
             project.undoManager().undo();
         expect (project.toJson() == original, "undoing every edit restores the song");
 
-        // 한 음 누르기: 함께 고치는 트랙의 음 하나만 고른다
+        // 음표 하나를 클릭하면 함께 편집하는 트랙의 음표 하나만 선택합니다.
         const auto bassNote = roll.notePoint (1.0, 60);
         send ("down", bassNote, bassNote);
         send ("up", bassNote, bassNote);
@@ -749,20 +798,22 @@ private:
         expect (roll.nudgeSelection (4) && starts (1) == "60@1 62@2" && starts (0) == "64@0 65@1", "nudging moves only that note");
         project.undoManager().undo();
 
-        // 흐린 음을 두 번 누르면 그 트랙으로: 보던 트랙은 흐리게 보는 트랙이 된다
+        // 흐린 음표를 더블클릭하면 그 트랙으로 전환하고 보던 트랙은 흐리게 표시하는 트랙이 됩니다.
         const auto padNote = roll.notePoint (5.5, 67);
         send ("double", padNote, padNote, {}, 2);
         expect (view.selectedTrack() == 2 && roll.selectionSize() == 1 && roll.companion (0) == Companion::shown && roll.companion (2) == Companion::none,
                 "double-clicking a shown note switches to its track");
         expect (project.composition().tracks[2].notes.size() == 1, "switching does not add or delete a note");
 
-        // 조의 줄: C 장조 (C, E 는 들고 C#, F# 은 빠진다), 8박부터 E 장조
+        // 조의 줄은 C장조이고 C, E는 포함하고 C#, F#은 제외합니다. 8박부터는 E장조입니다.
         expect (roll.inKey (0.0, 60) && roll.inKey (0.0, 64) && ! roll.inKey (0.0, 61) && ! roll.inKey (4.0, 66), "C major rows");
         expect (roll.inKey (8.0, 61) && roll.inKey (8.0, 66) && ! roll.inKey (8.0, 60) && roll.inKey (7.9, 60), "the key change moves the rows");
         expect (project.toJson() == original, "selecting and switching tracks does not edit the song");
     }
 
-    // 영상 창의 그림에서 시험 영상의 프레임 번호를 읽는다
+    /**
+     * 영상 창의 그림에서 테스트 영상의 프레임 번호를 읽습니다.
+     */
     static int64_t patternFrameOf (const juce::Image& image)
     {
         if (! image.isValid())
@@ -785,8 +836,15 @@ private:
         return mr::media::readPatternFrame (v);
     }
 
-    // 영상: 붙이기 (곡 폴더 안은 상대 경로), 영상 레인을 끌어 자리 옮기기 (격자, ⌘ 는 프레임), 장면 바뀜 후보와 마커, 영상의 소리를 오디오 트랙으로,
-    // 영상 창의 프레임 (멈춘 자리, 차례로 풀기, 뒤로 뛰기, 영상 밖), 끌어 놓기, 떼기, 실행 취소
+    /**
+     * 영상 기능을 테스트합니다.
+     *
+     * 영상 연결을 확인하고 곡 폴더 안의 파일은 상대 경로로 기록하는지 확인합니다.
+     * 영상 레인을 드래그해 위치를 이동하고 격자에 맞추며 ⌘ 드래그는 프레임에 맞추는지 확인합니다.
+     * 장면 전환 후보와 마커, 영상의 소리를 오디오 트랙으로 가져오기를 확인합니다.
+     * 영상 창의 프레임은 정지한 위치, 순차 디코딩, 뒤로 이동, 영상 밖의 위치에서 확인합니다.
+     * 끌어 놓기, 연결 해제, 실행 취소도 확인합니다.
+     */
     template <typename Expect>
     static void runVideoTest (const juce::File& dir, Expect& expect)
     {
@@ -797,7 +855,7 @@ private:
         movie.getParentDirectory().createDirectory();
         mr::media::TestPattern pattern;
         pattern.rate = { 30000, 1001 };
-        pattern.frames = 240;   // 8.008 초
+        pattern.frames = 240;   // 8.008초입니다.
         pattern.sceneCuts = { 60, 150 };
         pattern.clickSeconds = { 0.5, 3.0 };
         std::string reason;
@@ -839,7 +897,7 @@ private:
                 "the video lane appears above the tracks");
         expect (view.videoInfo() && view.videoInfo()->frames == 240 && view.videoInfo()->rate.num == 30000, "the app reads the video");
 
-        // 끌기: 한 박이 20 픽셀 넘게 보이면 박에 맞춘다 (120 BPM 의 두 박은 1초)
+        // 한 박이 20 픽셀 넘게 보이면 드래그를 박에 맞춥니다. 120 BPM의 두 박은 1초입니다.
         view.showBars (1.0, 8.0);
         const float laneY = (float) arrangement.videoLaneBounds().getCentreY();
         const float beatPx = arrangement.lanePoint (0, 1.0).x - arrangement.lanePoint (0, 0.0).x;
@@ -849,7 +907,7 @@ private:
         expect (offset() == 0.0, "dragging the video lane previews without editing");
         send (arrangement, "up", to, from);
         expect (near (offset(), 1.0), "dropping the video lane moves the video, snapped to the beat");
-        // ⌘ 끌기는 프레임에 맞춘다
+        // ⌘ 드래그는 프레임에 맞춥니다.
         const juce::Point<float> from2 (arrangement.videoX (2.0), laneY), to2 = from2.translated (0.37f * beatPx, 0.0f);
         send (arrangement, "down", from2, from2, juce::ModifierKeys::commandModifier);
         send (arrangement, "drag", to2, from2, juce::ModifierKeys::commandModifier);
@@ -859,7 +917,7 @@ private:
         project.undoManager().undo();
         expect (near (offset(), 1.0), "undo puts the video back");
 
-        // 장면 바뀜: 후보 둘, 후보를 두 번 누르면 "장면 1" 마커, 모두 넣으면 나머지 하나만 더한다
+        // 장면 전환 후보는 둘입니다. 후보를 더블클릭하면 "장면 1" 마커를 추가하고 모두 추가하면 나머지 하나만 추가합니다.
         expect (view.findSceneChanges (true) && arrangement.sceneChanges().size() == 2, "scene changes are found");
         if (arrangement.sceneChanges().size() == 2)
         {
@@ -876,7 +934,7 @@ private:
                     "putting every scene change as a marker skips the one already there");
         }
 
-        // 영상의 소리: 영상 자리(1초, 두 박)에 놓인 오디오 트랙
+        // 영상의 소리는 영상 위치(1초, 두 박)에 놓인 오디오 트랙이 됩니다.
         const size_t tracksBefore = project.trackCount();
         expect (view.importVideoSound (error) && project.trackCount() == tracksBefore + 1, "the video's sound becomes an audio track");
         if (project.trackCount() == tracksBefore + 1)
@@ -894,7 +952,7 @@ private:
                     "the part before the song is cut off the sound clip");
         }
 
-        // 영상 창: 멈춘 자리, 재생 (차례로 풀기), 뒤로 뛰기, 영상 밖
+        // 영상 창은 정지한 위치, 재생(순차 디코딩), 뒤로 이동, 영상 밖의 위치에서 확인합니다.
         {
             VideoView video;
             video.setSize (320, 180);
@@ -928,7 +986,7 @@ private:
             expect (waitFor (9.0, false), "outside the video nothing is shown");
         }
 
-        // 끌어 놓은 영상은 붙이고, 떼면 레인이 사라진다
+        // 끌어 놓은 영상은 연결하고 연결을 해제하면 영상 레인이 사라집니다.
         const auto other = folder.getChildFile ("other.mov");
         expect (mr::media::writeTestPattern (other.getFullPathName().toStdString(), pattern, reason), "a second video is written");
         expect (view.isInterestedInFileDrag ({ other.getFullPathName() }), "the window takes video files");
@@ -942,7 +1000,12 @@ private:
         expect (project.toJson() == original && ! arrangement.video(), "undoing every video edit restores the song");
     }
 
-    // 트랙 목록: 더하기, 이름 (머리의 이름 칸), 복제, 끌어서 옮기기, 지우기, 색. 사이드체인 키가 이름을 따라가고 실행 취소로 돌아온다
+    /**
+     * 트랙 목록 편집을 테스트합니다.
+     *
+     * 추가, 트랙 머리의 이름 칸에서 이름 변경, 복제, 드래그 이동, 삭제, 색을 확인합니다.
+     * 사이드체인 키가 트랙 이름을 따라가고 실행 취소로 돌아오는지 확인합니다.
+     */
     template <typename Expect>
     static void runTrackTest (const juce::File& dir, Expect& expect)
     {
@@ -962,7 +1025,7 @@ private:
         auto& project = view.project();
         auto& arrangement = view.arrangement();
         const auto original = project.toJson();
-        // 키보드 포커스가 어디에도 없어도 파일 메뉴의 저장이 켜져 있다 (명령은 이 화면이 받는다)
+        // 키보드 포커스가 어디에도 없어도 이 화면이 명령을 수신하므로 파일 메뉴의 저장이 켜져 있습니다.
         juce::Component::unfocusAllComponents();
         {
             bool saveEnabled = false;
@@ -992,7 +1055,7 @@ private:
         };
         auto rowY = [] (int index) { return (float) (ArrangementPanel::rulerHeight + index * ArrangementPanel::laneHeight + 40); };
 
-        // 더하기: 악기 이름에서 이름을 짓고 그 자리에 넣어 고른다
+        // 추가하면 악기 이름으로 트랙 이름을 짓고 그 위치에 삽입한 뒤 선택합니다.
         expect (view.addTrack ("synth.pad", {}, 1) && names() == "Kick,Pad,Lead,Bass", "a new track goes where asked and is named after its instrument");
         expect (view.selectedTrack() == 1 && project.composition().tracks[1].notes.empty(), "the new track is selected and empty");
         expect (arrangement.addTrackBox().getY() > ArrangementPanel::rulerHeight + 4 * ArrangementPanel::laneHeight - 1,
@@ -1000,7 +1063,7 @@ private:
         expect (view.addTrack ("synth.pad") && names() == "Kick,Pad,Lead,Bass,Pad 2", "a second track of the same instrument gets a number");
         project.undoManager().undo();
 
-        // 이름 칸을 두 번 눌러 고친다. 사이드체인 키도 새 이름을 따라간다
+        // 이름 칸을 더블클릭해 이름을 변경합니다. 사이드체인 키도 새 이름을 따라갑니다.
         const juce::Point<float> nameAt (40.0f, (float) (ArrangementPanel::rulerHeight + 16));
         send (arrangement, "double", nameAt, nameAt);
         auto* editor = arrangement.renameEditor();
@@ -1008,7 +1071,7 @@ private:
         if (editor != nullptr)
         {
             editor->setText ("Kick In");
-            arrangement.finishRename (true);   // 리턴 (TextEditor 는 리턴을 메시지로 늦게 알린다)
+            arrangement.finishRename (true);   // 리턴을 누른 것과 같고 TextEditor는 리턴을 메시지로 늦게 알립니다.
         }
         expect (arrangement.renameEditor() == nullptr && names() == "Kick In,Pad,Lead,Bass", "return commits the new name");
         expect (project.toJson().find ("\"sidechain\": \"Kick In\"") != std::string::npos, "the sidechain key follows the rename");
@@ -1021,13 +1084,13 @@ private:
         }
         expect (names() == "Kick In,Pad,Lead,Bass", "escape leaves the name");
 
-        // 복제: 바로 아래에, 음과 다른 필드까지
+        // 복제는 바로 아래에 추가하고 음표와 다른 필드까지 복사합니다.
         expect (view.duplicateTrack (2) && names() == "Kick In,Pad,Lead,Lead 2,Bass", "duplicate goes right below with a numbered name");
         expect (project.composition().tracks[3].notes.size() == 1 && project.toJson().find ("\"lyric\": \"가\"") != project.toJson().rfind ("\"lyric\": \"가\""),
                 "the duplicate keeps the notes and their lyrics");
         expect (view.selectedTrack() == 3, "the duplicate is selected");
 
-        // 머리를 끌어 옮긴다: Bass(4)를 맨 위로
+        // 트랙 머리를 드래그해 Bass(4)를 맨 위로 이동합니다.
         const juce::Point<float> from (120.0f, rowY (4)), mid (120.0f, rowY (2)), to (120.0f, (float) ArrangementPanel::rulerHeight + 4.0f);
         send (arrangement, "down", from, from);
         send (arrangement, "drag", mid, from);
@@ -1041,11 +1104,11 @@ private:
         send (arrangement, "up", click, click);
         expect (names() == "Bass,Kick In,Pad,Lead,Lead 2" && view.selectedTrack() == 1, "a click only selects");
 
-        // 색
+        // 트랙 색을 확인합니다.
         expect (view.setTrackColour (3, "#4a90e2") && project.summary (3).colour == juce::Colour (0xff4a90e2), "a chosen colour is used");
         expect (project.toJson().find ("\"color\": \"#4a90e2\"") != std::string::npos, "the colour is saved with the track");
 
-        // 지우기: 키로 쓰던 압축기는 사이드체인을 풀고, 실행 취소로 돌아온다
+        // 삭제하면 이 트랙을 키로 사용하던 컴프레서의 사이드체인을 해제하고 실행 취소로 돌아옵니다.
         const auto beforeDelete = project.toJson();
         expect (view.deleteTrack (1) && names() == "Bass,Pad,Lead,Lead 2", "delete removes the track");
         expect (project.toJson().find ("sidechain") == std::string::npos, "compressors keyed by the deleted track lose the key");
@@ -1060,7 +1123,12 @@ private:
         expect (project.toJson() == original, "undoing every track edit restores the file text");
     }
 
-    // 곡선 칸의 대상: 페이더, 밸런스, 센드, 효과 매개변수. 더하기, 두 번 눌러 점 넣기 (대상의 눈금으로), 끌어 옮기기, 실행 취소
+    /**
+     * 오토메이션 레인의 대상을 테스트합니다.
+     *
+     * 대상은 페이더, 밸런스, 센드, 효과 파라미터입니다.
+     * 레인 추가, 더블클릭으로 대상의 눈금에 맞춘 포인트 추가, 드래그 이동, 실행 취소를 확인합니다.
+     */
     template <typename Expect>
     static void runAutomationTest (const juce::File& dir, Expect& expect)
     {
@@ -1094,7 +1162,7 @@ private:
         };
         const auto& lead = [&project]() -> const mr::TrackSpec& { return project.composition().tracks[0]; };
 
-        // 대상 목록: 컨트롤러, 볼륨, 밸런스, 센드, 효과의 곡선을 둘 수 있는 매개변수
+        // 대상 목록은 컨트롤러, 볼륨, 밸런스, 센드, 오토메이션을 지원하는 효과 파라미터입니다.
         const auto targets = automationTargets (lead());
         auto has = [&targets] (const std::string& key) { return std::any_of (targets.begin(), targets.end(), [&key] (const LaneTarget& t) { return t.key == key; }); };
         expect (has ("cc1") && has ("mixer/gainDb") && has ("mixer/pan") && has ("sends/Verb") && has ("effects/0:filter/cutoffHz")
@@ -1104,7 +1172,7 @@ private:
         expect (cutoff && cutoff->scale == LaneTarget::Scale::logarithmic && std::abs (cutoff->fromNorm (cutoff->toNorm (440.0)) - 440.0) < 1.0e-6,
                 "a frequency lane uses a logarithmic scale");
 
-        // 볼륨 곡선: 지금 값(-3 dB)의 한 점으로 시작하고, 두 번 눌러 맨 위(+12 dB)에 점을 넣는다
+        // 볼륨 오토메이션은 현재 값(-3 dB)의 포인트 하나로 시작하고 더블클릭하면 맨 위(+12 dB)에 포인트를 추가합니다.
         expect (roll.addLane ("mixer/gainDb") && roll.laneShown() == "mixer/gainDb", "add a fader curve");
         expect (lead().mixer.gainLane.points.size() == 1 && lead().mixer.gainLane.points[0].value == -3.0, "the curve starts at the fader's value");
         const auto top = roll.lanePoint (4.0, 1.0f);
@@ -1112,13 +1180,13 @@ private:
         expect (lead().mixer.gainLane.points.size() == 2 && std::abs (lead().mixer.gainLane.points[1].value - 12.0) < 0.01
                     && std::abs (lead().mixer.gainLane.points[1].beat - 4.0) < 1.0e-6,
                 "double-clicking the lane adds a point on the fader scale");
-        // 점을 아래 끝으로 끈다: -120 dB (소리 없음)
+        // 포인트를 아래 끝으로 드래그하면 소리가 없는 -120 dB가 됩니다.
         const auto bottom = roll.lanePoint (4.0, 0.0f);
         send ("down", top, top);
         send ("drag", bottom, top);
         send ("up", bottom, top);
         expect (std::abs (lead().mixer.gainLane.points[1].value - (-120.0)) < 0.01, "dragging the point to the bottom silences the track");
-        // 효과의 차단 주파수: 가운데 높이는 범위의 기하 평균
+        // 효과의 차단 주파수에서 가운데 높이는 범위의 기하 평균입니다.
         expect (roll.addLane ("effects/0:filter/cutoffHz"), "add an effect parameter curve");
         const auto middle = roll.lanePoint (2.0, 0.5f);
         send ("double", middle, middle, 2);
@@ -1129,7 +1197,7 @@ private:
         expect (roll.addLane ("sends/Verb") && lead().sends[0].levelLane.points.size() == 1 && lead().sends[0].levelLane.points[0].value == -10.0,
                 "a send curve starts at the send level");
         expect (! roll.addLane ("sends/Verb"), "a curve that exists is not added twice");
-        // 템포: 곡마다 있는 곡선. 두 번 눌러 점을 넣고 (앞 점의 계단을 따른다), 첫 점은 지우지 않는다
+        // 템포는 곡마다 있는 오토메이션입니다. 더블클릭하면 앞 포인트의 계단을 따르는 포인트를 추가하고 첫 포인트는 삭제하지 않습니다.
         roll.showLane ("tempo");
         expect (roll.laneShown() == "tempo", "the tempo lane is always offered");
         const auto scale = tempoTarget (project.composition().tempo);
@@ -1141,7 +1209,7 @@ private:
                 "double-clicking the tempo lane adds a tempo change on the beat");
         const auto slowScale = tempoTarget (project.composition().tempo);
         const auto slow = roll.lanePoint (4.0, (float) slowScale.toNorm (100.0));
-        const auto point = roll.lanePoint (4.0, (float) slowScale.toNorm (140.0));   // 눈금이 새 템포에 맞춰졌다
+        const auto point = roll.lanePoint (4.0, (float) slowScale.toNorm (140.0));   // 눈금이 새 템포에 맞춰졌습니다.
         send ("down", point, point);
         send ("drag", slow, point);
         send ("up", slow, point);
@@ -1150,7 +1218,7 @@ private:
         send ("double", first, first, 2);
         expect (project.composition().tempo.size() == 2 && project.composition().tempo[0].beat == 0.0, "the first tempo point stays");
 
-        // 오디오 트랙: 벨로시티 칸이 없고 볼륨 곡선을 그린다
+        // 오디오 트랙에는 벨로시티 레인이 없고 볼륨 오토메이션을 그립니다.
         view.selectTrack (1);
         expect (roll.laneShown().empty() && roll.addLane ("mixer/gainDb") && ! project.composition().tracks[1].mixer.gainLane.empty(),
                 "an audio track gets a volume curve");
@@ -1160,8 +1228,14 @@ private:
         expect (project.toJson() == original, "undoing every curve edit restores the file text");
     }
 
-    // 오디오 트랙: 가져오기(곡 폴더의 audio/ 에 복사), 레인에 끌어 놓기, 클립 끌기(옮기기, 자르기, 페이드, ⌥ 사본), 나누기, 게인, 정규화,
-    // 복제, 지우기, 구간 복제가 클립을 나누는지. 모두 실행 취소로 돌아온다
+    /**
+     * 오디오 트랙과 클립 편집을 테스트합니다.
+     *
+     * 가져오기는 파일을 곡 폴더의 audio/에 복사하는지 확인합니다.
+     * 레인에 끌어 놓기와 클립 드래그(이동, 자르기, 페이드, ⌥ 사본)를 확인합니다.
+     * 분할, 게인, 정규화, 복제, 삭제를 확인하고 범위 복제가 클립을 분할하는지 확인합니다.
+     * 모든 편집은 실행 취소로 돌아옵니다.
+     */
     template <typename Expect>
     static void runAudioTest (const juce::File& dir, Expect& expect)
     {
@@ -1170,7 +1244,7 @@ private:
         const auto file = songDir.getChildFile ("song.json");
         file.replaceWithText (R"({ "tempo": 120, "render": { "endBeat": 32 }, "tracks": [
             { "name": "Keys", "instrument": "synth.piano", "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 90 } ] } ] })");
-        // 곡 폴더 밖의 2초짜리 사인파 (44.1 kHz)
+        // 곡 폴더 밖에 있는 2초짜리 사인파(44.1 kHz)입니다.
         const auto outside = dir.getChildFile ("tone.wav");
         {
             juce::AudioBuffer<float> b (1, 88200);
@@ -1188,7 +1262,7 @@ private:
         auto& project = view.project();
         auto& arrangement = view.arrangement();
         const auto original = project.toJson();
-        view.showBars (1.0, 12.0);   // 한 박이 20 픽셀 넘게: 클립을 박에 맞춘다
+        view.showBars (1.0, 12.0);   // 한 박이 20 픽셀을 넘으므로 클립을 박에 맞춥니다.
         auto send = [] (juce::Component& target, const char* kind, juce::Point<float> at, juce::Point<float> down, juce::ModifierKeys mods = {})
         {
             const auto now = juce::Time::getCurrentTime();
@@ -1203,7 +1277,7 @@ private:
         auto near = [] (double a, double b) { return std::abs (a - b) < 1.0e-6; };
         juce::String error;
 
-        // 가져오기: 새 오디오 트랙, 파일은 곡 폴더의 audio/ 로
+        // 가져오기는 새 오디오 트랙을 추가하고 파일을 곡 폴더의 audio/로 복사합니다.
         expect (arrangement.rangeSnap() == 1.0, "the grid is one beat at this zoom");
         expect (view.importAudio ({ outside.getFullPathName() }, std::nullopt, 4.0, error) && project.trackCount() == 2, "importing audio adds an audio track");
         expect (project.composition().tracks[1].instrument == "audio" && project.composition().tracks[1].name == "tone", "the track is named after the file");
@@ -1212,13 +1286,13 @@ private:
                 "the clip points at the copy in the song folder, at the beat, with the file's length");
         expect (songDir.getChildFile ("audio/tone.wav").existsAsFile(), "the file is copied next to the song");
         expect (arrangement.isAudioTrack (1) && ! arrangement.isAudioTrack (0), "the arrangement knows the audio track");
-        // 같은 파일을 레인에 끌어 놓으면 그 트랙에 클립을 더한다 (복사본은 다시 만들지 않는다)
+        // 같은 파일을 레인에 끌어 놓으면 그 트랙에 클립을 추가하고 복사본은 다시 생성하지 않습니다.
         const auto dropAt = arrangement.lanePoint (1, 12.3);
         arrangement.filesDropped ({ outside.getFullPathName() }, (int) dropAt.x, (int) dropAt.y);
         expect (clips (1).size() == 2 && near (clips (1)[1].startBeat, 12.0) && ! songDir.getChildFile ("audio/tone 2.wav").exists(),
                 "dropping on the audio lane adds a clip at the grid");
 
-        // 몸통을 끌어 옮긴다 (마디에 맞춘다)
+        // 몸통을 드래그해 이동하면 마디에 맞춥니다.
         auto box = arrangement.clipBounds (1, 0);
         const auto c0 = box.getCentre(), c1 = c0.translated (arrangement.lanePoint (1, 8.0).x - arrangement.lanePoint (1, 4.0).x, 0.0f);
         send (arrangement, "down", c0, c0);
@@ -1226,14 +1300,14 @@ private:
         expect (near (clips (1)[0].startBeat, 4.0), "dragging a clip previews without editing");
         send (arrangement, "up", c1, c0);
         expect (near (clips (1)[0].startBeat, 8.0) && arrangement.selectedClip() && arrangement.selectedClip()->clip == 0, "dropping the clip moves it");
-        // 오른쪽 끝을 끌어 자른다: 2초(4박)를 3박으로
+        // 오른쪽 끝을 드래그해 2초(4박)를 3박으로 자릅니다.
         box = arrangement.clipBounds (1, 0);
         const juce::Point<float> e0 (box.getRight() - 1.0f, box.getCentreY()), e1 (arrangement.lanePoint (1, 11.0).x, box.getCentreY());
         send (arrangement, "down", e0, e0);
         send (arrangement, "drag", e1, e0);
         send (arrangement, "up", e1, e0);
         expect (clips (1)[0].lengthSeconds && near (*clips (1)[0].lengthSeconds, 1.5), "dragging the right edge trims the clip end");
-        // 왼쪽 끝: 한 박 안쪽으로 (파일 안의 시작이 0.5초)
+        // 왼쪽 끝을 한 박 안쪽으로 드래그하면 파일 안의 시작이 0.5초가 됩니다.
         box = arrangement.clipBounds (1, 0);
         const juce::Point<float> s0 (box.getX() + 1.0f, box.getCentreY()), s1 (arrangement.lanePoint (1, 9.0).x, box.getCentreY());
         send (arrangement, "down", s0, s0);
@@ -1241,14 +1315,14 @@ private:
         send (arrangement, "up", s1, s0);
         expect (near (clips (1)[0].startBeat, 9.0) && near (clips (1)[0].offsetSeconds, 0.5) && near (*clips (1)[0].lengthSeconds, 1.0),
                 "dragging the left edge trims the start and moves the file offset");
-        // 페이드 손잡이
+        // 페이드 핸들을 드래그합니다.
         box = arrangement.clipBounds (1, 0);
         const juce::Point<float> f0 (box.getX() + 1.0f, box.getY() + 2.0f), f1 (arrangement.lanePoint (1, 9.5).x, box.getY() + 2.0f);
         send (arrangement, "down", f0, f0);
         send (arrangement, "drag", f1, f0);
         send (arrangement, "up", f1, f0);
         expect (near (clips (1)[0].fadeInSeconds, 0.25), "dragging the top-left handle sets the fade-in");
-        // ⌥ 끌기는 사본
+        // ⌥ 드래그는 사본을 생성합니다.
         const auto beforeCopy = clips (1).size();
         box = arrangement.clipBounds (1, 0);
         const auto a0 = box.getCentre(), a1 = a0.translated (arrangement.lanePoint (1, 20.0).x - arrangement.lanePoint (1, 9.0).x, 0.0f);
@@ -1258,8 +1332,8 @@ private:
         expect (clips (1).size() == beforeCopy + 1 && near (clips (1).back().startBeat, 20.0) && near (clips (1)[0].startBeat, 9.0),
                 "alt-dragging a clip copies it");
 
-        // 나누기, 게인, 정규화, 복제, 지우기
-        const ArrangementPanel::ClipRef second { 1, 1 };   // 12박의 클립 (2초)
+        // 분할, 게인, 정규화, 복제, 삭제를 확인합니다.
+        const ArrangementPanel::ClipRef second { 1, 1 };   // 12박에 놓인 2초 클립입니다.
         expect (view.splitClip (second, 13.0) && clips (1).size() == 4, "split at a beat inside the clip");
         const auto tail = clips (1).back();
         expect (near (tail.startBeat, 13.0) && near (tail.offsetSeconds, 0.5) && near (*tail.lengthSeconds, 1.5) && near (*clips (1)[1].lengthSeconds, 0.5),
@@ -1271,7 +1345,7 @@ private:
         expect (view.duplicateClip (second) && clips (1).size() == 5 && near (clips (1).back().startBeat, 13.0), "duplicate goes right after the clip");
         expect (view.deleteClip ({ 1, 4 }) && clips (1).size() == 4, "delete a clip");
 
-        // 구간 복제는 클립을 구간 경계에서 나눈다 (8~12박을 12~16박에)
+        // 범위 복제는 클립을 범위 경계에서 분할합니다. 8~12박을 12~16박에 복제합니다.
         arrangement.setRange (ArrangementPanel::Range { 1, 1, 8.0, 12.0 });
         expect (view.duplicateRange(), "duplicate a range on the audio track");
         bool shifted = false;
@@ -1279,7 +1353,7 @@ private:
             shifted = shifted || (near (c.startBeat, 13.0) && near (c.offsetSeconds, 0.5) && c.lengthSeconds && near (*c.lengthSeconds, 1.0));
         expect (shifted, "the copied clip lands four beats later");
 
-        // 오디오 녹음: 재생기가 없으면 시작하지 않는다. 테이크는 지연만큼 앞으로 옮겨 클립이 된다
+        // 오디오 녹음은 실시간 재생기가 없으면 시작하지 않습니다. 테이크는 레이턴시만큼 앞으로 이동한 클립이 됩니다.
         view.selectTrack (1);
         expect (! view.startRecording() && ! view.isRecording() && ! view.isRecordingAudio(), "audio recording needs a player");
         const auto takeFile = MainComponent::nextTakeFile (project, 1);
@@ -1290,19 +1364,19 @@ private:
             mr::writeWav (takeFile, b, b.getNumSamples(), 48000.0, 24);
         }
         expect (MainComponent::nextTakeFile (project, 1).getFileName() == "tone take 2.wav", "the next take gets the next number");
-        mr::AudioTake take { takeFile, 96000, 48000, 48000.0, 2 };   // 곡의 2초(4박)부터 1초, 지연 100 ms
+        mr::AudioTake take { takeFile, 96000, 48000, 48000.0, 2 };   // 곡의 2초(4박)부터 1초이고 레이턴시는 100 ms입니다.
         const auto clipsBefore = clips (1).size();
         expect (MainComponent::applyAudioTake (project, 1, take, 4800, error) && clips (1).size() == clipsBefore + 1, "a take becomes a clip");
         const auto recorded = clips (1).back();
         expect (recorded.file == "audio/tone take 1.wav" && near (recorded.startBeat, 3.8) && near (recorded.offsetSeconds, 0.0)
                     && recorded.lengthSeconds && near (*recorded.lengthSeconds, 1.0),
                 "the clip starts the latency earlier than the first recorded block");
-        mr::AudioTake early { takeFile, 2400, 48000, 48000.0, 2 };   // 지연이 첫 위치보다 크다: 파일의 앞을 건너뛴다
+        mr::AudioTake early { takeFile, 2400, 48000, 48000.0, 2 };   // 레이턴시가 첫 위치보다 크므로 파일의 앞부분을 건너뜁니다.
         expect (MainComponent::applyAudioTake (project, 1, early, 4800, error) && near (clips (1).back().startBeat, 0.0)
                     && near (clips (1).back().offsetSeconds, 0.05) && near (*clips (1).back().lengthSeconds, 0.95),
                 "a take that would start before the song skips the start of the file");
 
-        // 클립 편집 (D37): 거꾸로 재생, 페이드 모양, 게인 곡선을 마우스로, 영점에서 나누기, 크로스페이드
+        // 클립 편집(D37)은 거꾸로 재생, 페이드 모양, 마우스로 게인 곡선 편집, 영점에서 분할, 크로스페이드를 확인합니다.
         {
             const auto tracksBefore = project.trackCount();
             expect (view.importAudio ({ outside.getFullPathName() }, std::nullopt, 40.0, error) && project.trackCount() == tracksBefore + 1,
@@ -1322,7 +1396,7 @@ private:
                     "fade-in shape");
             expect (! view.setClipFadeShape (ref, true, mr::FadeShape::exponential), "the same shape is no edit");
 
-            // 게인 곡선: 몸통을 누르면 점을 더하고, 끌어 옮기고, ⌥ 누르기로 지운다 (클립은 옮기지 않는다)
+            // 게인 곡선은 몸통을 클릭하면 포인트를 추가하고 드래그해 이동하며 ⌥ 클릭으로 삭제합니다. 이때 클립은 이동하지 않습니다.
             view.setClipGainEditing (true);
             expect (arrangement.gainCurveEditing(), "gain curve editing is on");
             const auto p0 = arrangement.gainCurvePoint (t, 0, 0.5, -6.0);
@@ -1351,7 +1425,7 @@ private:
                     "alt-clicking a gain point removes it");
             expect (project.toJson().find ("\"gainCurve\"") != std::string::npos, "the song saves the gain curve");
             {
-                // 거꾸로 재생, 페이드 모양, 게인 곡선을 그린다
+                // 거꾸로 재생, 페이드 모양, 게인 곡선을 그립니다.
                 juce::Image image (juce::Image::ARGB, arrangement.getWidth(), arrangement.getHeight(), true);
                 juce::Graphics g (image);
                 arrangement.paintEntireComponent (g, false);
@@ -1359,7 +1433,7 @@ private:
             view.setClipGainEditing (false);
             expect (view.clearClipGainCurve (ref) && clips (t)[0].gainCurve.empty(), "clear the gain curve");
 
-            // 영점에서 나누기: 1.165초는 440 Hz 의 영점이 아니다. 나눈 자리는 가까운 영점 (한 샘플 안)
+            // 영점에서 분할합니다. 1.165초는 440 Hz의 영점이 아니므로 분할 위치는 한 샘플 안의 가까운 영점입니다.
             view.setZeroCrossingCuts (true);
             expect (view.zeroCrossingCuts() && view.splitClip (ref, 40.0 + 2.0 * 1.165) && clips (t).size() == 2, "split with zero crossings");
             const auto head = clips (t)[0], tail = clips (t)[1];
@@ -1368,7 +1442,7 @@ private:
                         && std::abs (tail.startBeat - (40.0 + 2.0 * tail.offsetSeconds)) < 1.0e-5 && near (*head.lengthSeconds, tail.offsetSeconds),
                     "the cut moves to the nearest zero crossing and both halves meet there");
             view.setZeroCrossingCuts (false);
-            // 맞붙은 두 조각의 크로스페이드: 앞뒤 10 ms 씩 늘이고 같은 소리라 S자
+            // 맞붙은 두 조각의 크로스페이드는 앞뒤로 10 ms씩 늘이고 같은 소리이므로 S자 모양입니다.
             expect (view.nextClip (ref) && view.nextClip (ref)->clip == 1 && view.crossfadeClip (ref), "crossfade the two halves");
             const auto xa = clips (t)[0], xb = clips (t)[1];
             expect (std::abs (*xa.lengthSeconds - (*head.lengthSeconds + 0.01)) < 1.0e-5 && std::abs (xb.offsetSeconds - (tail.offsetSeconds - 0.01)) < 1.0e-5
@@ -1377,7 +1451,7 @@ private:
                     "the crossfade lengthens both halves into each other with sine fades");
             expect (! view.crossfadeClip ({ t, 1 }), "the last clip has nothing after it");
 
-            // 잡음 줄이기 (D38): 클립의 restore, 고른 구간을 잡음 지문으로, 끄면 지운다
+            // 노이즈 제거(D38)는 클립의 restore와 선택한 범위를 노이즈 프로필로 지정하기를 확인하고 끄면 restore를 삭제합니다.
             mr::ClipRestore restore;
             restore.noiseDb = 12.0;
             expect (view.setClipRestore (ref, restore) && clips (t)[0].restore && near (clips (t)[0].restore->noiseDb, 12.0), "turn noise reduction on");
@@ -1403,8 +1477,13 @@ private:
         expect (project.toJson() == original, "undoing every audio edit restores the file text");
     }
 
-    // 마커 띠와 레인의 구간: 마커 더하기(두 번 누르기와 이름 칸), 끌어 옮기기, 누르면 그 자리로, 구간 고르기(끌기), 복사와 붙이기,
-    // 복제, 내용 지우기, 시간 넣기와 지우기. 모두 실행 취소로 돌아온다
+    /**
+     * 마커 띠와 레인의 범위 편집을 테스트합니다.
+     *
+     * 마커는 더블클릭과 이름 칸으로 추가하고 드래그해 이동하며 클릭하면 그 위치로 이동하는지 확인합니다.
+     * 드래그로 범위 선택, 복사와 붙여넣기, 복제, 내용 삭제, 시간 삽입과 삭제를 확인합니다.
+     * 모든 편집은 실행 취소로 돌아옵니다.
+     */
     template <typename Expect>
     static void runArrangeTest (const juce::File& dir, Expect& expect)
     {
@@ -1446,7 +1525,7 @@ private:
             return out.joinIntoString (" ");
         };
 
-        // 마커: 마커 띠를 두 번 누르면 가까운 마디에 더하고 이름 칸이 열린다
+        // 마커 띠를 더블클릭하면 가까운 마디에 마커를 추가하고 이름 칸이 열립니다.
         send (arrangement, "double", stripAt (16.6), stripAt (16.6));
         expect (project.markers().size() == 1 && project.markers()[0].beat == 16.0, "double-clicking the marker strip adds a marker at the bar");
         if (auto* ed = arrangement.renameEditor())
@@ -1467,11 +1546,11 @@ private:
         send (arrangement, "down", stripAt (24.3), stripAt (24.3));
         send (arrangement, "up", stripAt (24.3), stripAt (24.3));
         expect (view.selectedTrack() == 0 && view.goToMarker (-1) && ! view.goToMarker (-1), "clicking a marker goes there, the previous marker is the first");
-        view.setPlayheadSeconds (1.0);   // 2박
+        view.setPlayheadSeconds (1.0);   // 2박입니다.
         expect (view.goToMarker (1) && ! view.goToMarker (1), "next marker goes to the following marker and stops at the last");
         expect (project.toJson().find ("\"markers\"") != std::string::npos, "markers are saved in the song");
 
-        // 구간 고르기: 레인을 끌면 트랙 범위와 박 범위 (마디에 맞춘다)
+        // 레인을 드래그하면 트랙 범위와 박 범위를 마디에 맞춰 선택합니다.
         const auto a = arrangement.lanePoint (0, 0.5), b = arrangement.lanePoint (1, 7.5);
         send (arrangement, "down", a, a);
         send (arrangement, "drag", b, a);
@@ -1484,7 +1563,7 @@ private:
         expect (! arrangement.range(), "a click in a lane drops the range");
         arrangement.setRange (ArrangementPanel::Range { 0, 1, 0.0, 8.0 });
 
-        // 복제: 구간 바로 뒤에 (그 자리의 9박 음은 지우고), 붙인 구간을 고른다
+        // 복제는 범위 바로 뒤에 붙여넣고 그 위치의 9박 음표는 삭제하며 붙여넣은 범위를 선택합니다.
         expect (view.duplicateRange(), "duplicate the range");
         expect (notesOf (0) == "60@0+1 62@1+1 64@4+2 60@8+1 62@9+1 64@12+2" && notesOf (1) == "36@0+8 36@8+8",
                 "the duplicate overwrites the bars after the range");
@@ -1493,16 +1572,16 @@ private:
         expect (std::abs (cc1.valueAt (10.0) - cc1.valueAt (2.0)) < 1.0e-6 && std::abs (cc1.valueAt (7.9) - 99.25) < 0.01,
                 "the curve is copied into the duplicate and kept before it");
 
-        // 복사와 붙이기 (고른 구간이 없으면 재생 위치에, 고른 트랙부터)
+        // 복사와 붙여넣기는 선택한 범위가 없으면 재생 위치에 선택한 트랙부터 붙여넣습니다.
         arrangement.setRange (ArrangementPanel::Range { 0, 0, 4.0, 8.0 });
         expect (view.copyRange (false), "copy the range");
         arrangement.setRange (std::nullopt);
         view.selectTrack (0);
-        view.setPlayheadSeconds (16.2 * 0.5);   // 16.2박: 격자에 맞춰 16박
+        view.setPlayheadSeconds (16.2 * 0.5);   // 16.2박을 격자에 맞추면 16박입니다.
         expect (view.pasteRange() && notesOf (0).endsWith ("64@16+2"), "paste goes to the playhead snapped to the grid");
         expect (view.clearRange() && notesOf (0).endsWith ("64@12+2"), "clearing the pasted range removes its notes");
 
-        // 박자 바꾸기: 3마디(8박)부터 3/4 이면 4마디는 11박, 마디 넣기는 넣는 자리 앞의 박자, 지우면 돌아온다
+        // 3마디(8박)부터 박자를 3/4로 변경하면 4마디는 11박입니다. 마디 삽입은 삽입 위치 앞의 박자를 따르고 박자 변경을 삭제하면 원래대로 돌아옵니다.
         const auto meterBefore = project.toJson();
         expect (view.setMeterAt (9.5, std::make_pair (3, 4)) && project.composition().meterChanges.size() == 1
                     && project.composition().meterChanges[0].beat == 8.0 && project.composition().meterChanges[0].beatsPerBar == 3,
@@ -1519,7 +1598,7 @@ private:
             project.undoManager().undo();
         expect (project.toJson() == meterBefore, "meter edits undo");
 
-        // 시간 넣기와 지우기: 곡 전체 (마커도)
+        // 시간 삽입과 삭제는 마커를 포함한 곡 전체에 적용합니다.
         const double markerBefore = project.markers()[1].beat;
         expect (view.insertTime (4.0, 4.0) && notesOf (0).startsWith ("60@0+1 62@1+1 64@8+2") && project.markers()[1].beat == markerBefore + 4.0,
                 "inserting time pushes notes and markers");
@@ -1530,7 +1609,7 @@ private:
             project.undoManager().undo();
         expect (project.toJson() == original, "undoing every arrangement edit restores the file text");
 
-        // MIDI 가져오기: 내보낸 MIDI 를 끌어 놓으면 트랙으로 더하고 (편집 하나), 새 곡으로도 가져온다
+        // 내보낸 MIDI를 끌어 놓으면 편집 하나로 트랙을 추가하고 새 곡으로도 가져옵니다.
         const auto midi = dir.getChildFile ("arrange.mid");
         mr::exportMidi (project.composition(), midi, false, std::nullopt);
         juce::String error;
@@ -1546,7 +1625,7 @@ private:
                 "a MIDI file becomes a new song that opens");
         expect (! view.importMidiAsSong (midi, song, error) && error.isNotEmpty(), "importing never replaces an existing song");
 
-        // 자동 저장: 저장하지 않은 편집의 사본을 쓰고, 다시 열면 되살리고 (편집 하나), 저장하면 지운다
+        // 자동 저장은 저장하지 않은 편집의 사본을 기록합니다. 다시 열면 편집 하나로 되살리고 저장하면 사본을 삭제합니다.
         const auto autosaves = dir.getChildFile ("autosave");
         view.setAutosaveDirectory (autosaves);
         expect (! view.autosaveNow() && ! view.autosaveFile().existsAsFile(), "nothing is written without unsaved edits");
@@ -1569,8 +1648,12 @@ private:
         expect (reopened.saveProject() && ! copy.existsAsFile(), "saving removes the copy");
     }
 
-    // 피아노 롤에 마우스를 흉내 내 보내고 프로젝트가 어떻게 바뀌는지 본다 (창 없이)
-    // 자판 연주: 자판의 상태를 흉내 내 누르고 떼어 본다
+    /**
+     * 컴퓨터 키보드 연주를 테스트합니다.
+     *
+     * 창 없이 피아노 롤에 마우스 동작을 재현해 보내고 곡이 어떻게 바뀌는지 확인합니다.
+     * 컴퓨터 키보드의 상태를 재현해 키를 누르고 뗍니다.
+     */
     template <typename Expect>
     static void runTypingTest (Expect& expect)
     {
@@ -1614,7 +1697,7 @@ private:
                 "Q and X play notes instead of their shortcuts while typing is on");
         expect (! keys.keyPressed (juce::KeyPress ('z', juce::ModifierKeys::commandModifier, 0), nullptr), "command keys stay shortcuts");
         expect (! keys.keyPressed (juce::KeyPress ('a'), nullptr), "keys outside the layout stay shortcuts");
-        // 드럼 보기: 자판 하나가 줄 하나 (Z 줄, Q 줄, S 줄, 숫자 줄의 차례)
+        // 드럼 보기에서는 키 하나가 줄 하나를 연주하고 Z 줄, Q 줄, S 줄, 숫자 줄의 차례를 따릅니다.
         events.clear();
         keys.setRows ({ 36, 38, 42, 46, 49, 51, 53, 57, 59, 60, 62, 64 });
         press ({ 'Z', 'X', 'Q', 'S' });
@@ -1630,7 +1713,7 @@ private:
         keys.setEnabled (false);
         expect (! keys.keyPressed (juce::KeyPress ('q'), nullptr), "typing off leaves Q to its shortcut");
 
-        // macOS: 운영체제가 먼저 받은 물리 자판 (한글 입력기와 상관없이, 받은 이벤트는 앱에 넘기지 않아 경고음이 없다)
+        // macOS에서는 운영체제가 먼저 수신한 물리 키를 한글 입력기와 상관없이 읽고 수신한 이벤트를 앱에 넘기지 않으므로 경고음이 나지 않습니다.
         expect (TypingKeyboard::asciiForVirtualKey (0x06) == 'Z' && TypingKeyboard::asciiForVirtualKey (0x01) == 'S'
                     && TypingKeyboard::asciiForVirtualKey (0x0C) == 'Q' && TypingKeyboard::asciiForVirtualKey (0x13) == '2'
                     && TypingKeyboard::asciiForVirtualKey (0x2B) == ',' && TypingKeyboard::asciiForVirtualKey (0x1E) == ']'
@@ -1652,8 +1735,13 @@ private:
         expect (! native.nativeKey ('Z', true, false), "typing off gives the keys to the app");
     }
 
-    // 코드와 스케일 넣기: 메뉴가 표의 모든 항목을 담는지, 넣은 음, 자리바꿈, 방향과 옥타브, 실행 취소
-    // 녹음기의 결과를 트랙에 넣기, 반복 구간 편집(눈금자 끌기와 메뉴), MIDI 입력 넣기
+    /**
+     * 화음 삽입, 스케일 삽입, 녹음을 테스트합니다.
+     *
+     * 화음과 스케일 삽입은 메뉴가 표의 모든 항목을 담는지, 삽입한 음표, 자리바꿈, 방향과 옥타브, 실행 취소를 확인합니다.
+     * 녹음기의 결과를 트랙에 삽입하기와 반복 구간 편집(눈금자 드래그와 메뉴)을 확인합니다.
+     * MIDI 입력 삽입도 확인합니다.
+     */
     template <typename Expect>
     static void runRecordTest (const juce::File& dir, Expect& expect)
     {
@@ -1671,7 +1759,7 @@ private:
         auto& project = view.project();
         const auto original = project.toJson();
 
-        // 녹음기 -> 편집 하나
+        // 녹음기의 결과는 편집 하나입니다.
         mr::MidiRecorder recorder;
         recorder.start ({}, 4.0);
         recorder.noteOn (4.0, 60, 100);
@@ -1695,7 +1783,7 @@ private:
         project.undoManager().undo();
         expect (project.toJson() == original, "undo removes the recording");
 
-        // 반복 구간 편집 (metadata 의 다른 필드는 남는다)
+        // 반복 구간을 편집해도 metadata의 다른 필드는 남습니다.
         expect (! project.loopRange().has_value(), "no loop at first");
         expect (view.editLoop (std::make_pair (4.0, 12.0)) && project.loopRange() == std::make_pair (4.0, 12.0), "loop edit sets metadata.loop");
         expect (project.toJson().find ("\"author\": \"test\"") != std::string::npos, "other metadata survives");
@@ -1708,7 +1796,7 @@ private:
         project.undoManager().undo();
         expect (project.toJson() == original, "undo removes the loop and leaves the text as it was");
 
-        // 눈금자 끌기: 트랙 보기에서 ⌥ 로 새 구간, 띠의 끝을 끌어 고치기, 피아노 롤에서도
+        // 트랙 보기의 눈금자를 ⌥ 드래그해 새 반복 구간을 지정하고 띠의 끝을 드래그해 수정합니다. 피아노 롤에서도 확인합니다.
         view.showBars (1.0, 8.0);
         auto& roll = view.pianoRoll();
         auto& arrangement = view.arrangement();
@@ -1722,7 +1810,7 @@ private:
             else if (k == "drag") target.mouseDrag (e);
             else if (k == "up") target.mouseUp (e);
         };
-        auto rulerX = [&roll] (double beat) { return roll.notePoint (beat, 60).x; };   // 가로축은 두 보기가 같다
+        auto rulerX = [&roll] (double beat) { return roll.notePoint (beat, 60).x; };   // 가로축은 두 보기가 같습니다.
         const juce::ModifierKeys alt (juce::ModifierKeys::altModifier);
         const juce::Point<float> a0 (rulerX (4.0), 10.0f), a1 (rulerX (12.1), 10.0f);
         send (arrangement, "down", a0, a0, alt);
@@ -1745,7 +1833,7 @@ private:
         send (roll, "up", r1, r0, alt);
         expect (project.loopRange() == std::make_pair (8.0, 20.0), "alt-dragging the piano roll ruler sets the loop");
 
-        // MIDI 입력: 장치 없이 넣은 메시지가 받은 위치와 함께 온다. 재생기가 없으면 녹음은 시작하지 않는다
+        // 장치 없이 입력한 MIDI 메시지가 수신한 위치와 함께 전달됩니다. 실시간 재생기가 없으면 녹음은 시작하지 않습니다.
         MidiInputs inputs;
         std::vector<MidiInputs::Event> events;
         inputs.positionSource = [] { return (int64_t) 4800; };
@@ -1757,7 +1845,7 @@ private:
         expect (! view.startRecording() && ! view.isRecording(), "recording needs a player");
         expect (! view.stopRecording(), "stopping without a recording does nothing");
 
-        // 드럼과 타악기 트랙은 피아노 롤이 건반 이름을 쓴다 (악기 정의의 keyNames)
+        // 드럼과 타악기 트랙은 피아노 롤이 악기 정의의 건반 이름(keyNames)을 사용합니다.
         const auto drums = dir.getChildFile ("drums.json");
         drums.replaceWithText (R"({ "tempo": 100, "tracks": [
             { "name": "Kit", "instrument": "drum-kit", "notes": [ { "pitch": 36, "startBeat": 0, "durationBeat": 0.5, "velocity": 100 } ] },
@@ -1847,7 +1935,7 @@ private:
         options->direction = mr::ScaleDirection::up;
         options->octaves = 1;
 
-        // 고르기 패널: 모든 음계와 화음이 한 화면에 겹치지 않고 큰 칸으로, 근음과 시작 옥타브, 넣기 설정, 누르면 넣고 기억한다
+        // 선택 패널은 모든 스케일과 화음을 한 화면에 겹치지 않는 큰 칸으로 표시합니다. 근음과 시작 옥타브, 삽입 설정을 확인하고 누르면 삽입하고 기억하는지 확인합니다.
         using Mode = HarmonyPicker::Mode;
         using Part = HarmonyPicker::Part;
         auto mouse = [] (HarmonyPicker& picker, juce::Point<float> at, juce::Point<float> down)
@@ -1863,7 +1951,7 @@ private:
             picker.mouseDown (e);
             picker.mouseUp (e);
         };
-        // 항목마다 패널 안의 제 칸 (겹치지 않고 크게)
+        // 항목마다 패널 안에 겹치지 않는 큰 자기 칸이 있습니다.
         auto everyItemPlaced = [] (const HarmonyPicker& picker, const std::vector<std::string>& ids, int minWidth)
         {
             std::vector<juce::Rectangle<int>> rows;
@@ -1969,7 +2057,7 @@ private:
             }
         }
         {
-            // 패널의 창: 빈 곳(제목 줄)을 끌면 창이 옮겨지고, 항목에서 시작한 끌기는 창을 옮기지 않는다
+            // 패널의 창은 빈 곳(제목 줄)을 드래그하면 이동하고 항목에서 시작한 드래그는 창을 이동하지 않습니다.
             PickerWindow window (roll.makeHarmonyPicker (Mode::insertChord, 64, 8.0));
             window.setTopLeftPosition (100, 100);
             auto* picker = dynamic_cast<HarmonyPicker*> (window.getChildComponent (0));
@@ -1992,7 +2080,12 @@ private:
         }
     }
 
-    // 퀵 샘플러: 오디오 파일이 곡 폴더의 samples/ 로 복사되고, 높이를 잰 SFZ 와 곡 안의 악기 정의와 트랙이 편집 하나로 더해진다
+    /**
+     * 퀵 샘플러를 테스트합니다.
+     *
+     * 오디오 파일이 곡 폴더의 samples/로 복사되는지 확인합니다.
+     * 음높이를 측정한 SFZ, 곡 안의 악기 정의, 트랙이 편집 하나로 추가되는지 확인합니다.
+     */
     template <typename Expect>
     static void runSamplerTest (const juce::File& dir, Expect& expect)
     {
@@ -2036,13 +2129,17 @@ private:
         expect (project.toJson() == original, "sampler tracks undo");
     }
 
-    // 멜로디 받아 적기: 클립이 재생하는 파일 구간의 음이 곡의 박으로 새 트랙에 들어간다 (편집 하나)
+    /**
+     * 멜로디 받아 적기를 테스트합니다.
+     *
+     * 클립이 재생하는 파일 부분의 음이 곡의 박 위치로 새 트랙에 편집 하나로 삽입되는지 확인합니다.
+     */
     template <typename Expect>
     static void runTranscribeTest (const juce::File& dir, Expect& expect)
     {
         const auto songDir = dir.getChildFile ("transcribe-song");
         songDir.createDirectory();
-        // 파일: 0.1~0.6초 A4, 0.7~1.2초 C5, 1.3~1.8초 E5 (배음 셋)
+        // 파일은 배음 셋의 소리로 0.1~0.6초 A4, 0.7~1.2초 C5, 1.3~1.8초 E5입니다.
         {
             juce::AudioBuffer<float> b (1, 96000);
             b.clear();
@@ -2058,7 +2155,7 @@ private:
             }
             mr::writeWav (songDir.getChildFile ("hum.wav"), b, b.getNumSamples(), 48000.0, 24);
         }
-        // 2 박(1초)에 놓은 클립이 파일의 0.65초부터 1.3초를 재생한다
+        // 2박(1초)에 놓은 클립이 파일의 0.65초부터 1.3초를 재생합니다.
         const auto file = songDir.getChildFile ("song.json");
         file.replaceWithText (R"({ "tempo": 120, "tracks": [ { "name": "Voice", "instrument": "audio",
             "clips": [ { "file": "hum.wav", "startBeat": 2, "offsetSeconds": 0.65, "lengthSeconds": 1.3, "pitchSemitones": 0 } ] },
@@ -2081,14 +2178,14 @@ private:
             expect (tracks[1].name == "hum melody" && notes.size() == 2, "only the notes the clip plays are written");
             if (notes.size() == 2)
             {
-                // C5 는 파일의 0.7초 = 곡의 1.05초 = 2.1 박, E5 는 1.3초 = 1.65초 = 3.3 박
+                // C5는 파일의 0.7초 = 곡의 1.05초 = 2.1박이고 E5는 1.3초 = 1.65초 = 3.3박입니다.
                 expect (notes[0].pitch == 72 && notes[1].pitch == 76, "the pitches are written");
                 expect (std::abs (notes[0].startBeat - 2.1) < 0.05 && std::abs (notes[1].startBeat - 3.3) < 0.05
                             && std::abs (notes[1].durationBeat - 1.0) < 0.06, "the notes sit where the clip plays them");
                 expect (! notes[0].humanize, "transcribed notes are not humanized again");
             }
         }
-        // 클립이 반음 둘 올리면 들리는 높이로
+        // 클립이 반음 둘 올리면 들리는 음높이로 받아 적습니다.
         project.undoManager().undo();
         expect (project.toJson() == original, "transcribing undoes");
         auto clip = project.composition().tracks[0].clips[0];
@@ -2097,7 +2194,7 @@ private:
             expect (project.composition().tracks[1].notes.size() == 2 && project.composition().tracks[1].notes[0].pitch == 74, "a transposed clip is written as heard");
         else
             expect (false, "transcribe a transposed clip");
-        // 높이가 없는 소리
+        // 음높이가 없는 소리입니다.
         {
             juce::AudioBuffer<float> b (1, 48000);
             juce::Random r (5);
@@ -2113,13 +2210,17 @@ private:
                 "noise gives no notes and no track");
     }
 
-    // 어택으로 조각내기와 템포 재기: 96 BPM 한 마디 루프 클립
+    /**
+     * 어택으로 조각내기와 템포 측정을 테스트합니다.
+     *
+     * 96 BPM의 한 마디 루프 클립을 사용합니다.
+     */
     template <typename Expect>
     static void runSliceTest (const juce::File& dir, Expect& expect)
     {
         const auto songDir = dir.getChildFile ("slice-song");
         songDir.getChildFile ("audio").createDirectory();
-        // 0.625초(96 BPM 의 한 박)마다 잡음 두드림 넷과 그 사이 8분음표의 여린 두드림: 한 마디 2.5초
+        // 0.625초(96 BPM의 한 박)마다 노이즈 타격 넷이 있고 그 사이 8분음표에 여린 타격이 있습니다. 한 마디는 2.5초입니다.
         std::vector<double> hits;
         {
             juce::AudioBuffer<float> b (1, 120000);
@@ -2163,18 +2264,22 @@ private:
         }
         project.undoManager().undo();
         expect (project.toJson() == original, "slicing undoes");
-        // 템포 재기: 한 마디 2.5초는 96 BPM, 클립이 곡 템포를 따른다
+        // 템포를 측정하면 한 마디 2.5초는 96 BPM이고 클립이 곡 템포를 따릅니다.
         if (mr::clipStretchAvailable())
         {
             expect (view.detectClipTempo ({ 0, 0 }, error), "the clip's tempo is measured");
             const auto& clip = project.composition().tracks[0].clips[0];
             expect (clip.sourceBpm && std::abs (*clip.sourceBpm - 96.0) < 0.01, "the clip follows the song from 96 BPM");
-            // 120 BPM 의 곡에서 한 마디(4 박)에 놓인다
+            // 120 BPM의 곡에서 한 마디(4박)에 놓입니다.
             expect (std::abs (mr::clipEndSeconds (clip, project.tempo(), songDir) - project.tempo().secondsAt (8.0)) < 0.01, "the loop now lasts one bar of the song");
         }
     }
 
-    // 트랙 템플릿: 저장, 목록 (기본과 내 것), 템플릿으로 트랙 더하기, 실행 취소
+    /**
+     * 트랙 템플릿을 테스트합니다.
+     *
+     * 저장, 기본 템플릿과 내 템플릿의 목록, 템플릿으로 트랙 추가, 실행 취소를 확인합니다.
+     */
     template <typename Expect>
     static void runTrackTemplateTest (const juce::File& dir, Expect& expect)
     {
@@ -2214,7 +2319,13 @@ private:
         expect (project.toJson() == original, "template tracks undo");
     }
 
-    // 곡 템포를 녹음에 맞추기: 빨라지는 연주의 박마다 템포 점, 클립은 늘이지 않고 첫 박이 마디 머리, 다른 트랙의 음은 박에 남는다
+    /**
+     * 곡 템포를 녹음에 맞추기를 테스트합니다.
+     *
+     * 빨라지는 연주의 박마다 템포 포인트를 추가하는지 확인합니다.
+     * 클립은 타임 스트레치하지 않고 첫 박이 마디 머리에 놓이는지 확인합니다.
+     * 다른 트랙의 음표는 박 위치에 남는지 확인합니다.
+     */
     template <typename Expect>
     static void runFollowTempoTest (const juce::File& dir, Expect& expect)
     {
@@ -2263,14 +2374,18 @@ private:
         expect (project.toJson() == original, "following the tempo undoes");
     }
 
-    // 그루브: 기본 그루브 입히기, 음표로 저장하고 다시 읽기, 오디오 클립의 어택으로 저장, 클립을 그루브로 맞추기
+    /**
+     * 그루브를 테스트합니다.
+     *
+     * 기본 그루브 적용, 음표로 저장하고 다시 읽기, 오디오 클립의 어택으로 저장, 클립을 그루브에 맞추기를 확인합니다.
+     */
     template <typename Expect>
     static void runGrooveTest (const juce::File& dir, Expect& expect)
     {
         const auto songDir = dir.getChildFile ("groove-song");
         songDir.getChildFile ("audio").createDirectory();
         const auto grooveDir = songDir.getChildFile ("Grooves");
-        // 120 BPM 의 8분음표 여덟 타격: 엇박이 30 ms (0.06 박) 늦고 6 dB 작다
+        // 120 BPM의 8분음표 타격 여덟 개이고 엇박이 30 ms(0.06박) 늦고 6 dB 작습니다.
         {
             juce::AudioBuffer<float> b (1, 120000);
             b.clear();
@@ -2309,7 +2424,7 @@ private:
         expect (roll.applyGroove (*mr::findFactoryGroove ("swing-16-66"), 1.0, 1.0) && std::abs (starts()[1] - 0.33) < 1.0e-6 && std::abs (starts()[2] - 0.5) < 1.0e-6,
                 "a factory swing moves the offbeat sixteenths");
         project.undoManager().undo();
-        // 지금 음표(세기 100, 70)로 그루브를 저장하면 목록에 있고 강세를 낸다
+        // 현재 음표(벨로시티 100, 70)로 그루브를 저장하면 목록에 나타나고 강세를 냅니다.
         juce::String error;
         expect (roll.saveGrooveFromNotes ("Hat accents", error) && grooveDir.getChildFile ("Hat accents.json").existsAsFile(), "notes save as a groove");
         const auto grooves = availableGrooves (grooveDir);
@@ -2317,7 +2432,7 @@ private:
         expect (mine != grooves.end() && mine->steps.size() == 16 && mine->steps[0].velocity > mine->steps[1].velocity && grooveName (*mine) == "Hat accents",
                 "the saved groove is listed with its accents");
         expect (roll.toolsMenu().containsAnyActiveItems(), "the tools menu with grooves");
-        // 오디오 클립의 어택으로: 엇박이 늦고 작다
+        // 오디오 클립의 어택으로 저장한 그루브는 엇박이 늦고 작습니다.
         const ArrangementPanel::ClipRef clip { 1, 0 };
         expect (view.saveGrooveFromClip (clip, "Swung loop", error), "a clip's attacks save as a groove");
         std::string parseError;
@@ -2325,9 +2440,9 @@ private:
         expect (fromClip && fromClip->steps.size() == 16 && std::abs (fromClip->steps[2].offset - 0.06) < 0.01 && std::abs (fromClip->steps[0].offset) < 0.01
                     && fromClip->steps[0].velocity > fromClip->steps[2].velocity * 1.2,
                 "the clip groove has the late, quiet offbeats");
-        // 그 그루브를 곧은 음표에 입히면 엇박 8분음표가 0.06 박 늦는다
+        // 그 그루브를 곧은 음표에 적용하면 엇박 8분음표가 0.06박 늦어집니다.
         expect (roll.applyGroove (*fromClip, 1.0, 0.0) && std::abs (starts()[2] - 0.56) < 0.01 && std::abs (starts()[4] - 1.0) < 0.01, "the clip's feel goes onto notes");
-        // 클립을 기본 그루브(곧은 8분음표 대신 60% 스윙)로 맞춘다
+        // 클립을 곧은 8분음표 대신 60% 스윙인 기본 그루브에 맞춥니다.
         if (mr::clipStretchAvailable())
         {
             const auto* swing = mr::findFactoryGroove ("swing-8-60");
@@ -2343,7 +2458,11 @@ private:
         expect (project.toJson() == original, "groove edits undo");
     }
 
-    // 워프 마커: 어택을 격자에 맞추기, 마커 끌기, ⌥ 누르기로 지우기, 두 번 눌러 더하기, 실행 취소
+    /**
+     * 워프 마커를 테스트합니다.
+     *
+     * 어택 퀀타이즈, 마커 드래그, ⌥ 클릭으로 삭제, 더블클릭으로 추가, 실행 취소를 확인합니다.
+     */
     template <typename Expect>
     static void runWarpTest (const juce::File& dir, Expect& expect)
     {
@@ -2351,7 +2470,7 @@ private:
             return;
         const auto songDir = dir.getChildFile ("warp-song");
         songDir.getChildFile ("audio").createDirectory();
-        // 120 BPM 의 8분음표 여덟 타격 (처음 말고는 ±25 ms 어긋난다)
+        // 120 BPM의 8분음표 타격 여덟 개이고 처음을 제외하면 ±25 ms 어긋납니다.
         const double jitter[] = { 0.0, 0.021, -0.018, 0.012, -0.025, 0.017, -0.009, 0.024 };
         {
             juce::AudioBuffer<float> b (1, 120000);
@@ -2404,7 +2523,7 @@ private:
         expect (clip().warp.size() == 9 && std::abs (mr::warpMarkerSongBeat (clip(), 1) - (4.5 + jitter[1])) < 0.01, "half strength moves an attack half way");
         project.undoManager().undo();
         expect (view.quantizeClipAudio (ref, 0.5, 1.0, error), "quantize again");
-        // 셋째 마커(5 박)를 ⌘ 끌기로 0.2 박 늦춘다: 이웃 마커는 그대로
+        // 셋째 마커(5박)를 ⌘ 드래그로 0.2박 늦추고 이웃 마커는 그대로 둡니다.
         const auto before = clip();
         const auto m0 = arrangement.warpMarkerPoint (0, 0, 2);
         const juce::Point<float> m1 (arrangement.lanePoint (0, 5.2).x, m0.y);
@@ -2414,18 +2533,18 @@ private:
         expect (std::abs (mr::warpMarkerSongBeat (clip(), 2) - 5.2) < 0.02 && std::abs (mr::warpMarkerSongBeat (clip(), 1) - 4.5) < 1.0e-6
                     && std::abs (mr::warpMarkerSongBeat (clip(), 3) - 5.5) < 1.0e-6 && clip().warp.size() == before.warp.size(),
                 "dragging a warp marker moves that attack only");
-        // 자르기 방식은 곡에 warpMode 로 남고, 지도(마커의 자리)는 그대로
+        // 슬라이스 방식은 곡에 warpMode로 남고 워프 마커의 위치는 그대로 둡니다.
         auto sliced = clip();
         sliced.warpSlices = true;
         expect (view.editClip (ref, sliced) && clip().warpSlices && juce::String (project.toJson()).contains ("\"warpMode\": \"slice\"")
                     && std::abs (mr::warpMarkerSongBeat (clip(), 2) - mr::warpMarkerSongBeat (sliced, 2)) < 1.0e-9,
                 "the slice warp mode is saved");
-        // ⌥ 누르기: 그 마커를 지운다
+        // ⌥ 클릭은 그 워프 마커를 삭제합니다.
         const auto r0 = arrangement.warpMarkerPoint (0, 0, 2);
         send (arrangement, "down", r0, r0, juce::ModifierKeys::altModifier);
         send (arrangement, "up", r0, r0, juce::ModifierKeys::altModifier);
         expect (clip().warp.size() == before.warp.size() - 1 && std::abs (mr::warpMarkerSongBeat (clip(), 2) - 5.5) < 1.0e-6, "alt-click removes a warp marker");
-        // 두 번 누르기: 그 자리에 마커 (소리는 그대로)
+        // 더블클릭하면 그 위치에 워프 마커를 추가하고 소리는 그대로 둡니다.
         const auto box = arrangement.clipBounds (0, 0);
         const juce::Point<float> d (arrangement.lanePoint (0, 6.25).x, box.getCentreY());
         send (arrangement, "down", d, d);
@@ -2437,7 +2556,12 @@ private:
         expect (project.toJson() == original, "warp edits undo");
     }
 
-    // 반복 녹음의 테이크와 컴핑: 반복마다 클립 (마지막만 들린다), 테이크 고르기, 고른 구간만 고르기
+    /**
+     * 반복 녹음의 테이크와 컴핑을 테스트합니다.
+     *
+     * 반복마다 클립을 생성하고 마지막 클립만 들리는지 확인합니다.
+     * 테이크 선택과 선택한 범위에만 적용하는 테이크 선택을 확인합니다.
+     */
     template <typename Expect>
     static void runCompTest (const juce::File& dir, Expect& expect)
     {
@@ -2464,7 +2588,7 @@ private:
         auto& arrangement = view.arrangement();
         const auto original = project.toJson();
         auto clips = [&project] { return project.composition().tracks[0].clips; };
-        // 1초(2 박)부터 1초 반복을 두 번 녹음했다: 파일의 0초와 1초
+        // 1초(2박)부터 1초 길이의 반복을 두 번 녹음했고 두 반복은 파일의 0초와 1초에서 시작합니다.
         mr::AudioTake take;
         take.file = takeFile;
         take.startPosition = 48000;
@@ -2479,7 +2603,7 @@ private:
                 "the passes stack on the loop, the last one plays");
         expect (arrangement.clipBounds (0, 0).getY() > arrangement.clipBounds (0, 1).getBottom() - 1.0f, "muted takes sit in the band under the playing clip");
         expect (view.useTake ({ 0, 0 }) && ! clips()[0].muted && clips()[1].muted, "choosing a take plays it and mutes the other");
-        // 앞 반 박(2~2.5 박... 고른 구간 2~3 박 = 0.5초)만 둘째 테이크로
+        // 선택한 범위 2~3박(0.5초)인 앞 절반만 둘째 테이크로 선택합니다.
         arrangement.setRange (ArrangementPanel::Range { 0, 0, 2.0, 3.0 });
         expect (view.useTake ({ 0, 1 }) && clips().size() == 4, "a take in the selected range splits the clips at its edges");
         int playing = 0;
@@ -2498,7 +2622,12 @@ private:
         expect (project.toJson() == original, "comping undoes");
     }
 
-    // 트랙의 출력(서브그룹)과 폴더: 폴더 머리 줄, 접기, 폴더를 버스로 묶기, 버스 이름 바꾸기와 지우기가 출력을 따른다, 실행 취소
+    /**
+     * 트랙의 출력(서브그룹)과 폴더를 테스트합니다.
+     *
+     * 폴더 머리 줄, 접기, 폴더를 버스로 묶기를 확인합니다.
+     * 버스 이름 변경과 삭제를 트랙의 출력이 따라가는지와 실행 취소를 확인합니다.
+     */
     template <typename Expect>
     static void runFolderTest (const juce::File& dir, Expect& expect)
     {
@@ -2539,7 +2668,13 @@ private:
         expect (project.toJson() == original, "folder and output edits undo");
     }
 
-    // 클립의 늘이기와 음높이: 경계가 늘인 길이를 따르고, 곡의 템포를 따르는 클립은 박으로 남으며, 나누기가 파일의 자리를 늘이기로 센다
+    /**
+     * 클립의 타임 스트레치와 피치 시프트를 테스트합니다.
+     *
+     * 클립 경계가 타임 스트레치한 길이를 따르는지 확인합니다.
+     * 곡의 템포를 따르는 클립은 박 단위로 남는지 확인합니다.
+     * 분할이 파일의 위치를 타임 스트레치를 거쳐 계산하는지 확인합니다.
+     */
     template <typename Expect>
     static void runClipStretchTest (const juce::File& dir, Expect& expect)
     {
@@ -2577,7 +2712,7 @@ private:
         edited = clip();
         edited.stretch = 2.0;
         expect (view.editClip (ref, edited) && std::abs (arrangement.clipBounds (0, 0).getWidth() - 2.0f * plain) < 1.0f, "stretching doubles the clip");
-        // 곡의 템포를 따른다: 파일의 템포 120 은 2초가 4박. 곡을 60 BPM 으로 바꾸면 4박이 4초
+        // 클립이 곡의 템포를 따릅니다. 파일의 템포 120에서 2초는 4박이고 곡을 60 BPM으로 변경하면 4박이 4초입니다.
         edited = clip();
         edited.stretch = 1.0;
         edited.sourceBpm = 120.0;
@@ -2589,13 +2724,13 @@ private:
         expect (std::abs (mr::clipEndSeconds (clip(), project.tempo(), folder) - 4.0) < 1.0e-6
                     && std::abs (project.beatAtSeconds (mr::clipEndSeconds (clip(), project.tempo(), folder)) - 4.0) < 1.0e-6,
                 "a tempo-following clip keeps its beats when the tempo changes");
-        // 2 박(2초)에서 나누면 파일의 1초에서 나뉜다
+        // 2박(2초)에서 분할하면 파일의 1초에서 분할됩니다.
         expect (view.splitClip (ref, 2.0) && project.composition().tracks[0].clips.size() == 2, "a stretched clip splits");
         const auto& clips = project.composition().tracks[0].clips;
         expect (clips.size() == 2 && clips[0].lengthSeconds && std::abs (*clips[0].lengthSeconds - 1.0) < 1.0e-6 && std::abs (clips[1].offsetSeconds - 1.0) < 1.0e-6
                     && clips[1].lengthSeconds && std::abs (*clips[1].lengthSeconds - 1.0) < 1.0e-6 && clips[1].sourceBpm == std::optional<double> (120.0),
                 "the split counts the file's time through the stretch");
-        // 음높이 교정: 곡에 적히고 다시 읽으면 조의 음이 허락된다. 자르기 방식과는 함께 쓰지 않는다
+        // 피치 보정은 곡에 기록되고 다시 읽으면 조의 음을 허용합니다. 피치 보정은 슬라이스 방식과 함께 사용하지 않습니다.
         edited = project.composition().tracks[0].clips[0];
         mr::PitchCorrection tune;
         tune.key = "A minor";
@@ -2614,7 +2749,14 @@ private:
         expect (project.toJson() == original, "stretch edits undo");
     }
 
-    // 오디오 트랙의 음: 피아노 롤에 음 덩어리, 끌어서 반음과 센트, 손잡이로 펴기와 비브라토, ↑, 시작 끌기(워프 마커, 앞 음은 제자리), 되돌리기
+    /**
+     * 오디오 트랙의 오디오 음표 편집을 테스트합니다.
+     *
+     * 피아노 롤에 오디오 음표를 표시하는지 확인합니다.
+     * 드래그로 반음과 센트 단위 이동, 핸들로 펴기와 비브라토, ↑ 키를 확인합니다.
+     * 시작을 드래그하면 워프 마커를 추가하고 앞 오디오 음표는 제자리에 두는지 확인합니다.
+     * 실행 취소도 확인합니다.
+     */
     template <typename Expect>
     static void runAudioNoteTest (const juce::File& dir, Expect& expect)
     {
@@ -2623,7 +2765,7 @@ private:
         const auto songDir = dir.getChildFile ("sung-song");
         songDir.createDirectory();
         {
-            // A3 +20 센트 (0.3~1.0초), C4 의 비브라토 ±30 센트 (1.1~1.8초), E4 (1.9~2.6초): 배음 다섯
+            // 배음 다섯의 소리로 A3 +20 센트(0.3~1.0초), 비브라토 ±30 센트의 C4(1.1~1.8초), E4(1.9~2.6초)입니다.
             const double rate = 48000.0, twoPi = juce::MathConstants<double>::twoPi;
             juce::AudioBuffer<float> b (1, (int) (2.9 * rate));
             b.clear();
@@ -2679,20 +2821,20 @@ private:
             send ("drag", to, from, mods);
             send ("up", to, from, mods);
         };
-        const float row = roll.keyPoint (60, 0.5f).y - roll.keyPoint (61, 0.5f).y;   // 한 반음의 높이 (픽셀)
+        const float row = roll.keyPoint (60, 0.5f).y - roll.keyPoint (61, 0.5f).y;   // 한 반음의 픽셀 높이입니다.
         auto edit = [&roll] (Ref r) { return roll.audioNoteEdit (r).value_or (mr::PitchEdit {}); };
 
-        // 끌어 올리기: 두 줄 위로 놓으면 가운데 높이가 B3 에 맞는다 (57.2 에서 59)
+        // 두 줄 위로 드래그해 놓으면 가운데 음높이가 57.2에서 59로 이동해 B3에 맞습니다.
         const auto p1 = roll.audioNotePoint (first, 0.5f);
         dragFromTo (p1, p1 + juce::Point<float> (0.0f, -2.0f * row));
         expect (std::abs (edit (first).semitones - (59.0 - s1->midi)) < 1.0e-6 && roll.selectedAudioNote() == std::optional<Ref> (first),
                 "dragging up two rows puts the note's centre on B3");
         expect (juce::String (project.toJson()).contains ("\"pitchEdits\""), "the edit is written to the clip");
-        // ⌥ 끌기는 센트 단위: 0.3 줄 위로 30 센트
+        // ⌥ 드래그는 센트 단위이고 0.3줄 위로 드래그하면 30 센트입니다.
         const auto p2 = roll.audioNotePoint (second, 0.5f);
         dragFromTo (p2, p2 + juce::Point<float> (0.0f, -0.3f * row), juce::ModifierKeys::altModifier);
         expect (std::abs (edit (second).semitones - 0.3) < 0.011, "an option-drag moves by cents");
-        // 손잡이: 고른 음(둘째) 위의 비브라토 손잡이를 80 픽셀 내리면 0, 첫째 음의 펴기 손잡이를 40 픽셀 올리면 50%
+        // 선택한 둘째 오디오 음표의 비브라토 핸들을 80 픽셀 내리면 0이 되고 첫째 오디오 음표의 펴기 핸들을 40 픽셀 올리면 50%가 됩니다.
         const auto vibrato = roll.audioNoteHandle (second, true);
         dragFromTo (vibrato, vibrato + juce::Point<float> (0.0f, 80.0f));
         expect (std::abs (edit (second).vibrato) < 1.0e-6 && std::abs (edit (second).semitones - 0.3) < 0.011, "the vibrato handle removes the vibrato");
@@ -2701,14 +2843,14 @@ private:
         const auto flatten = roll.audioNoteHandle (first, false);
         dragFromTo (flatten, flatten + juce::Point<float> (0.0f, -40.0f));
         expect (std::abs (edit (first).flatten - 0.5) < 1.0e-6 && std::abs (edit (first).semitones - (59.0 - s1->midi)) < 1.0e-6, "the flatten handle sets 50%");
-        // ↑ 는 고른 음을 반음 올린다
+        // ↑는 선택한 오디오 음표를 반음 올립니다.
         expect (roll.selectedAudioNote() == std::optional<Ref> (first) && roll.transposeSelection (1) && std::abs (edit (first).semitones - (60.0 - s1->midi)) < 1.0e-6,
                 "the up arrow raises the chosen note a semitone");
         expect (roll.snapAudioNote (second) && std::abs (edit (second).semitones - (60.0 - roll.audioNoteSegment (second)->midi)) < 1.0e-6 && edit (second).vibrato == 0.0,
                 "snapping puts the centre on C4");
-        auto clip = [&project] { return project.composition().tracks[0].clips[0]; };   // 편집마다 곡을 다시 읽는다
+        auto clip = [&project] { return project.composition().tracks[0].clips[0]; };   // 편집마다 곡을 다시 읽습니다.
         expect (clip().pitchEdits.size() == 2, "two notes carry edits");
-        // 셋째 음의 시작을 4.25 박으로 (격자에 맞춘다): 워프 마커가 들어가고 둘째 음은 제자리
+        // 셋째 오디오 음표의 시작을 격자에 맞춰 4.25박으로 이동하면 워프 마커가 추가되고 둘째 오디오 음표는 제자리에 남습니다.
         const auto* s2 = roll.audioNoteSegment (second);
         const auto* s3 = roll.audioNoteSegment (third);
         const double secondBefore = mr::clipSongSecondsAt (clip(), project.tempo(), s2->startSeconds);
@@ -2722,7 +2864,7 @@ private:
         expect (marker >= 0 && std::abs (mr::warpMarkerSongBeat (warped, (size_t) marker) - 4.25) < 1.0e-6, "dragging the start puts a warp marker on beat 4.25");
         expect (std::abs (mr::clipSongSecondsAt (warped, project.tempo(), s2->startSeconds) - secondBefore) < 1.0e-6, "the note before stays where it was");
         expect (roll.setAudioNoteEdit (first, std::nullopt, "reset") && ! roll.audioNoteEdit (first), "resetting removes the note's edit");
-        // 자르기 방식의 클립은 높이를 고치지 않는다
+        // 슬라이스 방식의 클립은 음높이를 편집하지 않습니다.
         auto sliced = clip();
         sliced.pitchEdits.clear();
         sliced.warpSlices = true;
@@ -2733,7 +2875,12 @@ private:
         expect (project.toJson() == original, "audio note edits undo");
     }
 
-    // 입력 모니터링: 오디오 트랙만, 한 번에 한 트랙, 트랙을 옮겨도 따라가고 지우면 꺼진다
+    /**
+     * 입력 모니터링을 테스트합니다.
+     *
+     * 입력 모니터링은 오디오 트랙에만 한 번에 한 트랙씩 켜집니다.
+     * 트랙을 이동해도 따라가고 트랙을 삭제하면 꺼집니다.
+     */
     template <typename Expect>
     static void runInputMonitorTest (const juce::File& dir, Expect& expect)
     {
@@ -2753,13 +2900,17 @@ private:
         expect (view.moveTrack (2, 0) && view.inputMonitorTrack() == 0, "monitoring follows the track when it moves");
         expect (view.deleteTrack (0) && view.inputMonitorTrack() == -1, "deleting the track turns monitoring off");
         expect (view.setInputMonitoring (1, true) && view.setInputMonitoring (1, false) && view.inputMonitorTrack() == -1, "and it turns off");
-        // 트랙 지연: 편집 하나로 곡에 적히고 실행 취소로 돌아온다
+        // 트랙 지연은 편집 하나로 곡에 기록되고 실행 취소로 돌아옵니다.
         expect (view.setTrackDelay ({ 0 }, -150.4) && view.project().composition().tracks[0].delayMs == -150.0, "a track delay is written in whole milliseconds");
         view.project().undoManager().undo();
         expect (view.project().composition().tracks[0].delayMs == 0.0, "undo removes the track delay");
     }
 
-    // 마스터 분석: 사인파(B5, 987.8 Hz)를 재생기로 돌려 스펙트럼의 봉우리 자리와 라우드니스 값을 본다
+    /**
+     * 마스터 분석을 테스트합니다.
+     *
+     * 사인파(B5, 987.8 Hz)를 실시간 재생기로 재생해 스펙트럼의 피크 위치와 라우드니스 값을 확인합니다.
+     */
     template <typename Expect>
     static void runAnalyzerTest (Expect& expect)
     {
@@ -2791,7 +2942,12 @@ private:
                     && panel.reading().seconds > 3.9, "the panel shows the player's loudness");
     }
 
-    // 악보 보기와 MusicXML 내보내기: 고른 트랙의 악보, 줄 나누기, 마디 누르기, 타악기 보표, 트랙을 바꾸면 다시 만들기
+    /**
+     * 악보 보기와 MusicXML 내보내기를 테스트합니다.
+     *
+     * 선택한 트랙의 악보, 줄 나누기, 마디 클릭, 타악기 보표를 확인합니다.
+     * 트랙을 전환하면 악보를 다시 생성하는지 확인합니다.
+     */
     template <typename Expect>
     static void runScoreTest (const juce::File& dir, Expect& expect)
     {
@@ -2818,7 +2974,7 @@ private:
                 "the selected track's score has the song's bars");
         expect (! panel.score().keyEstimated && panel.score().key == (mr::KeySignature { 1, false }), "the song's key");
         expect (panel.systemCount() >= 2, "bars wrap onto several lines");
-        // 셋째 마디를 누르면 그 마디의 처음으로
+        // 셋째 마디를 클릭하면 그 마디의 처음으로 이동합니다.
         const auto at = panel.measurePoint (2);
         const auto now = juce::Time::getCurrentTime();
         panel.mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at, {}, juce::MouseInputSource::defaultPressure,
@@ -2831,7 +2987,7 @@ private:
         expect (! view.scoreShown() && ! panel.isVisible(), "the mixer takes the place of the score");
         view.showScore (true);
         expect (view.scoreShown() && ! view.mixerShown(), "and back");
-        // MusicXML 내보내기
+        // MusicXML 내보내기를 확인합니다.
         const auto out = dir.getChildFile ("score.musicxml");
         juce::String error;
         expect (view.exportMusicXml (out, false, error) && out.existsAsFile(), "MusicXML export writes a file");
@@ -2842,7 +2998,7 @@ private:
                 parts += p != nullptr ? 1 : 0;
         expect (xml != nullptr && xml->getTagName() == "score-partwise" && parts == 2, "both tracks are parts");
         expect (view.exportMusicXml (out, true, error) && juce::parseXML (out) != nullptr, "the selected track alone");
-        // 악보 PDF: 줄을 쪽 경계에서 자르지 않고 모든 마디가 차례로 한 번씩 실린다. 모든 트랙은 트랙마다 새 쪽에서
+        // 악보 PDF는 줄을 쪽 경계에서 자르지 않고 모든 마디를 차례로 한 번씩 싣습니다. 모든 트랙을 내보내면 트랙마다 새 쪽에서 시작합니다.
         view.selectTrack (0);
         const auto pdf = dir.getChildFile ("score.pdf");
         int pages = 0;
@@ -2879,7 +3035,12 @@ private:
         expect (allWrote && pages >= 2 && starts == 2, "all tracks: each track starts on a new page");
     }
 
-    // 스텝 입력: 화음은 모두 뗄 때 한 칸에, 쉼표, 마지막 칸 지우기, MIDI 입력, 끄면 넣지 않는다
+    /**
+     * 스텝 입력을 테스트합니다.
+     *
+     * 화음은 모든 키를 뗄 때 한 칸에 입력하는지 확인합니다.
+     * 쉼표, 마지막 칸 삭제, MIDI 입력을 확인하고 스텝 입력을 끄면 입력하지 않는지 확인합니다.
+     */
     template <typename Expect>
     static void runStepInputTest (const juce::File& dir, Expect& expect)
     {
@@ -2907,7 +3068,7 @@ private:
         auto& keys = view.typingKeyboard();
         view.selectTrack (0);
         view.pianoRoll().setGrid (0.5);
-        view.setPlayheadSeconds (1.05);   // 120 BPM 의 2.1 박
+        view.setPlayheadSeconds (1.05);   // 120 BPM의 2.1박입니다.
         view.setStepInput (true);
         expect (view.stepInput() && std::abs (view.stepCursor() - 2.0) < 1.0e-9, "step input starts at the playhead on the grid");
         keys.onNote (60, true);
@@ -2930,7 +3091,7 @@ private:
         view.liveMidi (juce::MidiMessage::noteOff (1, 62), 0);
         const auto* m = at (2.0, 62);
         expect (m != nullptr && m->velocity == 90, "MIDI input writes with its velocity");
-        view.setPlayheadSeconds (2.5);    // 5 박
+        view.setPlayheadSeconds (2.5);    // 5박입니다.
         keys.onNote (65, true);
         keys.onNote (65, false);
         expect (at (5.0, 65) != nullptr, "moving the playhead moves the cursor");
@@ -2944,7 +3105,12 @@ private:
         expect (project.toJson() == original, "step input undoes");
     }
 
-    // 드럼 보기: 이름 있는 건반과 쓰인 건반의 줄, 클릭으로 치기, 두 번 클릭, 줄 단위로 옮기기, 트랙마다 기억하는 보기
+    /**
+     * 드럼 보기를 테스트합니다.
+     *
+     * 이름 있는 건반과 사용한 건반의 줄, 클릭으로 타격 추가, 더블클릭을 확인합니다.
+     * 줄 단위 이동과 트랙마다 기억하는 보기를 확인합니다.
+     */
     template <typename Expect>
     static void runDrumTest (const juce::File& dir, Expect& expect)
     {
@@ -2991,7 +3157,7 @@ private:
                     && std::find (rows.begin(), rows.end(), 54) == rows.end() && std::find (rows.begin(), rows.end(), 36) != rows.end(),
                 "rows are the named keys and the used ones, high to low");
 
-        // 빈 칸 클릭: 그 칸에 격자 한 칸의 치기
+        // 빈 칸을 클릭하면 그 칸에 격자 한 칸 길이의 타격을 추가합니다.
         roll.setGrid (0.25);
         const auto empty = roll.notePoint (2.1, 53);
         send ("down", empty, empty);
@@ -3000,7 +3166,7 @@ private:
         const auto added = notes();
         expect (std::any_of (added.begin(), added.end(), [] (const mr::Note& n) { return n.startBeat == 2.0 && n.pitch == 53 && n.durationBeat == 0.25; }),
                 "the hit is one grid step long");
-        // 빈 칸의 두 번 클릭은 치기 하나를 남긴다
+        // 빈 칸을 더블클릭해도 타격은 하나만 남습니다.
         const auto other = roll.notePoint (3.6, 53);
         send ("down", other, other, 1);
         send ("up", other, other, 1);
@@ -3008,7 +3174,7 @@ private:
         send ("double", other, other, 2);
         send ("up", other, other, 2);
         expect (find (3.5, 53) && notes().size() == 6, "a double-click on an empty cell leaves one hit");
-        // 있는 치기를 두 번 누르면 지운다
+        // 있는 타격을 더블클릭하면 삭제합니다.
         const auto hit = roll.notePoint (2.0, 53);
         send ("down", hit, hit, 1);
         send ("up", hit, hit, 1);
@@ -3016,14 +3182,14 @@ private:
         send ("double", hit, hit, 2);
         send ("up", hit, hit, 2);
         expect (! find (2.0, 53) && notes().size() == 5, "a double-click on a hit deletes it");
-        // 한 줄 위로 끌면 위 줄의 건반 (53 위는 55, 이름 없는 54 는 줄이 아니다)
+        // 한 줄 위로 드래그하면 위 줄의 건반이 됩니다. 이름 없는 54는 줄이 아니므로 53 위는 55입니다.
         const auto from = roll.notePoint (1.0, 53), to = roll.notePoint (1.0, 55);
         send ("down", from, from);
         send ("drag", to, from);
         send ("up", to, from);
         expect (find (1.0, 55) && ! find (1.0, 53) && ! find (1.0, 54), "dragging a hit one row up moves it to the next row's key");
 
-        // 보기는 트랙마다 기억한다
+        // 보기는 트랙마다 기억합니다.
         roll.setDrumView (false);
         expect (! roll.drumView() && roll.drumRows().empty(), "the piano view can be chosen");
         view.selectTrack (1);
@@ -3037,7 +3203,12 @@ private:
         expect (project.toJson() == original, "drum edits undo");
     }
 
-    // 실행 취소 기록: 여러 걸음을 한 번에, 알림은 한 번, 메뉴의 항목과 지금 자리
+    /**
+     * 실행 취소 기록을 테스트합니다.
+     *
+     * 여러 단계를 한 번에 되돌리고 알림은 한 번만 보내는지 확인합니다.
+     * 메뉴의 항목과 현재 위치를 확인합니다.
+     */
     template <typename Expect>
     static void runHistoryTest (const juce::File& dir, Expect& expect)
     {
@@ -3079,7 +3250,12 @@ private:
         project.removeListener (&counter);
     }
 
-    // 트랙을 오디오로 굳히기: 굳힌 파일이 원래 트랙 뒤의 오디오 트랙에 들어가고 원래 트랙은 뮤트, 믹서와 센드를 옮긴다, 실행 취소
+    /**
+     * 트랙 바운스를 테스트합니다.
+     *
+     * 바운스한 파일이 원래 트랙 뒤의 오디오 트랙에 들어가고 원래 트랙은 뮤트되는지 확인합니다.
+     * 믹서와 센드를 이동하는지와 실행 취소를 확인합니다.
+     */
     template <typename Expect>
     static void runBounceTest (const juce::File& dir, Expect& expect)
     {
@@ -3137,7 +3313,12 @@ private:
         expect (! view.finishBounce ("Gone", outcome) && project.toJson() == original, "a renamed track is reported");
     }
 
-    // 음표 다듬기: 고른 음표만, 없으면 모두. 편집 하나씩, 실행 취소, 모르는 필드와 가사를 지킨다
+    /**
+     * 음표 다듬기를 테스트합니다.
+     *
+     * 선택한 음표에만 적용하고 선택이 없으면 모든 음표에 적용하는지 확인합니다.
+     * 명령마다 편집 하나와 실행 취소를 확인하고 모르는 필드와 가사를 보존하는지 확인합니다.
+     */
     template <typename Expect>
     static void runNoteToolsTest (const juce::File& dir, Expect& expect)
     {
@@ -3197,10 +3378,10 @@ private:
         const auto before = mr::parseComposition (juce::String::fromUTF8 (original.c_str()), file).composition->tracks[0].notes;
         for (size_t i = 0; i < notes().size(); ++i)
             within = within && std::abs (notes()[i].velocity - before[i].velocity) <= 8
-                     && std::abs (notes()[i].startBeat - before[i].startBeat) <= 0.012 * 2.0 + 1.0e-9;   // 120 BPM 에서 12 ms 는 0.024 박
+                     && std::abs (notes()[i].startBeat - before[i].startBeat) <= 0.012 * 2.0 + 1.0e-9;   // 120 BPM에서 12 ms는 0.024박입니다.
         expect (within, "humanize stays inside its range");
         project.undoManager().undo();
-        // 화음 펼치기: 0 박의 C E 화음 (한 박)을 8분음표 아르페지오로, 스트럼 30 ms 는 120 BPM 에서 0.06 박
+        // 화음 펼치기는 0박의 한 박짜리 C E 화음을 8분음표 아르페지오로 펼칩니다. 스트럼 30 ms는 120 BPM에서 0.06박입니다.
         roll.deselect();
         auto chordTrack = project.trackJson (0);
         chordTrack.getDynamicObject()->setProperty ("notes", juce::JSON::parse (R"([ { "pitch": 64, "startBeat": 0, "durationBeat": 1, "velocity": 70 },
@@ -3267,25 +3448,25 @@ private:
             send ("up", to, from, mods);
         };
 
-        // 빈 자리 두 번 클릭: 격자(16분음표) 아래로 맞춘 자리에 음 추가
+        // 빈 자리를 더블클릭하면 격자(16분음표)의 앞쪽 칸에 맞춘 위치에 음표를 추가합니다.
         const auto empty = roll.notePoint (4.1, 67);
         send ("down", empty, empty);
         send ("up", empty, empty);
         send ("double", empty, empty, {}, 2);
         expect (notes().size() == 3 && find (4.0, 67), "double click adds a note on the grid");
 
-        // 음 끌기: 1박 오른쪽, 2반음 위
+        // 음표를 드래그해 1박 오른쪽, 2반음 위로 이동합니다.
         dragFromTo (roll.notePoint (0.5, 60), roll.notePoint (1.5, 62));
         expect (find (1.0, 62) && ! find (0.0, 60), "drag moves a note");
 
-        // 오른쪽 끝 끌기: 길이 1 -> 1.5
+        // 오른쪽 끝을 드래그해 길이를 1에서 1.5로 늘립니다.
         dragFromTo (roll.notePoint (2.97, 64), roll.notePoint (3.5, 64));
         bool longer = false;
         for (const auto& n : notes())
             longer |= n.pitch == 64 && std::abs (n.durationBeat - 1.5) < 1.0e-9;
         expect (longer, "dragging the right edge changes the length");
 
-        // ⌥ 끌기: 복사
+        // ⌥ 드래그는 복사합니다.
         dragFromTo (roll.notePoint (2.5, 64), roll.notePoint (6.5, 64), juce::ModifierKeys::altModifier);
         expect (notes().size() == 4 && find (2.0, 64) && find (6.0, 64), "alt drag copies a note");
         auto lyricAt = [&notes] (double start, int pitch)
@@ -3298,7 +3479,7 @@ private:
         expect (lyricAt (2.0, 64) == "늦" && lyricAt (6.0, 64) == "늦" && lyricAt (4.0, 67).empty() && lyricAt (1.0, 62).empty(),
                 "the lyric stays on the resized note and goes with its copy, drawn and moved notes without one have none");
 
-        // 사각형 고르기로 모두 고르고 지우기, 되돌리기
+        // 사각형 선택으로 모두 선택하고 삭제한 뒤 실행 취소합니다.
         dragFromTo (roll.notePoint (0.1, 69), roll.notePoint (7.9, 59));
         expect (roll.selectionSize() == 4, "band selects every note");
         roll.deleteSelection();
@@ -3306,7 +3487,7 @@ private:
         project.undoManager().undo();
         expect (notes().size() == 4, "undo brings the notes back");
 
-        // 벨로시티 칸: 막대를 맨 위로
+        // 벨로시티 레인의 막대를 맨 위로 드래그합니다.
         roll.deselect();
         expect (roll.laneShown().empty(), "velocity lane shown");
         dragFromTo (roll.lanePoint (1.0, 0.5), roll.lanePoint (1.0, 1.0));
@@ -3315,7 +3496,7 @@ private:
             loud |= n.pitch == 62 && n.velocity == 127;
         expect (loud, "dragging a velocity bar sets the velocity");
 
-        // 음 두 번 클릭: 지우기. 원래 음의 다른 필드는 남는다.
+        // 음표를 더블클릭하면 삭제합니다. 편집한 음표의 다른 필드는 남습니다.
         const auto onNote = roll.notePoint (6.5, 64);
         send ("down", onNote, onNote);
         send ("up", onNote, onNote);
@@ -3323,7 +3504,7 @@ private:
         expect (notes().size() == 3 && ! find (6.0, 64), "double click on a note deletes it");
         expect (juce::String (project.toJson()).contains ("keep me"), "other fields of edited notes stay");
 
-        // 건반과 음표를 누르면 그 음을 들려준다 (트랙, 곡의 음높이, 벨로시티, 0 은 끄기)
+        // 건반과 음표를 누르면 그 음을 들려줍니다. 전달하는 값은 트랙, 곡의 음높이, 벨로시티이고 벨로시티 0은 끄기입니다.
         struct Heard { size_t track; int pitch; int velocity; };
         std::vector<Heard> heard;
         roll.onAudition = [&heard] (size_t t, int pitch, int velocity, const std::string&, int) { heard.push_back ({ t, pitch, velocity }); };
@@ -3355,7 +3536,7 @@ private:
         expect (heard.size() == 1 && heard[0].pitch == 66 && heard[0].velocity > 0, "a new note is played");
         roll.onAudition = nullptr;
 
-        // 고른 음표의 구간 (⇧스페이스가 재생하는 박): 첫 시작부터 마지막 끝까지
+        // 선택한 음표의 범위는 ⇧스페이스가 재생하는 박 범위이고 첫 시작부터 마지막 끝까지입니다.
         roll.deselect();
         expect (! roll.selectionRange(), "no range without a selection");
         roll.selectAll();
@@ -3370,7 +3551,11 @@ private:
                 "the selection range runs from the first start to the last end");
     }
 
-    // 믹서에 마우스를 흉내 내 보내고 프로젝트가 어떻게 바뀌는지 본다 (창 없이)
+    /**
+     * 믹서를 테스트합니다.
+     *
+     * 창 없이 믹서에 마우스 동작을 재현해 보내고 곡이 어떻게 바뀌는지 확인합니다.
+     */
     template <typename Expect>
     static void runMixerTest (const juce::File& dir, Expect& expect)
     {
@@ -3415,7 +3600,7 @@ private:
             else if (k == "double") target.mouseDoubleClick (e);
         };
 
-        // 페이더 끌기: 끄는 동안은 미리 듣기만, 놓으면 편집 하나
+        // 페이더를 드래그하는 동안은 미리 듣기만 하고 놓으면 편집 하나를 추가합니다.
         auto& fader = keys->fader();
         const juce::Point<float> cap ((float) fader.getWidth() * 0.5f, (float) fader.getPositionOfValue (fader.getValue()));
         send (fader, "down", cap, cap);
@@ -3428,7 +3613,7 @@ private:
         send (fader, "double", cap, cap, {}, 2);
         expect (keysMixer().gainDb == 0.0, "double click sets the fader to 0 dB");
 
-        // 곡선 쓰기: 재생 중(여기서는 흉내 낸 박)에 페이더를 끌면 그 동안의 값이 곡선이 되고, 앞뒤는 원래 값으로
+        // 오토메이션 기록 중 재생하면서 페이더를 드래그하면 그동안의 값이 오토메이션이 되고 앞뒤는 원래 값을 유지합니다. 이 테스트는 재생 중인 박을 재현합니다.
         {
             double fakeBeat = 4.0;
             auto savedBeat = mixer.writeBeat;
@@ -3448,7 +3633,7 @@ private:
             expect (! lane.empty() && lane.valueAt (5.5) > before + 0.5 && lane.valueAt (5.9) > lane.valueAt (4.6),
                     "the written moves become the curve");
             expect (! lane.empty() && std::abs (lane.valueAt (8.0) - before) < 1.0e-9, "after the release it returns to the value before");
-            expect (project.undoManager().getUndoDescription().contains (juce::String::fromUTF8 ("곡선 쓰기")), "writing is one edit");
+            expect (project.undoManager().getUndoDescription().contains (juce::String::fromUTF8 ("오토메이션 기록")), "writing is one edit");
             expect (fader.isEnabled(), "a fader with a curve can be dragged while writing");
             project.undoManager().undo();
             expect (keysMixer().gainLane.empty(), "the write undoes");
@@ -3456,7 +3641,7 @@ private:
             mixer.writeBeat = savedBeat;
         }
 
-        // 밸런스 손잡이: 오른쪽으로 끌면 오른쪽
+        // 밸런스 노브를 오른쪽으로 드래그하면 오른쪽으로 이동합니다.
         auto& pan = keys->panKnob();
         const juce::Point<float> knob ((float) pan.getWidth() * 0.5f, (float) pan.getHeight() * 0.5f);
         send (pan, "down", knob, knob);
@@ -3464,14 +3649,14 @@ private:
         send (pan, "up", knob.translated (30.0f, 0.0f), knob);
         expect (keysMixer().pan > 0.2, "dragging the balance knob moves it right");
 
-        // 뮤트와 솔로
+        // 뮤트와 솔로를 확인합니다.
         keys->muteButton().onClick();
         keys->soloButton().onClick();
         expect (keysMixer().mute && keysMixer().solo, "mute and solo buttons edit the track");
         keys->muteButton().onClick();
         expect (! keysMixer().mute, "mute toggles back");
 
-        // 센드 끌기: 0.25 dB/픽셀
+        // 센드를 드래그하면 0.25 dB/픽셀로 변경됩니다.
         const auto slot = keys->sendSlot (0).getCentre().toFloat();
         send (*keys, "down", slot, slot);
         send (*keys, "drag", slot.translated (20.0f, 0.0f), slot);
@@ -3480,7 +3665,7 @@ private:
         send (*keys, "up", slot.translated (40.0f, 0.0f), slot);
         expect (std::abs (project.composition().tracks[0].sends[0].levelDb + 2.0) < 1.0e-9, "dragging a send changes its level");
 
-        // 크기 곡선이 있는 센드: 곡선이 크기를 정하므로 끌어도, 두 번 눌러도 바뀌지 않는다
+        // 레벨 오토메이션이 있는 센드는 오토메이션이 레벨을 결정하므로 드래그나 더블클릭으로 변경되지 않습니다.
         {
             auto sends = project.composition().tracks[0].sends;
             sends[0].levelLane.points = { { 0.0, -20.0, mr::CurveShape::linear }, { 4.0, -6.0, mr::CurveShape::linear } };
@@ -3501,7 +3686,7 @@ private:
             expect (mixer.commitSends (0, sends, "no lane") && ! keys->sendAutomated (0), "removing the lane makes the send editable again");
         }
 
-        // 효과: 더하면 매개변수 칸이 열리고, 슬라이더를 끌면 편집 하나
+        // 효과를 추가하면 파라미터 영역이 열리고 슬라이더를 드래그하면 편집 하나를 추가합니다.
         expect (mixer.addEffect (ChannelRef::track (0), "compressor"), "add an effect");
         expect (project.composition().tracks[0].effects.size() == 2 && mixer.isEffectOpen (ChannelRef::track (0), 1), "added effect is open");
         auto& editor = mixer.effectEditor();
@@ -3530,7 +3715,7 @@ private:
         expect (mixer.moveEffect (ChannelRef::track (0), 1, -1) && project.composition().tracks[0].effects[0].type == "compressor", "move an effect");
         expect (mixer.removeEffect (ChannelRef::track (0), 0) && project.composition().tracks[0].effects.size() == 1, "remove an effect");
 
-        // 필터와 덕킹: 매개변수 칸, 필터 방식 목록, 곡선이 있는 매개변수는 손잡이가 꺼지고 다른 편집이 곡선을 지킨다
+        // 필터와 덕킹은 파라미터 영역과 필터 방식 목록을 확인합니다. 오토메이션이 있는 파라미터는 슬라이더가 꺼지고 다른 편집이 오토메이션을 보존합니다.
         expect (mixer.addEffect (ChannelRef::master(), "filter") && mixer.isEffectOpen (ChannelRef::master(), 1), "add a filter to the master");
         expect (editor.slider ("cutoffHz") != nullptr && editor.slider ("resonance") != nullptr && editor.combo ("mode") != nullptr,
                 "the filter editor has cutoff, resonance and mode");
@@ -3552,8 +3737,8 @@ private:
         if (auto* cutoff = editor.slider ("cutoffHz"))
         {
             expect (! cutoff->isEnabled(), "an automated parameter's slider is disabled");
-            expect (editor.rowLabel ("cutoffHz").contains (juce::String::fromUTF8 ("(곡선)")), "an automated parameter is marked as a curve");
-            cutoff->setValue (5000.0, juce::sendNotificationSync);   // 꺼진 손잡이도 값을 쓰면 곡선 곁의 고정값만 바뀐다
+            expect (editor.rowLabel ("cutoffHz").contains (juce::String::fromUTF8 ("(오토메이션)")), "an automated parameter is marked as a curve");
+            cutoff->setValue (5000.0, juce::sendNotificationSync);   // 꺼진 슬라이더에 값을 기록하면 오토메이션 옆의 고정값만 바뀝니다.
         }
         else
             expect (false, "automated cutoff slider");
@@ -3582,7 +3767,7 @@ private:
         expect (editor.rowLabel ("depthDb") == juce::String::fromUTF8 ("깊이"), "the ducker depth row has its Korean name");
         expect (mixer.removeEffect (ChannelRef::bus (0), 1) && mixer.removeEffect (ChannelRef::master(), 1), "remove the filter and the ducker");
 
-        // 딜레이의 박 단위 시간: 켜면 timeMs 를 지워 검사 경고가 남지 않고, 끄면 첫 템포(120)에서 같은 길이의 timeMs 를 쓴다
+        // 딜레이의 박 단위 시간을 켜면 timeMs를 삭제해 검사 경고가 남지 않습니다. 끄면 첫 템포(120)에서 같은 길이의 timeMs를 기록합니다.
         expect (mixer.addEffect (ChannelRef::track (1), "delay") && mixer.isEffectOpen (ChannelRef::track (1), 0), "add a delay");
         if (auto* ms = editor.slider ("timeMs"))
             ms->setValue (300.0, juce::sendNotificationSync);
@@ -3605,7 +3790,7 @@ private:
             expect (false, "the delay has a beat time toggle");
         expect (mixer.removeEffect (ChannelRef::track (1), 0), "remove the delay");
 
-        // 프리셋: 기본 프리셋을 입히고, 지금 값을 내 프리셋으로 저장해 다시 입히고, 효과 사슬을 저장해 불러온다
+        // 기본 프리셋을 적용하고 현재 값을 내 프리셋으로 저장해 다시 적용합니다. 효과 체인의 저장과 불러오기도 확인합니다.
         {
             mixer.presetFolder = dir.getChildFile ("presets");
             const auto params = [&project] { return project.composition().tracks[1].effects[0].params; };
@@ -3631,7 +3816,7 @@ private:
                 mixer.removeEffect (ChannelRef::track (1), 0);
         }
 
-        // MIDI 배우기: 덮개에서 페이더를 누르고 컨트롤러를 움직이면 묶이고, 묶인 컨트롤러는 손으로 끄는 것처럼 미리 듣다가 놓을 때 편집 하나
+        // MIDI 배우기 덮개에서 페이더를 누르고 컨트롤러를 움직이면 연결됩니다. 연결된 컨트롤러는 손으로 드래그할 때처럼 미리 듣다가 놓을 때 편집 하나를 추가합니다.
         {
             auto& learn = view.midiLearn();
             learn.clear();
@@ -3659,7 +3844,7 @@ private:
             learn.finishGestures();
             expect (std::abs (project.composition().tracks[0].mixer.gainDb - faderlaw::toDb (100.0 / 127.0)) < 0.051
                         && project.undoManager().getUndoDescription() != undoBefore, "letting go writes the fader as one edit");
-            // 뮤트 단추: 64 를 넘어 오를 때 한 번 누른다
+            // 뮤트 버튼은 값이 64를 넘어 오를 때 한 번 누릅니다.
             learn.setLearning (true);
             learn.arm (*LearnTarget::parse ("track:0/mute"));
             learn.handle (juce::MidiMessage::controllerEvent (1, 22, 0));
@@ -3670,7 +3855,7 @@ private:
             expect (project.composition().tracks[0].mixer.mute != muted, "a button press toggles the mute once");
             learn.handle (juce::MidiMessage::controllerEvent (1, 22, 127));
             expect (project.composition().tracks[0].mixer.mute == muted, "the next press toggles it back");
-            // 효과 매개변수: 열린 효과의 줄을 덮개에서 고를 수 있고, 주파수는 로그 눈금
+            // 열린 효과의 파라미터 줄을 덮개에서 선택할 수 있고 주파수는 로그 눈금을 따릅니다.
             expect (mixer.addEffect (ChannelRef::track (0), "filter"), "a filter to learn");
             const int filterIndex = (int) project.composition().tracks[0].effects.size() - 1;
             const auto cutoff = LearnTarget::parse ("track:0/effect:" + std::to_string (filterIndex) + "/cutoffHz");
@@ -3688,7 +3873,7 @@ private:
             learn.finishGestures();
             expect (top == 20000.0 && std::abs (cutoffOf() - 20.0 * std::pow (1000.0, 64.0 / 127.0)) / cutoffOf() < 0.01, "the cutoff follows the controller in log frequency");
             expect (! learn.handle (juce::MidiMessage::controllerEvent (1, 74, 5)), "another MIDI channel is not bound");
-            // 앱 설정 글의 왕복
+            // 앱 설정 문자열로 저장하고 다시 읽습니다.
             MidiLearn copy (mixer, project);
             copy.fromSettings (learn.toSettings());
             expect (copy.bindings().size() == 3 && copy.bindings()[2].midiChannel == 2 && copy.bindings()[2].target == *cutoff, "bindings survive the settings");
@@ -3696,7 +3881,7 @@ private:
             learn.clear();
         }
 
-        // 모듈레이션 효과: 트레몰로의 모양은 이름으로, 페이저의 단 수는 고른 값으로 쓴다
+        // 모듈레이션 효과에서 트레몰로의 모양은 이름으로 기록하고 페이저의 단 수는 선택한 값으로 기록합니다.
         expect (mixer.addEffect (ChannelRef::track (1), "tremolo") && mixer.isEffectOpen (ChannelRef::track (1), 0), "add a tremolo");
         expect (editor.rowLabel ("phaseDeg") == juce::String::fromUTF8 ("좌우 위상차"), "the tremolo rows have Korean names");
         if (auto* beats = editor.toggle ("rateBeats"))
@@ -3708,7 +3893,7 @@ private:
                     "a tremolo in beats has no rate in Hz");
             beats->setToggleState (false, juce::dontSendNotification);
             beats->onClick();
-            // 0.5 박은 120 BPM 에서 0.25초, 4 Hz
+            // 0.5박은 120 BPM에서 0.25초이고 4 Hz입니다.
             expect (! tremolo().hasProperty ("rateBeats") && (double) tremolo().getProperty ("rateHz", 0.0) == 4.0, "turning off the beat rate writes the same rate in Hz");
         }
         else
@@ -3731,7 +3916,7 @@ private:
             expect (false, "the phaser has a stage list");
         expect (mixer.removeEffect (ChannelRef::track (1), 0), "remove the phaser");
 
-        // 버스: 더하고, 센드를 보내고, 이름을 바꾸면 센드도 따라가고, 지우면 센드도 지워진다
+        // 버스를 추가하고 센드를 보냅니다. 버스 이름을 변경하면 센드도 따라가고 버스를 삭제하면 센드도 삭제됩니다.
         expect (mixer.addBus() && project.busCount() == 2, "add a bus");
         expect (mixer.addSend (1, 1) && project.composition().tracks[1].sends.size() == 1, "add a send to the new bus");
         expect (mixer.renameBus (1, "plate") && project.composition().tracks[1].sends[0].bus == "plate", "renaming a bus renames its sends");
@@ -3744,7 +3929,7 @@ private:
         expect (mixer.commitMixer (ChannelRef::bus (0), bus, "bus mute") && project.composition().buses[0].mixer.mute, "bus mute");
         expect (juce::String (project.toJson()).contains ("keep this"), "unknown fields of edited buses stay");
 
-        // VCA: 채널의 게인에 더하고 뮤트를 건다. 이름을 바꾸거나 지우면 속한 채널도 함께
+        // VCA는 채널의 게인에 더해지고 뮤트를 겁니다. VCA 이름을 변경하거나 삭제하면 속한 채널도 함께 수정합니다.
         {
             const auto beforeVca = project.toJson();
             const auto& c = project.composition();
@@ -3762,7 +3947,7 @@ private:
             else
                 expect (false, "VCA strip");
             expect (mixer.renameVca (0, "Strings") && c.vcas[0].name == "Strings" && c.tracks[1].vca == "Strings", "renaming a VCA renames its members");
-            // 속한 트랙의 곡선 칸에 VCA 게인이 있고, 그린 곡선이 VCA 에 들어간다
+            // 속한 트랙의 오토메이션 레인에 VCA 게인이 있고 그린 오토메이션이 VCA에 기록됩니다.
             {
                 auto& roll = view.pianoRoll();
                 view.selectTrack (1);
@@ -3799,7 +3984,11 @@ private:
         expect (project.save (saved, error) && reread.load (saved, error) && reread.toJson() == edited, "mixer edits save and read back");
     }
 
-    // 악기 바꾸기와 아티큘레이션 (창 없이, 재생기 없이)
+    /**
+     * 악기 변경과 아티큘레이션을 테스트합니다.
+     *
+     * 창과 실시간 재생기 없이 실행합니다.
+     */
     template <typename Expect>
     static void runInstrumentTest (const juce::File& dir, Expect& expect)
     {
@@ -3819,7 +4008,7 @@ private:
         auto& project = view.project();
         const auto original = project.toJson();
 
-        // 아티큘레이션: 악기 프로필에서 나오고, 고른 음표에 쓴다
+        // 아티큘레이션은 악기 프로필에서 가져오고 선택한 음표에 기록합니다.
         const auto names = view.articulationsOf (0);
         expect (std::find (names.begin(), names.end(), "pizzicato") != names.end(), "violins offer pizzicato");
         view.selectTrack (0);
@@ -3830,11 +4019,11 @@ private:
                 "both notes play pizzicato");
         expect (roll.setArticulation ("") && project.composition().tracks[0].notes[1].articulation.empty(), "back to the track default");
 
-        // 악기 바꾸기: 앞 악기의 플러그인 설정은 지운다
+        // 악기를 변경하면 앞 악기의 플러그인 설정은 삭제합니다.
         expect (view.changeInstrument (1, "synth.ep"), "change an instrument");
         expect (project.composition().tracks[1].instrument == "synth.ep" && project.composition().tracks[1].plugin.empty(),
                 "the new instrument drops the old plugin settings");
-        // 찾은 플러그인: 곡 안의 정의를 함께 더한다
+        // 찾은 플러그인으로 변경하면 곡 안의 악기 정의를 함께 추가합니다.
         auto* def = new juce::DynamicObject();
         def->setProperty ("type", "au");
         def->setProperty ("plugin", "AudioUnit:Synths/aumu,dls ,appl");
@@ -3843,13 +4032,17 @@ private:
         expect (project.composition().tracks[1].instrument == "dlsmusicdevice-au" && project.composition().inlineInstruments.size() == 1,
                 "the song carries the plugin definition");
         expect (! view.openInstrumentWindow (1), "no window without a player");
-        expect (project.undoManager().getUndoDescription().contains (juce::String::fromUTF8 ("악기 바꾸기")), "instrument change is one undo step");
+        expect (project.undoManager().getUndoDescription().contains (juce::String::fromUTF8 ("악기 변경")), "instrument change is one undo step");
         while (project.undoManager().canUndo())
             project.undoManager().undo();
         expect (project.toJson() == original, "undoing restores the instruments and articulations");
     }
 
-    // 내장 신스 패널의 손잡이에 마우스를 흉내 내 보낸다 (창 없이)
+    /**
+     * 내장 신스 패널의 노브를 테스트합니다.
+     *
+     * 창 없이 노브에 마우스 동작을 재현해 보냅니다.
+     */
     template <typename Expect>
     static void runSynthPanelTest (const juce::File& dir, Expect& expect)
     {
@@ -3889,7 +4082,7 @@ private:
             else if (k == "up") target.mouseUp (e);
             else if (k == "double") target.mouseDoubleClick (e);
         };
-        // 위로 끌면 컷오프가 오른다: 끄는 동안은 재생기에만, 놓으면 편집 하나
+        // 위로 드래그하면 컷오프가 오릅니다. 드래그하는 동안은 실시간 재생기에만 반영하고 놓으면 편집 하나를 추가합니다.
         const juce::Point<float> c ((float) cutoff->getWidth() * 0.5f, (float) cutoff->getHeight() * 0.5f);
         send (*cutoff, "down", c, c);
         send (*cutoff, "drag", c.translated (0.0f, -30.0f), c);
@@ -3980,7 +4173,11 @@ private:
         return 0;
     }
 
-    // 새 곡 대화상자를 창 없이: 만들기 길로 곡을 만들어 열고, 템플릿과 맞는지 본다
+    /**
+     * 창 없이 새 곡 대화상자를 테스트합니다.
+     *
+     * 만들기 경로로 곡을 생성해 열고 템플릿과 맞는지 확인합니다.
+     */
     int runNewTest (const juce::StringArray& args)
     {
         juce::StringArray failures;
@@ -4076,9 +4273,9 @@ private:
     {
         juce::File out, project;
         int width = 1600, height = 1000, track = 0;
-        std::string lane;   // 곡선의 열쇠 (비면 벨로시티)
+        std::string lane;   // 오토메이션 레인의 키이고 비어 있으면 벨로시티 레인입니다.
         double at = 0.0, firstBar = 0.0, lastBar = 0.0;
-        double split = 0.0;   // 트랙 보기의 높이 몫 (0 이면 기본)
+        double split = 0.0;   // 창 높이에서 트랙 보기가 차지하는 비율이고 0이면 기본값입니다.
         bool mixer = false, score = false, exportDialog = false, exportVideo = false, newDialog = false, videoWindow = false;
         juce::String effect, companions, audioNote, scalePicker, scaleShown;
         int instrument = -1;
@@ -4183,7 +4380,7 @@ private:
         }
         if (videoWindow)
         {
-            // 영상 창의 화면만 그린다: --at 의 곡 위치에 보이는 프레임
+            // 영상 창의 화면만 그리고 --at의 곡 위치에 보이는 프레임을 표시합니다.
             const auto& info = view.videoInfo();
             if (! info || ! view.project().composition().video)
             {
@@ -4198,7 +4395,7 @@ private:
         }
         if (scalePicker.isNotEmpty())
         {
-            // 고르기 패널만 그린다: scale, chord (--at 초의 자리에 넣기) 나 snap. --pick 은 아래 건반에 보일 음계나 화음
+            // 선택 패널만 그립니다. 패널은 scale, chord(--at 초의 위치에 삽입), snap 가운데 하나이고 --pick은 아래 건반에 표시할 스케일이나 화음입니다.
             view.selectTrack (track);
             const auto mode = scalePicker == "snap" ? HarmonyPicker::Mode::snapScale
                               : scalePicker == "chord" ? HarmonyPicker::Mode::insertChord : HarmonyPicker::Mode::insertScale;
@@ -4214,7 +4411,7 @@ private:
         }
         if (instrument >= 0)
         {
-            // 신스 패널만 그린다 (창에 넣지 않고)
+            // 창에 넣지 않고 신스 패널만 그립니다.
             auto panel = view.makeSynthPanel ((size_t) instrument);
             if (panel == nullptr)
             {
@@ -4231,7 +4428,7 @@ private:
             return 0;
         }
         view.selectTrack (track);
-        // 피아노 롤에 함께 보는 트랙 (+ 를 붙이면 함께 고치는 트랙): --companions 1,+3
+        // 피아노 롤에 함께 표시하는 트랙이고 +를 붙이면 함께 편집하는 트랙입니다. 예를 들어 --companions 1,+3처럼 지정합니다.
         for (const auto& item : juce::StringArray::fromTokens (companions, ",", ""))
             if (item.trim().isNotEmpty())
                 view.pianoRoll().setCompanion ((size_t) item.trim().removeCharacters ("+").getIntValue(),
@@ -4245,7 +4442,7 @@ private:
         if (firstBar >= 1.0 && lastBar >= firstBar)
             view.showBars (firstBar, lastBar);
         view.setPlayheadSeconds (at);
-        // 오디오 트랙의 음은 그리기 전에 잰다. --audio-note 0:2 는 0번 클립의 셋째 음을 고른다
+        // 오디오 트랙의 오디오 음표는 그리기 전에 측정합니다. --audio-note 0:2는 0번 클립의 셋째 오디오 음표를 선택합니다.
         view.pianoRoll().measureAudioNotes();
         if (audioNote.isNotEmpty())
             view.pianoRoll().selectAudioNote (PianoRollPanel::AudioNoteRef { (size_t) audioNote.upToFirstOccurrenceOf (":", false, false).getIntValue(),
@@ -4315,15 +4512,20 @@ private:
         return 0;
     }
 
-    // 효과 칸의 플러그인 창을 창 없이 시험한다: 매개변수를 옮기면 0.5초 뒤 효과의 state 로 편집 하나, 반영은 같은 플러그인에 (사슬을 바꾸지 않는다),
-    // 실행 취소로 플러그인이 돌아오고, 저장한 곡을 다시 열면 같은 소리
+    /**
+     * 창 없이 효과 슬롯의 플러그인 창을 테스트합니다.
+     *
+     * 파라미터를 변경하면 0.5초 뒤 효과의 state에 편집 하나로 기록하는지 확인합니다.
+     * 변경은 체인을 교체하지 않고 같은 플러그인에 반영합니다.
+     * 실행 취소로 플러그인이 돌아오고 저장한 곡을 다시 열면 같은 소리인지 확인합니다.
+     */
     class PluginEffectTest final : private juce::Timer, private Project::Listener
     {
     public:
         explicit PluginEffectTest (const juce::StringArray& args)
         {
             const auto plugin = juce::File::getCurrentWorkingDirectory().getChildFile (args[args.indexOf ("--plugin-effect-test") + 1]);
-            mr::PluginHost::get().allowLocation (plugin.getFullPathName().toStdString());   // 명령줄에 직접 준 플러그인
+            mr::PluginHost::get().allowLocation (plugin.getFullPathName().toStdString());   // 명령줄에서 직접 지정한 플러그인입니다.
             dir_ = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("initialdaw-plugin-effect-test");
             dir_.deleteRecursively();
             dir_.createDirectory();
@@ -4476,14 +4678,18 @@ private:
         juce::StringArray failures_;
     };
 
-    // 악기 패널을 창 없이 시험한다 (MainComponent 가 하는 반영과 같은 순서로: 편집, apply, 창의 기준 맞추기)
+    /**
+     * 창 없이 악기 패널을 테스트합니다.
+     *
+     * MainComponent가 반영하는 순서와 같이 편집, apply, 창의 기준 맞추기 순서로 진행합니다.
+     */
     class PluginTest final : private juce::Timer, private Project::Listener
     {
     public:
         explicit PluginTest (const juce::StringArray& args)
         {
             const auto plugin = juce::File::getCurrentWorkingDirectory().getChildFile (args[args.indexOf ("--plugin-test") + 1]);
-            mr::PluginHost::get().allowLocation (plugin.getFullPathName().toStdString());   // 명령줄에 직접 준 플러그인
+            mr::PluginHost::get().allowLocation (plugin.getFullPathName().toStdString());   // 명령줄에서 직접 지정한 플러그인입니다.
             dir_ = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("initialdaw-plugin-test");
             dir_.deleteRecursively();
             dir_.createDirectory();
@@ -4526,7 +4732,7 @@ private:
             expect (std::abs (level_->getValue() - 0.5f) < 1.0e-4f, "the song's definition set the level");
             panel_ = std::make_unique<InstrumentPanel> (project_, 0, *instance);
             expect (panel_->editor() != nullptr && ! panel_->hasOwnEditor(), "a plugin without its own panel gets the parameter list");
-            // 사람처럼 패널의 첫 슬라이더(Level)를 옮긴다
+            // 사람이 조작하듯 패널의 첫 슬라이더(Level)를 움직입니다.
             if (auto* slider = findSlider (panel_->editor()))
                 slider->setValue (0.3, juce::sendNotificationSync);
             else
@@ -4578,7 +4784,7 @@ private:
             const double elapsed = juce::Time::getMillisecondCounterHiRes() - started_;
             if (stage_ == 0 && elapsed > 900.0)
             {
-                // 0.5초 조용해지면 상태가 곡에 들어간다
+                // 0.5초 동안 변경이 없으면 상태가 곡에 기록됩니다.
                 const auto& spec = project_.composition().tracks[0];
                 expect (! spec.plugin.stateBase64.empty(), "the panel change is written to the song");
                 expect (project_.undoManager().getUndoDescription().contains (juce::String::fromUTF8 ("악기 소리")), "one undo step named after the sound");
@@ -4596,7 +4802,7 @@ private:
                 expect (project_.undoManager().canRedo(), "restoring the plugin does not make a new edit");
                 project_.undoManager().redo();
                 expect (std::abs (level_->getValue() - edited_) < 1.0e-4f, "redo puts the edited level back");
-                // 저장한 곡을 다시 열면 같은 소리
+                // 저장한 곡을 다시 열면 같은 소리인지 확인합니다.
                 juce::String error;
                 const auto saved = dir_.getChildFile ("saved.json");
                 expect (project_.save (saved, error), "save");
@@ -4615,7 +4821,11 @@ private:
             }
         }
 
-        // 받아 둔 Dexed 가 있으면 자체 화면이 만들어지는지 본다 (창에 붙이지는 않는다)
+        /**
+         * 내려받은 Dexed가 있으면 자체 화면이 생성되는지 확인합니다.
+         *
+         * 화면을 창에 붙이지는 않습니다.
+         */
         void checkDexed()
         {
             const auto dexed = mr::resolveRegistryPath ("${MUSIC_RENDER_PLUGINS:-../../external/plugins}/dexed/Dexed.vst3",
@@ -4672,7 +4882,11 @@ private:
         float edited_ = 0.0f;
     };
 
-    // 내보내기 대화상자를 창 없이 시험한다 (단추를 누르는 길로)
+    /**
+     * 창 없이 내보내기 대화상자를 테스트합니다.
+     *
+     * 버튼을 누르는 경로로 내보냅니다.
+     */
     class ExportTest final : private juce::Timer
     {
     public:
@@ -4682,7 +4896,7 @@ private:
             if (at + 1 < args.size() && ! args[at + 1].startsWith ("--"))
             {
                 plugin_ = juce::File::getCurrentWorkingDirectory().getChildFile (args[at + 1]);
-                mr::PluginHost::get().allowLocation (plugin_.getFullPathName().toStdString());   // 명령줄에 직접 준 플러그인
+                mr::PluginHost::get().allowLocation (plugin_.getFullPathName().toStdString());   // 명령줄에서 직접 지정한 플러그인입니다.
             }
             if (const int png = args.indexOf ("--png"); png >= 0 && png + 1 < args.size())
                 png_ = juce::File::getCurrentWorkingDirectory().getChildFile (args[png + 1]);
@@ -4714,7 +4928,13 @@ private:
             return r.composition;
         }
 
-        // 6마디(24박), 120 BPM, 반복 4박에서 20박, 버스의 잔향, 목표 음량과 리미터. pluginLine 이 있으면 그 악기 정의와 트랙을 더한다.
+        /**
+         * 테스트 곡을 기록합니다.
+         *
+         * 곡은 6마디(24박), 120 BPM이고 반복 구간은 4박에서 20박입니다.
+         * 버스의 잔향, 목표 음량, 리미터가 있습니다.
+         * pluginLine이 있으면 그 악기 정의와 트랙을 추가합니다.
+         */
         juce::File writeSong (const juce::String& name, const juce::String& pluginPath)
         {
             juce::String keys, bass;
@@ -4728,7 +4948,7 @@ private:
                 bass << (bass.isEmpty() ? "" : ", ") << "{ \"pitch\": " << c[0] - 12 << ", \"startBeat\": " << bar * 4 << ", \"durationBeat\": 3.8, \"velocity\": 90 }";
             }
             juce::String text;
-            text << "{ \"title\": \"" << juce::String::fromUTF8 ("내보내기 시험") << "\", \"tempo\": 120, \"render\": { \"tailSeconds\": 1 },\n"
+            text << "{ \"title\": \"" << juce::String::fromUTF8 ("내보내기 테스트") << "\", \"tempo\": 120, \"render\": { \"tailSeconds\": 1 },\n"
                  << "  \"metadata\": { \"loop\": { \"startBeat\": 4, \"endBeat\": 20 } },\n";
             if (pluginPath.isNotEmpty())
                 text << "  \"instruments\": [ { \"tone\": { \"type\": \"vst3\", \"plugin\": \"" << pluginPath << "\" } } ],\n";
@@ -4759,7 +4979,9 @@ private:
                 dialog_->stopExport();
         }
 
-        // 엔진으로 같은 곡을 렌더링해 바이트를 견준다
+        /**
+         * 엔진으로 같은 곡을 렌더링해 바이트를 비교합니다.
+         */
         bool sameAsEngine (const mr::Composition& c, const juce::File& exported)
         {
             auto o = renderOptionsFor (c, settings_);
@@ -4825,7 +5047,7 @@ private:
                     const auto comments = mr::readVorbisComments (r.output);
                     auto has = [&] (const char* c) { return std::find (comments.begin(), comments.end(), juce::String::fromUTF8 (c).toStdString()) != comments.end(); };
                     expect (has ("LOOPSTART=96000") && has ("LOOPLENGTH=384000"), "Ogg carries LOOPSTART and LOOPLENGTH");
-                    expect (has ("TITLE=내보내기 시험"), "Ogg carries the title");
+                    expect (has ("TITLE=내보내기 테스트"), "Ogg carries the title");
                     expect (mr::readAudioFile (r.output).samples == 480000, "the loop file ends at the loop end");
                     ExportSettings s;
                     s.type = mr::mp3EncoderAvailable() ? mr::AudioFileType::mp3 : mr::AudioFileType::flac;
@@ -4857,7 +5079,7 @@ private:
                     expect (! dir_.getChildFile ("stopped_stems").exists(), "a stopped export removes its unfinished stems");
                     if (mr::media::videoSupported())
                     {
-                        // 곡을 영상에 입힌다 (영상 0초에 곡의 0.5초, 영상의 원래 소리를 섞는다)
+                        // 곡을 영상에 입힙니다. 영상 0초에 곡의 0.5초를 맞추고 영상의 원래 소리를 섞습니다.
                         mr::media::TestPattern pattern;
                         pattern.rate = { 25, 1 };
                         pattern.frames = 125;
@@ -4875,7 +5097,7 @@ private:
                         begin (*videoSong_, s);
                         break;
                     }
-                    stage_ = 5;   // 다음 결과는 플러그인 곡
+                    stage_ = 5;   // 다음 결과는 플러그인 곡입니다.
                     afterVideo();
                     return;
                 }
@@ -4897,7 +5119,11 @@ private:
             }
         }
 
-        // 영상 다음: 플러그인 곡을 내보내거나 (플러그인이 없으면) 굳히기
+        /**
+         * 영상 다음 단계를 시작합니다.
+         *
+         * 플러그인 곡을 내보내고 플러그인이 없으면 바운스를 시작합니다.
+         */
         void afterVideo()
         {
             if (plugin_ == juce::File())
@@ -4918,7 +5144,11 @@ private:
             begin (*pluginSong_, s);
         }
 
-        // 영상에 입힌 내보내기가 엔진으로 입힌 것과 같은지: 영상 샘플은 원본 그대로, 디코딩한 소리는 샘플까지 같다
+        /**
+         * 영상에 입힌 내보내기가 엔진으로 입힌 결과와 같은지 확인합니다.
+         *
+         * 영상 샘플은 원본 그대로이고 디코딩한 소리는 샘플까지 같아야 합니다.
+         */
         void checkVideo (const ExportResult& r)
         {
             expect (r.ok, "the scored video is exported: " + r.error);
@@ -4930,7 +5160,7 @@ private:
             std::string error;
             const auto a = mr::media::videoSampleDigests (source, error), b = mr::media::videoSampleDigests (r.output.getFullPathName().toStdString(), error);
             expect (a && b && a->size() == 125 && *a == *b, "the picture is copied without re-encoding");
-            // 엔진으로 같은 곡을 같은 영상에 입힌다
+            // 엔진으로 같은 곡을 같은 영상에 입힙니다.
             const auto engineFile = dir_.getChildFile ("engine_scored.mp4");
             auto o = renderOptionsFor (*videoSong_, settings_);
             o.onAudio = [&] (const juce::AudioBuffer<float>& audio, double sampleRate)
@@ -4957,7 +5187,11 @@ private:
                     "the scored video's sound is sample for sample the engine's");
         }
 
-        // 트랙을 오디오로 굳히기의 뒤 스레드 작업 (플러그인 곡이면 플러그인 악기 트랙)
+        /**
+         * 트랙 바운스의 백그라운드 스레드 작업을 시작합니다.
+         *
+         * 플러그인 곡이면 플러그인 악기 트랙을 바운스합니다.
+         */
         void beginBounce (const mr::Composition& c, size_t track)
         {
             bounced_ = c;
@@ -4971,7 +5205,7 @@ private:
             const auto o = *bounceOutcome_;
             expect (o.ok && ! o.result.silent && o.result.file.existsAsFile(), "the bounce job writes a file: " + o.error);
             expect (o.result.startBeat == 0.0 && o.result.lengthSeconds > 4.0, "the bounce starts at the first bar");
-            // 엔진에서 같은 굳히기를 하면 같은 바이트
+            // 엔진에서 같은 바운스를 하면 바이트가 같아야 합니다.
             const auto again = dir_.getChildFile ("bounce-engine.wav");
             try
             {

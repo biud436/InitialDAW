@@ -99,7 +99,7 @@ void MidiLearn::setLearning (bool on)
 void MidiLearn::arm (const LearnTarget& target)
 {
     armed_ = target;
-    status (describe (target) + u8 (": 묶을 컨트롤러를 움직입니다."));
+    status (describe (target) + u8 (": 연결할 컨트롤러를 움직입니다."));
     if (onChanged)
         onChanged();
 }
@@ -177,12 +177,12 @@ bool MidiLearn::handle (const juce::MidiMessage& m)
     const int channel = m.getChannel(), cc = m.getControllerNumber(), value = m.getControllerValue();
     if (learning_ && armed_)
     {
-        // 같은 컨트롤러나 같은 자리의 앞 묶음은 지운다
+        // 같은 컨트롤러나 같은 대상의 이전 연결은 삭제합니다.
         bindings_.erase (std::remove_if (bindings_.begin(), bindings_.end(), [&] (const LearnBinding& b)
                                          { return (b.midiChannel == channel && b.controller == cc) || b.target == *armed_; }),
                          bindings_.end());
         bindings_.push_back ({ channel, cc, *armed_ });
-        status ("CC " + juce::String (cc) + u8 (" (채널 ") + juce::String (channel) + u8 (") 을 ") + describe (*armed_) + u8 ("에 묶었습니다."));
+        status ("CC " + juce::String (cc) + u8 (" (채널 ") + juce::String (channel) + u8 (")을 ") + describe (*armed_) + u8 ("에 연결했습니다."));
         armed_.reset();
         if (onChanged)
             onChanged();
@@ -207,7 +207,7 @@ void MidiLearn::move (const LearnTarget& t, int value, int previous)
         return;
     const double now = juce::Time::getMillisecondCounterHiRes();
     const double x = value / 127.0;
-    // 단추: 64 를 넘어 오를 때 한 번 누른다
+    // 버튼은 값이 64를 넘어 오를 때 한 번 누릅니다.
     auto press = [&] (juce::Button* b)
     {
         if (b != nullptr && value >= 64 && previous < 64 && b->onClick)
@@ -225,7 +225,7 @@ void MidiLearn::move (const LearnTarget& t, int value, int previous)
         startTimer (100);
         return gestures_.back();
     };
-    // 슬라이더는 손으로 끄는 것처럼: 처음 값에서 끌기를 시작하고 값을 바꾼다
+    // 슬라이더는 손으로 드래그할 때처럼 처음 값에서 드래그를 시작하고 값을 변경합니다.
     auto slide = [&] (juce::Slider* s, double v)
     {
         if (s == nullptr || ! s->isEnabled())
@@ -270,7 +270,7 @@ void MidiLearn::move (const LearnTarget& t, int value, int previous)
             const auto* info = mr::findEffectParameter (effects[(size_t) t.effect].type, t.key);
             if (info == nullptr)
                 break;
-            // 값: 주파수와 시간은 로그로, 켜기와 끄기는 반에서, 선택지는 가까운 것
+            // 주파수와 시간은 로그 눈금으로, 켜기와 끄기는 가운데 값을 기준으로, 선택지는 가장 가까운 항목으로 변환합니다.
             double v = info->minimum + (info->maximum - info->minimum) * x;
             if (info->logarithmic && info->minimum > 0.0)
                 v = info->minimum * std::pow (info->maximum / info->minimum, x);

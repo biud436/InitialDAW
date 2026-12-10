@@ -33,7 +33,7 @@ void MidiInputs::setDisabledIdentifiers (const juce::StringArray& ids)
 void MidiInputs::refreshDevices()
 {
     devices_ = juce::MidiInput::getAvailableDevices();
-    // 없어졌거나 끈 장치는 닫는다
+    // 없어졌거나 끈 장치는 닫습니다.
     open_.erase (std::remove_if (open_.begin(), open_.end(), [this] (const std::unique_ptr<juce::MidiInput>& in)
     {
         const auto id = in->getIdentifier();
@@ -45,7 +45,7 @@ void MidiInputs::refreshDevices()
         in->stop();
         return true;
     }), open_.end());
-    // 켠 장치 가운데 아직 열지 않은 것을 연다
+    // 켠 장치 가운데 아직 열지 않은 장치를 엽니다.
     for (const auto& d : devices_)
     {
         if (! isEnabled (d.identifier))
@@ -68,7 +68,7 @@ void MidiInputs::handleIncomingMidiMessage (juce::MidiInput*, const juce::MidiMe
     if (! (message.isNoteOnOrOff() || message.isController() || message.isPitchWheel() || message.isChannelPressure() || message.isAftertouch()))
         return;
     Event e { message, positionSource ? positionSource() : 0 };
-    const auto scope = fifo_.write (1);   // 가득 차면 버린다
+    const auto scope = fifo_.write (1);   // FIFO가 가득 차면 메시지를 버립니다.
     if (scope.blockSize1 > 0)
         events_[(size_t) scope.startIndex1] = std::move (e);
     else if (scope.blockSize2 > 0)

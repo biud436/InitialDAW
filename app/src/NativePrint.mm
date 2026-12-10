@@ -14,7 +14,7 @@ bool printPdfFile (const juce::File& pdf, juce::String& error)
         PDFDocument* document = [[[PDFDocument alloc] initWithURL:url] autorelease];
         if (document == nil || [document pageCount] == 0)
         {
-            error = juce::String::fromUTF8 ("인쇄할 악보 PDF 를 열 수 없습니다: ") + pdf.getFullPathName();
+            error = juce::String::fromUTF8 ("인쇄할 악보 PDF를 열 수 없습니다: ") + pdf.getFullPathName();
             return false;
         }
         NSPrintInfo* info = [[[NSPrintInfo sharedPrintInfo] copy] autorelease];
@@ -25,7 +25,7 @@ bool printPdfFile (const juce::File& pdf, juce::String& error)
         NSPrintOperation* operation = [document printOperationForPrintInfo:info scalingMode:kPDFPrintPageScaleToFit autoRotate:YES];
         if (operation == nil)
         {
-            error = juce::String::fromUTF8 ("인쇄를 준비하지 못했습니다.");
+            error = juce::String::fromUTF8 ("인쇄 준비 실패");
             return false;
         }
         [operation setShowsPrintPanel:YES];

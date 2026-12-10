@@ -10,7 +10,12 @@ namespace faderlaw
 {
 namespace
 {
-// (dB, 위치) 점들 사이를 직선으로 잇는다. 0 dB 이 4분의 3 높이, -60 dB 아래는 좁다.
+/**
+ * 페이더 눈금을 결정하는 (dB, 위치) 쌍
+ *
+ * 쌍 사이는 직선으로 보간합니다.
+ * 0 dB는 4분의 3 높이이고 -60 dB 아래는 간격이 좁습니다.
+ */
 constexpr double points[][2] = { { -120.0, 0.0 }, { -60.0, 0.05 }, { -40.0, 0.17 }, { -30.0, 0.26 }, { -20.0, 0.38 }, { -10.0, 0.55 },
                                  { -5.0, 0.65 }, { 0.0, 0.75 }, { 6.0, 0.86 }, { 12.0, 0.93 }, { 24.0, 1.0 } };
 constexpr int count = (int) (sizeof (points) / sizeof (points[0]));
@@ -76,7 +81,7 @@ juce::String presetName (const std::string& id)
         { "vocal-polish", "보컬 다듬기" }, { "low-cleanup", "저음 정리" }, { "bright", "밝게" }, { "telephone", "전화 소리" },
         { "vocal-level", "보컬 고르게" }, { "drum-glue", "드럼 묶기 (병렬)" }, { "bass-firm", "베이스 단단하게" }, { "gentle-bus", "부드러운 버스" },
         { "small-room", "작은 방" }, { "plate", "플레이트" }, { "large-hall", "큰 홀" }, { "send-hall", "버스용 홀 (잔향만)" },
-        { "slapback", "슬랩백" }, { "dotted-eighth", "점8분음표 메아리" }, { "ping-pong-eighth", "8분음표 핑퐁" },
+        { "slapback", "슬랩백" }, { "dotted-eighth", "점8분음표 딜레이" }, { "ping-pong-eighth", "8분음표 핑퐁" },
         { "warm-saturation", "따뜻한 포화" }, { "hard-drive", "거친 드라이브" }, { "mono", "모노" }, { "wide", "넓게" },
         { "master-ceiling", "마스터 -1 dBTP" }, { "lo-fi", "로파이" }, { "rumble-cut", "저역 울림 자르기" },
         { "quarter-pump", "4분음표 펌핑" }, { "eighth-pump", "8분음표 펌핑" }, { "wide-chorus", "넓은 코러스" }, { "doubling", "얕은 더블링" },
@@ -101,7 +106,7 @@ juce::String parameterLabel (const std::string& type, const std::string& key)
         { "reverb.mix", "잔향 비율" }, { "reverb.decaySeconds", "잔향 시간" }, { "reverb.preDelayMs", "프리딜레이" },
         { "reverb.roomSize", "방 크기" }, { "reverb.damping", "고역 감쇠" }, { "reverb.width", "스테레오 폭" },
         { "reverb.lowCutHz", "잔향 저역 차단" }, { "reverb.highCutHz", "잔향 고역 차단" }, { "reverb.dryDb", "원음 레벨" },
-        { "reverb.wetDb", "잔향 레벨" }, { "reverb.seed", "잡음 씨앗" },
+        { "reverb.wetDb", "잔향 레벨" }, { "reverb.seed", "노이즈 시드" },
         { "delay.timeMs", "지연 시간" }, { "delay.timeBeats", "지연 박" }, { "delay.feedback", "피드백" }, { "delay.mix", "지연음 비율" },
         { "delay.pingPong", "핑퐁" },
         { "delay.lowCutHz", "피드백 저역 차단" }, { "delay.highCutHz", "피드백 고역 차단" },
@@ -134,7 +139,7 @@ juce::String parameterLabel (const std::string& type, const std::string& key)
         { "deesser.frequencyHz", "나눔 주파수" }, { "deesser.thresholdDb", "스레숄드" }, { "deesser.rangeDb", "최대 감소" },
         { "pitch.semitones", "반음" }, { "pitch.cents", "센트" }, { "pitch.mix", "효과음 비율" }, { "pitch.formant", "포먼트 지키기" },
         { "band.freqHz", "주파수" }, { "band.gainDb", "게인" }, { "band.q", "Q" },
-        { "synth.detune", "디튠 폭" }, { "synth.noise", "잡음" }, { "synth.filter", "켜기" }, { "synth.cutoffHz", "컷오프" },
+        { "synth.detune", "디튠 폭" }, { "synth.noise", "노이즈" }, { "synth.filter", "켜기" }, { "synth.cutoffHz", "컷오프" },
         { "synth.resonance", "레조넌스" }, { "synth.filterEnvHz", "엔벨로프 양" }, { "synth.filterEnvDecay", "엔벨로프 감쇠" },
         { "synth.filterVelHz", "벨로시티" }, { "synth.keytrack", "키 추적" }, { "synth.attack", "어택" }, { "synth.decay", "디케이" },
         { "synth.sustain", "서스테인" }, { "synth.release", "릴리스" }, { "synth.vibratoRate", "빠르기" }, { "synth.vibratoCents", "깊이" },
@@ -152,71 +157,71 @@ juce::String parameterLabel (const std::string& type, const std::string& key)
 juce::String parameterTooltip (const std::string& type, const std::string& key)
 {
     static const std::map<std::string, const char*> tips {
-        { "compressor.mix", "압축한 소리와 원래 소리를 섞는 비율입니다. 100% 면 압축한 소리만 냅니다." },
+        { "compressor.mix", "압축한 소리와 원래 소리를 섞는 비율입니다. 100%면 압축한 소리만 냅니다." },
         { "compressor.kneeDb", "스레숄드 앞뒤로 이 폭 안에서 압축이 서서히 걸립니다." },
-        { "reverb.mix", "원음 레벨과 잔향 레벨을 따로 정하지 않으면 원음은 (100% - 비율), 잔향은 비율만큼 냅니다." },
+        { "reverb.mix", "원음 레벨과 잔향 레벨을 따로 설정하지 않으면 원음은 100%에서 비율을 뺀 만큼, 잔향은 비율만큼 냅니다." },
         { "reverb.decaySeconds", "잔향이 60 dB 줄어드는 시간(RT60)입니다." },
         { "reverb.damping", "높은 대역의 잔향을 더 빨리 줄입니다." },
-        { "reverb.dryDb", "켜면 잔향 비율 대신 이 값으로 원음의 크기를 정합니다." },
-        { "reverb.wetDb", "켜면 잔향 비율 대신 이 값으로 잔향의 크기를 정합니다." },
-        { "delay.pingPong", "메아리가 왼쪽과 오른쪽을 번갈아 오갑니다." },
-        { "delay.feedback", "메아리가 다시 지연선으로 돌아가는 비율입니다." },
-        { "limiter.lookaheadMs", "미리 보기의 두 배만큼 지연이 생깁니다. 트랙에서 바꾸면 재생을 다시 준비합니다." },
-        { "limiter.truePeak", "샘플 사이의 봉우리까지 보고 줄입니다." },
-        { "stereo.pan", "밸런스와 달리 한쪽 채널을 끄지 않고 소리의 위치를 옮깁니다." },
+        { "reverb.dryDb", "켜면 잔향 비율 대신 이 값으로 원음의 크기를 결정합니다." },
+        { "reverb.wetDb", "켜면 잔향 비율 대신 이 값으로 잔향의 크기를 결정합니다." },
+        { "delay.pingPong", "딜레이의 반복음이 왼쪽과 오른쪽을 번갈아 오갑니다." },
+        { "delay.feedback", "반복음이 다시 지연선으로 돌아가는 비율입니다." },
+        { "limiter.lookaheadMs", "미리 보기의 두 배만큼 레이턴시가 생깁니다. 트랙에서 변경하면 재생을 다시 준비합니다." },
+        { "limiter.truePeak", "샘플 사이의 피크까지 계산해 줄입니다." },
+        { "stereo.pan", "밸런스와 달리 한쪽 채널을 끄지 않고 소리의 위치를 이동합니다." },
         { "eq.lowCutHz", "켜면 이 주파수 아래를 깎습니다." },
         { "eq.highCutHz", "켜면 이 주파수 위를 깎습니다." },
-        { "delay.timeBeats", "켜면 지연 시간 대신 박 수로 정합니다. 템포가 바뀌면 길이도 따라 바뀝니다." },
+        { "delay.timeBeats", "켜면 지연 시간 대신 박 수로 설정합니다. 템포가 바뀌면 길이도 따라 바뀝니다." },
         { "filter.cutoffHz", "대역 통과와 노치에서는 가운데 주파수입니다." },
-        { "filter.resonance", "0% 면 차단 주파수에서 -3 dB 이고, 100% 면 Q 10 으로 봉우리가 +20 dB 입니다." },
+        { "filter.resonance", "0%면 차단 주파수에서 -3 dB이고 100%면 Q 10으로 피크가 +20 dB입니다." },
         { "ducker.rateBeats", "이 박 수마다 소리를 깊이만큼 눌렀다가 되돌립니다. 키 트랙이 필요 없습니다." },
-        { "ducker.releaseBeats", "유지가 끝난 뒤 0 dB 로 돌아오는 데 걸리는 박 수입니다." },
-        { "ducker.curve", "1 이면 dB 로 곧게 돌아옵니다. 클수록 처음에 빨리 돌아오고, 작을수록 오래 눌러 둡니다." },
-        { "ducker.offsetBeats", "누르기 시작하는 박입니다. 0.5 면 엇박에서 누릅니다." },
+        { "ducker.releaseBeats", "유지가 끝난 뒤 0 dB로 돌아오는 데 걸리는 박 수입니다." },
+        { "ducker.curve", "1이면 dB 눈금에서 곧게 돌아옵니다. 클수록 처음에 빨리 돌아오고 작을수록 오래 눌러 둡니다." },
+        { "ducker.offsetBeats", "누르기 시작하는 박입니다. 0.5면 엇박에서 누릅니다." },
         { "chorus.rateBeats", "켜면 빠르기 대신 이 박 수를 한 주기로 흔듭니다. 템포가 바뀌면 따라 바뀝니다." },
         { "flanger.rateBeats", "켜면 빠르기 대신 이 박 수를 한 주기로 흔듭니다. 템포가 바뀌면 따라 바뀝니다." },
         { "phaser.rateBeats", "켜면 빠르기 대신 이 박 수를 한 주기로 흔듭니다. 템포가 바뀌면 따라 바뀝니다." },
-        { "tremolo.rateBeats", "켜면 빠르기 대신 이 박 수를 한 주기로 흔듭니다. 0.25 면 16분음표마다입니다." },
+        { "tremolo.rateBeats", "켜면 빠르기 대신 이 박 수를 한 주기로 흔듭니다. 0.25면 16분음표마다입니다." },
         { "chorus.depthMs", "지연 시간이 지연에서 지연 + 깊이 사이를 오갑니다." },
         { "flanger.depthMs", "지연 시간이 지연에서 지연 + 깊이 사이를 오갑니다." },
-        { "chorus.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0 이면 모노로 흔들립니다." },
-        { "flanger.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0 이면 모노로 흔들립니다." },
-        { "phaser.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0 이면 모노로 흔들립니다." },
-        { "tremolo.phaseDeg", "180 이면 왼쪽과 오른쪽이 번갈아 커지는 오토팬이 됩니다." },
+        { "chorus.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0이면 모노로 흔들립니다." },
+        { "flanger.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0이면 모노로 흔들립니다." },
+        { "phaser.phaseDeg", "오른쪽 채널의 흔들림이 이만큼 앞섭니다. 0이면 모노로 흔들립니다." },
+        { "tremolo.phaseDeg", "180이면 왼쪽과 오른쪽이 번갈아 커지는 오토팬이 됩니다." },
         { "flanger.feedback", "음수면 지연음을 뒤집어 돌려 빈 소리가 납니다." },
-        { "phaser.lowHz", "흔들림이 지나는 가장 낮은 꺾임 주파수입니다. 2단이면 이 주파수가 지워집니다." },
-        { "gate.thresholdDb", "소리가 이 위로 올라오면 열고, 3 dB 아래로 내려가 유지 시간이 지나면 닫습니다." },
-        { "gate.rangeDb", "닫혔을 때 줄이는 만큼입니다. -96 dB 면 소리를 끕니다." },
+        { "phaser.lowHz", "흔들림이 지나는 가장 낮은 꺾임 주파수입니다. 2단이면 이 주파수가 상쇄됩니다." },
+        { "gate.thresholdDb", "소리가 이 위로 올라오면 열고 3 dB 아래로 내려가 유지 시간이 지나면 닫습니다." },
+        { "gate.rangeDb", "닫혔을 때 줄이는 만큼입니다. -96 dB면 소리를 끕니다." },
         { "multiband.lowHz", "낮은 대역과 가운데 대역을 나누는 주파수입니다." },
         { "multiband.highHz", "가운데 대역과 높은 대역을 나누는 주파수입니다. 낮은 나눔 주파수의 두 배 위여야 합니다." },
-        { "multiband.lowRatio", "1 이면 이 대역을 누르지 않습니다." },
-        { "transient.attackDb", "소리가 차오르는 첫 몇 ms 를 키우거나 줄입니다." },
+        { "multiband.lowRatio", "1이면 이 대역을 누르지 않습니다." },
+        { "transient.attackDb", "소리가 차오르는 첫 몇 ms를 키우거나 줄입니다." },
         { "transient.sustainDb", "어택 뒤 잦아드는 울림을 키우거나 줄입니다." },
-        { "deesser.frequencyHz", "이 위의 대역(치찰음)만 줄입니다." },
+        { "deesser.frequencyHz", "이 주파수 위의 치찰음 대역만 줄입니다." },
         { "deesser.rangeDb", "치찰음 대역을 가장 많이 줄이는 만큼입니다." },
-        { "synth.detune", "여러 오실레이터가 서로 어긋난 정도를 늘이거나 줄입니다. 100% 가 프리셋 그대로입니다." },
-        { "synth.filterEnvHz", "음이 시작할 때 컷오프를 이만큼 올렸다가 엔벨로프 감쇠 시간에 걸쳐 내립니다." },
+        { "synth.detune", "여러 오실레이터가 서로 어긋난 정도를 늘이거나 줄입니다. 100%가 프리셋 그대로입니다." },
+        { "synth.filterEnvHz", "음표가 시작할 때 컷오프를 이만큼 올렸다가 엔벨로프 감쇠 시간에 걸쳐 내립니다." },
         { "synth.filterVelHz", "세게 칠수록 컷오프를 이만큼까지 더 엽니다." },
-        { "synth.keytrack", "높은 음일수록 컷오프를 엽니다. 100% 면 음높이를 그대로 따릅니다." },
-        { "synth.drive", "필터 뒤의 포화입니다. 0 이면 끕니다." },
-        { "synth.velocityCurve", "세기에 따른 크기의 곡선입니다. 1 이면 직선이고, 클수록 여린 음이 더 작아집니다." },
+        { "synth.keytrack", "높은 음표일수록 컷오프를 엽니다. 100%면 음높이를 그대로 따릅니다." },
+        { "synth.drive", "필터 뒤의 포화입니다. 0이면 끕니다." },
+        { "synth.velocityCurve", "벨로시티에 따른 음량의 곡선입니다. 1이면 직선이고 클수록 벨로시티가 낮은 음표가 더 작아집니다." },
         { "synth.spread", "음높이에 따라 소리를 좌우로 벌립니다." },
         { "synth.decayLow", "가장 낮은 건반(A0)의 소리가 60 dB 줄어드는 시간입니다." },
         { "synth.decayHigh", "가장 높은 건반(C8)의 소리가 60 dB 줄어드는 시간입니다." },
-        { "synth.vibratoDelay", "음이 시작하고 이만큼 지난 뒤에 비브라토가 들어옵니다." },
-        { "synth.filterMode", "저역 통과는 컷오프 위를, 고역 통과는 컷오프 아래를 깎고, 대역 통과는 컷오프 둘레만 남깁니다. CC74 가 컷오프를 옮깁니다." },
+        { "synth.vibratoDelay", "음표가 시작하고 이만큼 지난 뒤에 비브라토가 시작됩니다." },
+        { "synth.filterMode", "저역 통과는 컷오프 위를 깎고 고역 통과는 컷오프 아래를 깎습니다. 대역 통과는 컷오프 주변만 남깁니다. CC74는 컷오프를 이동합니다." },
         { "synth.bendRange", "피치 벤드를 끝까지 올리거나 내렸을 때 움직이는 반음 수입니다." },
-        { "synth.pitchEnv", "음이 시작할 때 이 반음만큼 높게 시작해 제 높이로 내려앉습니다. 음수면 아래에서 올라옵니다." },
-        { "synth.pitchEnvDecay", "피치 엔벨로프가 1% 로 줄어드는 시간입니다." },
-        { "synth.mono", "한 번에 한 음만 냅니다. 누르고 있는 음에 겹친 음은 글라이드로 미끄러지고, 띄어 친 음은 앞 음을 끊습니다." },
-        { "synth.glide", "모노에서 겹친 음으로 미끄러지는 시간입니다. 0 이면 바로 바뀝니다." },
-        { "synth.tune", "모든 북의 음높이를 이 반음만큼 옮깁니다. 클럽 키트의 킥은 0 에서 A1(55 Hz)입니다." },
+        { "synth.pitchEnv", "음표가 시작할 때 이 반음 수만큼 높게 시작해 제 높이로 내려앉습니다. 음수면 아래에서 올라옵니다." },
+        { "synth.pitchEnvDecay", "피치 엔벨로프가 1%로 줄어드는 시간입니다." },
+        { "synth.mono", "한 번에 음표 하나만 소리 냅니다. 누르고 있는 음표에 겹친 음표는 글라이드로 미끄러지고 띄어 친 음표는 앞 음표를 끊습니다." },
+        { "synth.glide", "모노에서 겹친 음표로 미끄러지는 시간입니다. 0이면 바로 바뀝니다." },
+        { "synth.tune", "모든 북의 음높이를 이 반음 수만큼 올리거나 내립니다. 클럽 키트의 킥은 0에서 A1(55 Hz)입니다." },
         { "synth.unison", "유니즌 층을 이 수의 톱니파로 펼칩니다." },
-        { "synth.unisonDetune", "유니즌 톱니파들이 어긋나는 정도입니다. 곡선을 따라 50% 에서 가장 바깥이 약 19 센트, 70% 에서 약 38 센트입니다." },
+        { "synth.unisonDetune", "유니즌 톱니파들이 어긋나는 정도입니다. 곡선을 따라 50%에서 가장 바깥이 약 19 센트, 70%에서 약 38 센트입니다." },
         { "synth.unisonMix", "가운데 톱니파와 곁 톱니파의 크기 비율입니다. 클수록 곁이 커져 두터워집니다." },
         { "synth.unisonWidth", "곁 톱니파를 좌우로 벌리는 폭입니다." },
-        { "synth.drift", "오실레이터마다 음높이가 느리게 흔들리는 폭입니다 (센트)." },
-        { "synth.pitchHighpass", "유니즌 층을 음높이에 이 비율을 곱한 주파수에서 고역 통과로 거릅니다. 0 이면 끕니다." },
+        { "synth.drift", "오실레이터마다 음높이가 느리게 흔들리는 폭이고 단위는 센트입니다." },
+        { "synth.pitchHighpass", "유니즌 층을 음높이에 이 비율을 곱한 주파수에서 고역 통과로 거릅니다. 0이면 끕니다." },
     };
     const auto it = tips.find (type + "." + key);
     return it != tips.end() ? u8 (it->second) : juce::String();
@@ -358,10 +363,10 @@ double roundParameter (const mr::EffectParameter& p, double v)
     else if (u == "dB/oct" || u == "degrees" || u == "stages" || u == "voices" || p.toggle)
         r = std::round (v);
     else if (u == "beats")
-        r = step (v, 1.0 / 192.0);   // 64분음표와 셋잇단이 모두 맞는다
+        r = step (v, 1.0 / 192.0);   // 64분음표와 셋잇단이 모두 격자에 맞습니다.
     else if (u.empty())
         r = step (v, 0.01);
-    // 반올림한 값의 이진 오차를 줄인다 (저장 형식이 가장 짧은 표기를 쓴다)
+    // 반올림한 값의 이진 오차를 줄여 저장 형식이 가장 짧은 표기를 사용하게 합니다.
     r = std::stod (juce::String (r, 6).toStdString());
     return juce::jlimit (p.minimum, p.maximum, r);
 }

@@ -19,7 +19,11 @@ const char* const noteNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#
 juce::String noteName (int pitch) { return juce::String (noteNames[pitch % 12]) + juce::String (pitch / 12 - 1); }
 bool isBlack (int pitch) { const int k = pitch % 12; return k == 1 || k == 3 || k == 6 || k == 8 || k == 10; }
 
-// 트랙 사이에서 함께 쓰는 클립보드 (붙이면 고른 트랙에 들어간다)
+/**
+ * 트랙 사이에서 함께 사용하는 클립보드를 반환합니다.
+ *
+ * 붙여넣으면 선택한 트랙에 들어갑니다.
+ */
 std::vector<mr::Note>& clipboard()
 {
     static std::vector<mr::Note> notes;
@@ -34,7 +38,9 @@ struct GridChoice
 const GridChoice gridChoices[] = { { "4분음표", 1.0 }, { "8분음표", 0.5 }, { "16분음표", 0.25 }, { "32분음표", 0.125 },
                                    { "8분음표 셋잇단", 1.0 / 3.0 }, { "16분음표 셋잇단", 1.0 / 6.0 } };
 
-// 곡선 추가 메뉴에 올리는 컨트롤러와 처음 값
+/**
+ * 오토메이션 추가 메뉴에 올리는 컨트롤러와 처음 값
+ */
 constexpr int laneItemVelocity = 1;
 constexpr int laneItemAdd = 2;
 constexpr int laneItemBase = 1000;
@@ -55,7 +61,7 @@ PianoRollPanel::PianoRollPanel (Project& project, TimelineState& timeline) : pro
     for (int i = 0; i < (int) std::size (gridChoices); ++i)
         gridBox_.addItem (juce::String::fromUTF8 (gridChoices[i].label), i + 1);
     gridBox_.setSelectedId (3, juce::dontSendNotification);
-    gridBox_.setTooltip (juce::String::fromUTF8 ("음표를 놓고 옮기는 격자입니다. ⌘ 를 누르고 끌면 격자를 무시합니다."));
+    gridBox_.setTooltip (juce::String::fromUTF8 ("음표를 놓고 이동하는 격자입니다. ⌘를 누르고 드래그하면 격자를 무시합니다."));
     gridBox_.setWantsKeyboardFocus (false);
     gridBox_.onChange = [this]
     {
@@ -66,12 +72,12 @@ PianoRollPanel::PianoRollPanel (Project& project, TimelineState& timeline) : pro
     addChildComponent (gridBox_);
     drumButton_.setButtonText (juce::String::fromUTF8 ("드럼 보기"));
     drumButton_.setClickingTogglesState (true);
-    drumButton_.setTooltip (juce::String::fromUTF8 ("이름 있는 건반만 줄로 보이고 빈 칸을 누르면 그 칸에 칩니다. 끄면 피아노 건반 전체가 보입니다."));
+    drumButton_.setTooltip (juce::String::fromUTF8 ("이름 있는 건반만 줄로 표시하고 빈 칸을 누르면 그 칸에 음표를 추가합니다. 끄면 피아노 건반 전체를 표시합니다."));
     drumButton_.setWantsKeyboardFocus (false);
     drumButton_.onClick = [this] { setDrumView (drumButton_.getToggleState()); };
     addChildComponent (drumButton_);
     companionButton_.setButtonText (juce::String::fromUTF8 ("다른 트랙..."));
-    companionButton_.setTooltip (juce::String::fromUTF8 ("다른 트랙의 음을 흐리게 함께 보거나, 함께 고르고 옮기고 다듬습니다."));
+    companionButton_.setTooltip (juce::String::fromUTF8 ("다른 트랙의 음표를 흐리게 함께 표시합니다. 함께 편집하는 트랙에는 선택, 이동, 다듬기를 함께 적용합니다."));
     companionButton_.setWantsKeyboardFocus (false);
     companionButton_.onClick = [this] { companionMenu().showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&companionButton_)); };
     addChildComponent (companionButton_);
@@ -82,7 +88,7 @@ PianoRollPanel::PianoRollPanel (Project& project, TimelineState& timeline) : pro
         const int id = laneBox_.getSelectedId();
         if (id == laneItemAdd)
         {
-            refreshLaneBox();   // 고르기 전의 칸으로 되돌려 둔다
+            refreshLaneBox();   // 선택하기 전의 레인으로 되돌려 둡니다.
             showAddCurveMenu();
             return;
         }
@@ -249,7 +255,7 @@ void PianoRollPanel::rebuildRows()
 
 void PianoRollPanel::scrollToUsedRows()
 {
-    // 음이 있는 줄들이 보이게: 다 들어가면 가운데에
+    // 음표가 있는 줄이 보이게 합니다. 모두 들어가면 가운데에 놓습니다.
     topPitch_ = 127.0;
     const int index = track();
     if (index < 0 || rows_.empty())
@@ -272,7 +278,7 @@ void PianoRollPanel::scrollToUsedRows()
         topPitch_ = std::min (127.0, hi + std::floor ((visible - used) * 0.5));
         return;
     }
-    // 다 들어가지 않으면 가장 많이 친 줄을 가운데에
+    // 모두 들어가지 않으면 가장 많이 친 줄을 가운데에 놓습니다.
     const auto busiest = std::max_element (count.begin(), count.end(), [] (const auto& a, const auto& b) { return a.second < b.second; })->first;
     topPitch_ = std::min (127.0, busiest + std::floor (visible * 0.5));
 }
@@ -302,7 +308,7 @@ void PianoRollPanel::refreshKeyNames()
 {
     const int index = track();
     keyNames_ = index >= 0 && keyNamesFor ? keyNamesFor ((size_t) index) : std::map<int, juce::String> {};
-    // 같은 이름의 건반이 여럿이면 음 이름을 붙여 가른다 ("탐 2 (B2)")
+    // 같은 이름의 건반이 여럿이면 음 이름을 붙여 구분합니다 ("탐 2 (B2)").
     std::map<juce::String, int> uses;
     for (const auto& [pitch, name] : keyNames_)
         ++uses[name];
@@ -342,7 +348,7 @@ void PianoRollPanel::centreOnTrack()
 void PianoRollPanel::refreshLaneBox()
 {
     laneBox_.clear (juce::dontSendNotification);
-    gridBox_.setVisible (track() >= 0 && gridArea().getHeight() > 150);   // 오디오 트랙은 음의 시작과 끝을 격자에 맞춘다
+    gridBox_.setVisible (track() >= 0 && gridArea().getHeight() > 150);   // 오디오 트랙은 오디오 음표의 시작과 끝을 격자에 맞춥니다.
     const int index = track();
     if (index < 0)
         return;
@@ -356,31 +362,31 @@ void PianoRollPanel::refreshLaneBox()
     }
     if (const auto* vca = vcaOf (project_.composition(), project_.composition().tracks[(size_t) index]))
     {
-        laneBox_.addItem (vcaTarget (*vca).label, laneItemBase + (int) laneItems_.size());   // 속한 VCA 의 게인
+        laneBox_.addItem (vcaTarget (*vca).label, laneItemBase + (int) laneItems_.size());   // 속한 VCA의 게인입니다.
         laneItems_.push_back ("vca");
     }
-    laneBox_.addItem (tempoTarget (project_.composition().tempo).label, laneItemBase + (int) laneItems_.size());   // 곡마다 늘 있다
+    laneBox_.addItem (tempoTarget (project_.composition().tempo).label, laneItemBase + (int) laneItems_.size());   // 템포는 곡마다 항상 있습니다.
     laneItems_.push_back ("tempo");
     laneBox_.addSeparator();
-    laneBox_.addItem (juce::String::fromUTF8 ("곡선 추가..."), laneItemAdd);
+    laneBox_.addItem (juce::String::fromUTF8 ("오토메이션 추가..."), laneItemAdd);
     auto found = std::find (laneItems_.begin(), laneItems_.end(), laneKey_);
     if (! laneKey_.empty() && found == laneItems_.end())
         laneKey_.clear();
     if (laneKey_.empty() && audioTrack() && laneItems_.size() > 1)
-        laneKey_ = laneItems_.front();   // 오디오 트랙에는 벨로시티가 없다 (곡선이 있으면 처음 것)
+        laneKey_ = laneItems_.front();   // 오디오 트랙에는 벨로시티가 없으므로 오토메이션이 있으면 처음 오토메이션을 표시합니다.
     found = std::find (laneItems_.begin(), laneItems_.end(), laneKey_);
     if (found != laneItems_.end())
         laneBox_.setSelectedId (laneItemBase + (int) (found - laneItems_.begin()), juce::dontSendNotification);
     else if (! audioTrack())
         laneBox_.setSelectedId (laneItemVelocity, juce::dontSendNotification);
     else
-        laneBox_.setText (juce::String::fromUTF8 ("곡선 없음"), juce::dontSendNotification);
+        laneBox_.setText (juce::String::fromUTF8 ("오토메이션 없음"), juce::dontSendNotification);
 }
 
 void PianoRollPanel::showLane (const std::string& key)
 {
     laneKey_ = key;
-    refreshLaneBox();   // 곡선이 없으면 벨로시티로
+    refreshLaneBox();   // 오토메이션이 없으면 벨로시티를 표시합니다.
     repaint();
 }
 
@@ -395,7 +401,7 @@ bool PianoRollPanel::addLane (const std::string& key)
         return false;
     mr::AutomationLane lane;
     lane.points.push_back ({ 0.0, target->defaultValue, mr::CurveShape::linear });
-    if (! commitLane (key, lane, juce::String::fromUTF8 ("곡선 추가: ") + target->label))
+    if (! commitLane (key, lane, juce::String::fromUTF8 ("오토메이션 추가: ") + target->label))
         return false;
     laneKey_ = key;
     refreshLaneBox();
@@ -443,9 +449,9 @@ void PianoRollPanel::projectEdited (int editedTrack)
 {
     if (editedTrack < 0 || editedTrack == track())
     {
-        refreshKeyNames();   // 악기를 바꿨을 수 있다
+        refreshKeyNames();   // 악기가 변경되었을 수도 있습니다.
         if (! committing_ && project_.lastEditChangedNotes())
-            selection_.clear();   // 실행 취소와 다시 실행 뒤에는 번호가 다른 음을 가리킬 수 있다
+            selection_.clear();   // 실행 취소와 다시 실행 뒤에는 번호가 다른 음표를 가리키기도 합니다.
         refreshLaneBox();
     }
     if (! committing_ && project_.lastEditChangedNotes() && (editedTrack < 0 || others_.count ((size_t) editedTrack) > 0))
@@ -502,7 +508,7 @@ void PianoRollPanel::resized()
 juce::Rectangle<float> PianoRollPanel::noteRect (const mr::Note& n, const TimelineGeometry& geo) const
 {
     const float x0 = geo.x (n.startBeat);
-    if (drumView())   // 친 자리의 마름모가 드는 정사각형
+    if (drumView())   // 친 위치의 마름모가 들어가는 정사각형입니다.
     {
         const float side = keyHeight_ - 2.0f;
         return { x0 - side * 0.5f, pitchY (n.pitch) + 1.0f, side, side };
@@ -522,7 +528,7 @@ void PianoRollPanel::paint (juce::Graphics& g)
     {
         g.setColour (colours::textDim);
         g.setFont (uiFont (14.0f));
-        g.drawText (juce::String::fromUTF8 ("트랙을 고르면 음표가 여기에 나옵니다."), getLocalBounds(), juce::Justification::centred);
+        g.drawText (juce::String::fromUTF8 ("트랙을 선택하면 음표가 여기에 표시됩니다."), getLocalBounds(), juce::Justification::centred);
         return;
     }
     const TimelineGeometry geo (timeline_, leftWidth, grid.getRight());
@@ -537,11 +543,11 @@ void PianoRollPanel::paint (juce::Graphics& g)
             const float y = pitchY (p);
             if (y > (float) grid.getBottom())
                 break;
-            if (drumView())   // 줄마다 번갈아, 이름 없는 건반(쓰인 음)은 어둡게
+            if (drumView())   // 줄마다 번갈아 칠하고 이름 없는 건반(사용한 음)은 어둡게 칠합니다.
                 g.setColour (keyNames_.count (p) == 0 ? colours::laneA.darker (0.35f) : (v % 2 == 0 ? colours::laneB.brighter (0.06f) : colours::laneB));
             else if (keyNames_.empty())
                 g.setColour (isBlack (p) ? colours::laneA.darker (0.25f) : colours::laneB);
-            else   // 드럼과 타악기: 이름이 있는 건반만 밝게
+            else   // 드럼과 타악기는 이름이 있는 건반만 밝게 칠합니다.
                 g.setColour (keyNames_.count (p) > 0 ? colours::laneB.brighter (0.06f) : colours::laneA.darker (0.35f));
             g.fillRect (juce::Rectangle<float> ((float) grid.getX(), y, (float) grid.getWidth(), keyHeight_));
             if (drumView())
@@ -555,7 +561,7 @@ void PianoRollPanel::paint (juce::Graphics& g)
                 g.fillRect (juce::Rectangle<float> ((float) grid.getX(), y + keyHeight_ - 1.0f, (float) grid.getWidth(), 1.0f));
             }
         }
-        // 조의 음계에 든 줄을 밝게 (조 바꾸기 자리에서 바뀐다), 으뜸음 줄은 더 밝게
+        // 조의 스케일에 속한 줄을 밝게 칠하고 으뜸음 줄은 더 밝게 칠합니다. 조가 바뀌는 위치에서 칠하는 줄도 바뀝니다.
         if (! drumView() && (project_.composition().key || ! project_.composition().keyChanges.empty()))
         {
             std::vector<std::pair<double, mr::KeySignature>> spans;
@@ -587,7 +593,7 @@ void PianoRollPanel::paint (juce::Graphics& g)
                 }
             }
         }
-        // 마커 줄
+        // 마커 줄을 그립니다.
         for (const auto& m : project_.markers())
         {
             const float x = geo.x (m.beat);
@@ -597,7 +603,7 @@ void PianoRollPanel::paint (juce::Graphics& g)
                 g.fillRect (x, (float) grid.getY(), 1.0f, (float) grid.getHeight());
             }
         }
-        // 격자 칸이 박보다 잘고 충분히 넓을 때만 격자 줄을 더 그린다
+        // 격자 칸이 박보다 잘고 충분히 넓을 때만 격자 줄을 더 그립니다.
         const double gridPx = grid_ * geo.pixelsPerBeat;
         if (grid_ < 1.0 && gridPx >= 10.0)
         {
@@ -607,7 +613,7 @@ void PianoRollPanel::paint (juce::Graphics& g)
         }
         drawGrid (g, grid, geo, project_.meters());
         if (audioTrack())
-            paintAudioNotes (g, geo);   // 녹음의 음 덩어리
+            paintAudioNotes (g, geo);   // 오디오 음표를 그립니다.
         else
             paintNotes (g, geo);
         if (drag_ == Drag::band && ! band_.isEmpty())
@@ -635,14 +641,20 @@ void PianoRollPanel::paint (juce::Graphics& g)
     paintLane (g);
 }
 
-// 가사: 음표 안에 음절을 쓰고, 좁으면 글자를 줄이고, 그래도 넘치면 음표 바로 아래나 위의 빈자리에 쓴다.
-// 다른 음표나 앞에 쓴 가사와 겹치면 쓰지 않는다. 이어 부르는 "-" 는 음표 안의 가로선이다.
+/**
+ * 음표의 가사를 그립니다.
+ *
+ * 음절은 음표 안에 적고 좁으면 글자를 줄입니다.
+ * 그래도 넘치면 음표 바로 아래나 위의 빈자리에 적습니다.
+ * 다른 음표나 앞에 적은 가사와 겹치면 적지 않습니다.
+ * 이어 부르는 "-"는 음표 안의 가로선으로 그립니다.
+ */
 void PianoRollPanel::paintLyrics (juce::Graphics& g, const std::vector<ShownNote>& shown, const juce::Font& pitchFont)
 {
     const auto grid = gridArea().toFloat();
     const float largest = std::min (12.0f, keyHeight_ - 1.0f);
     constexpr float smallest = 8.0f;
-    std::vector<juce::Rectangle<float>> outside;   // 음표 밖에 쓴 가사
+    std::vector<juce::Rectangle<float>> outside;   // 음표 밖에 적은 가사의 영역입니다.
     for (const auto& s : shown)
     {
         if (s.lyric.empty())
@@ -653,7 +665,7 @@ void PianoRollPanel::paintLyrics (juce::Graphics& g, const std::vector<ShownNote
             const float x0 = r.getX() + std::min (4.0f, r.getWidth() * 0.3f);
             float x1 = std::max (x0 + 1.0f, std::min (r.getRight(), grid.getRight()) - std::min (3.0f, r.getWidth() * 0.2f));
             const float labelWidth = juce::GlyphArrangement::getStringWidth (pitchFont, s.label);
-            if (keyHeight_ >= 11.0f && x1 - x0 >= labelWidth + 24.0f)   // 넓으면 음 이름을 오른쪽 끝에
+            if (keyHeight_ >= 11.0f && x1 - x0 >= labelWidth + 24.0f)   // 넓으면 음 이름을 오른쪽 끝에 적습니다.
             {
                 g.setColour (juce::Colours::black.withAlpha (0.55f * s.alpha));
                 g.setFont (pitchFont);
@@ -720,7 +732,7 @@ void PianoRollPanel::paintNotes (juce::Graphics& g, const TimelineGeometry& geo)
     const auto pitchFont = uiFont (std::min (11.0f, keyHeight_ - 1.0f));
     std::vector<ShownNote> shown;
 
-    // labels 는 보이는 트랙만 (음 이름과 가사)
+    // 음 이름과 가사(labels)는 보이는 트랙에만 적습니다.
     auto drawNote = [&] (mr::Note n, bool selected, float alpha, juce::Colour colour, bool labels)
     {
         if (n.startBeat > viewEnd || n.startBeat + n.durationBeat < geo.startBeat)
@@ -735,7 +747,7 @@ void PianoRollPanel::paintNotes (juce::Graphics& g, const TimelineGeometry& geo)
             fill = fill.brighter (0.35f);
         if (drumView())
         {
-            // 길이는 옅은 선, 친 자리는 마름모 (세기만큼 크고 밝게)
+            // 길이는 옅은 선으로 그리고 친 위치는 마름모로 그립니다. 마름모는 벨로시티가 클수록 크고 밝습니다.
             const float end = geo.x (n.startBeat + n.durationBeat);
             g.setColour (colour.withAlpha (0.35f * alpha));
             g.fillRect (juce::Rectangle<float> (rect.getCentreX(), rect.getCentreY() - 1.0f, std::max (0.0f, end - rect.getCentreX()), 2.0f));
@@ -763,7 +775,7 @@ void PianoRollPanel::paintNotes (juce::Graphics& g, const TimelineGeometry& geo)
         const auto pitchLabel = named != keyNames_.end() ? named->second : noteName (n.pitch);
         const auto label = n.articulation.empty() ? pitchLabel : pitchLabel + " " + juce::String::fromUTF8 (n.articulation.c_str());
         if (hasLyric)
-            shown.back().label = label;   // 가사 뒤에 남는 자리에 쓴다 (paintLyrics)
+            shown.back().label = label;   // 가사 뒤에 남는 자리에 적습니다 (paintLyrics).
         else
         {
             g.setColour (juce::Colours::black.withAlpha (0.75f * alpha));
@@ -772,7 +784,7 @@ void PianoRollPanel::paintNotes (juce::Graphics& g, const TimelineGeometry& geo)
         }
     };
 
-    // 한 트랙의 음: 끄는 동안 고른 음은 옮긴 자리에 (복사면 원래 음을 흐리게 남긴다)
+    // 한 트랙의 음표를 그립니다. 드래그하는 동안 선택한 음표는 이동한 위치에 그리고 복사이면 원래 음표를 흐리게 남깁니다.
     auto paintTrack = [&] (size_t t, float alpha, const mr::NoteSelection* selection, bool labels)
     {
         const auto& notes = project_.composition().tracks[t].notes;
@@ -815,7 +827,7 @@ void PianoRollPanel::paintNotes (juce::Graphics& g, const TimelineGeometry& geo)
     }
     paintTrack (index, 1.0f, &selection_, true);
     paintLyrics (g, shown, pitchFont);
-    // 녹음 중인 음표: 붉은 테두리
+    // 녹음 중인 음표는 붉은 테두리로 그립니다.
     for (const auto& n : recordingNotes_)
     {
         if (n.startBeat > viewEnd || n.startBeat + n.durationBeat < geo.startBeat)
@@ -865,10 +877,10 @@ void PianoRollPanel::paintInfo (juce::Graphics& g, juce::Rectangle<int> area)
     if (track.transpose != 0)
         line (juce::String::fromUTF8 ("조옮김"), juce::String (track.transpose));
     if (hasSelection())
-        line (juce::String::fromUTF8 ("고른 음표"), juce::String ((int) selectionSize()) + juce::String::fromUTF8 ("개")
+        line (juce::String::fromUTF8 ("선택"), juce::String ((int) selectionSize()) + juce::String::fromUTF8 ("개")
                                                      + (selectionSize() > selection_.size() ? juce::String::fromUTF8 (" (트랙 여럿)") : juce::String()));
     if (const auto n = companionTracks (Companion::shown).size() + companionTracks (Companion::edited).size(); n > 0)
-        line (juce::String::fromUTF8 ("함께"), juce::String ((int) n) + juce::String::fromUTF8 ("트랙 (고치기 ")
+        line (juce::String::fromUTF8 ("함께"), juce::String ((int) n) + juce::String::fromUTF8 ("트랙 (편집 ")
                                                 + juce::String ((int) companionTracks (Companion::edited).size()) + ")");
 
     if (gridBox_.isVisible())
@@ -907,14 +919,14 @@ void PianoRollPanel::paintKeyboard (juce::Graphics& g, juce::Rectangle<int> area
         const auto name = keyNames_.find (p);
         if (name != keyNames_.end() && keyHeight_ >= 8.0f)
         {
-            // 드럼과 타악기의 이름 (흰 바탕에 쓴다)
+            // 드럼과 타악기의 이름을 적습니다. 흰 바탕에 적습니다.
             g.setColour (colours::whiteKey);
             g.fillRect (key.reduced (0.0f, 0.5f));
             g.setColour (colours::background);
             auto text = key.withTrimmedLeft (3.0f).withTrimmedRight (2.0f);
             if (const auto label = typingLabels_.find (p); label != typingLabels_.end())
             {
-                // 이 줄을 치는 자판 글자를 오른쪽에
+                // 이 줄을 치는 컴퓨터 키보드 글자를 오른쪽에 적습니다.
                 g.setColour (colours::background.withAlpha (0.55f));
                 g.drawText (label->second, text.removeFromRight (14.0f), juce::Justification::centredRight, false);
                 g.setColour (colours::background);
@@ -949,7 +961,7 @@ std::optional<mr::AutomationLane> PianoRollPanel::currentLane() const
             return std::nullopt;
         if (! vca->gainLane.empty())
             return vca->gainLane;
-        mr::AutomationLane fixed;   // 곡선이 없으면 고정값의 점 하나에서 시작한다
+        mr::AutomationLane fixed;   // 오토메이션이 없으면 고정값의 포인트 하나에서 시작합니다.
         fixed.points.push_back ({ 0.0, vca->gainDb, mr::CurveShape::linear });
         return fixed;
     }
@@ -989,7 +1001,7 @@ void PianoRollPanel::paintLane (juce::Graphics& g)
     g.setColour (colours::panel);
     g.fillRect (labelArea);
 
-    // 곡선의 값: 끄는 점, 아니면 재생 위치
+    // 드래그하는 포인트의 값을 표시하고 드래그하지 않으면 재생 위치의 오토메이션 값을 표시합니다.
     if (const auto target = currentTarget())
         if (const auto curve = currentLane())
         {
@@ -997,7 +1009,7 @@ void PianoRollPanel::paintLane (juce::Graphics& g)
             const double value = dragging ? laneEdit_.points[(size_t) pointIndex_].value : curve->valueAt (timeline_.playheadBeat());
             g.setColour (dragging ? colours::text : colours::textDim);
             g.setFont (uiFont (12.0f));
-            g.drawText ((dragging ? juce::String::fromUTF8 ("점: ") : juce::String::fromUTF8 ("재생 위치: ")) + target->format (value),
+            g.drawText ((dragging ? juce::String::fromUTF8 ("포인트: ") : juce::String::fromUTF8 ("재생 위치: ")) + target->format (value),
                         labelArea.withTrimmedTop (42).withTrimmedLeft (14).withHeight (18), juce::Justification::centredLeft, true);
         }
 
@@ -1089,7 +1101,7 @@ float PianoRollPanel::laneY (double value) const
     return area.getBottom() - (float) juce::jlimit (0.0, 1.0, norm) * area.getHeight();
 }
 
-// ---- 맞히기 ----
+// ---- 위치 판정 ----
 
 juce::Point<float> PianoRollPanel::notePoint (double beat, int pitch) const
 {
@@ -1118,7 +1130,7 @@ int PianoRollPanel::noteAt (juce::Point<float> p, bool& onRightEdge) const
         return -1;
     const TimelineGeometry geo (timeline_, leftWidth, gridArea().getRight());
     const auto& notes = project_.composition().tracks[(size_t) index].notes;
-    for (size_t k = notes.size(); k-- > 0;)   // 나중에 그린 음이 위에 있다
+    for (size_t k = notes.size(); k-- > 0;)   // 나중에 그린 음표가 위에 있습니다.
     {
         const auto rect = noteRect (notes[k], geo).withY (pitchY (notes[k].pitch)).withHeight (keyHeight_);
         if (rect.contains (p))
@@ -1142,7 +1154,7 @@ int PianoRollPanel::velocityBarAt (juce::Point<float> p) const
     for (size_t i = 0; i < notes.size(); ++i)
     {
         const float d = std::abs (geo.x (notes[i].startBeat) - p.x);
-        // 같은 자리의 막대가 여럿이면 고른 음이 먼저
+        // 같은 위치의 막대가 여럿이면 선택한 음표를 먼저 찾습니다.
         if (d < bestDistance || (d <= bestDistance && best >= 0 && isSelected (i) && ! isSelected ((size_t) best)))
         {
             best = (int) i;
@@ -1220,7 +1232,7 @@ juce::PopupMenu PianoRollPanel::companionMenu()
         m.addItem (juce::String::fromUTF8 (project_.composition().tracks[t].name.c_str()), true, mode != Companion::none,
                    [this, t, mode] { setCompanion (t, mode == Companion::none ? Companion::shown : Companion::none); });
     }
-    m.addSectionHeader (juce::String::fromUTF8 ("함께 고치기 (고르기, 옮기기, 길이, 지우기, 다듬기)"));
+    m.addSectionHeader (juce::String::fromUTF8 ("함께 편집 (선택, 이동, 길이, 삭제, 다듬기)"));
     for (size_t t = 0; t < project_.trackCount(); ++t)
     {
         if ((int) t == main || project_.composition().tracks[t].instrument == "audio")
@@ -1351,7 +1363,7 @@ bool PianoRollPanel::editSelection (const std::function<mr::NoteEditResult (cons
     return commitTracks (std::move (results), name);
 }
 
-// ---- 편집 넣기 ----
+// ---- 편집 기록 ----
 
 bool PianoRollPanel::commitNotes (const mr::NoteEditResult& result, const juce::String& name)
 {
@@ -1380,10 +1392,10 @@ bool PianoRollPanel::commitLane (const std::string& key, const mr::AutomationLan
     const juce::ScopedValueSetter<bool> committing (committing_, true);
     if (key == "tempo")
     {
-        // 곡 전체의 템포 (재생기를 다시 만든다)
+        // 곡 전체의 템포입니다. 실시간 재생기를 다시 생성합니다.
         const auto& c = project_.composition();
         if (lane.empty() || ! project_.editTempo (mr::tempoJson (tempoPoints (lane)), mr::timeSignatureJson (c.beatsPerBar, c.beatUnit),
-                                                  name == juce::String::fromUTF8 ("곡선 점 옮기기") ? juce::String::fromUTF8 ("템포 점 옮기기") : name, error))
+                                                  name == juce::String::fromUTF8 ("포인트 이동") ? juce::String::fromUTF8 ("템포 포인트 이동") : name, error))
         {
             if (error.isNotEmpty())
                 status (error.replaceCharacter ('\n', ' '), true);
@@ -1394,7 +1406,7 @@ bool PianoRollPanel::commitLane (const std::string& key, const mr::AutomationLan
     }
     if (key == "vca")
     {
-        // 속한 VCA 의 곡선 (곡의 vcas): 점을 다 지우면 곡선을 지우고 고정값으로
+        // 속한 VCA의 오토메이션(곡의 vcas)입니다. 포인트를 모두 삭제하면 오토메이션을 삭제하고 고정값을 사용합니다.
         const auto& c = project_.composition();
         const auto* vca = vcaOf (c, c.tracks[(size_t) index]);
         auto list = project_.property ("vcas");
@@ -1436,16 +1448,16 @@ void PianoRollPanel::showCurveShapeMenu (int point)
         return;
     const auto current = lane->points[(size_t) point].curve;
     juce::PopupMenu m;
-    m.addSectionHeader (juce::String::fromUTF8 ("다음 점까지의 모양"));
+    m.addSectionHeader (juce::String::fromUTF8 ("다음 포인트까지의 모양"));
     m.addItem (1, juce::String::fromUTF8 ("직선"), true, current == mr::CurveShape::linear);
     m.addItem (2, juce::String::fromUTF8 ("계단"), true, current == mr::CurveShape::step);
-    if (laneKey_ != "tempo")   // 템포는 계단과 램프(직선)만
+    if (laneKey_ != "tempo")   // 템포는 계단과 램프(직선)만 지원합니다.
     {
         m.addItem (3, juce::String::fromUTF8 ("지수"), true, current == mr::CurveShape::exponential);
         m.addItem (4, juce::String::fromUTF8 ("부드럽게"), true, current == mr::CurveShape::smooth);
     }
     m.addSeparator();
-    m.addItem (5, juce::String::fromUTF8 ("점 지우기"));
+    m.addItem (5, juce::String::fromUTF8 ("포인트 삭제"));
     const auto controller = laneKey_;
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMousePosition(),
                      [safe = juce::Component::SafePointer<PianoRollPanel> (this), point, controller] (int choice)
@@ -1459,13 +1471,13 @@ void PianoRollPanel::showCurveShapeMenu (int point)
                          if (choice == 5)
                          {
                              lane.points.erase (lane.points.begin() + point);
-                             safe->commitLane (controller, lane, juce::String::fromUTF8 ("곡선 점 지우기"));
+                             safe->commitLane (controller, lane, juce::String::fromUTF8 ("포인트 삭제"));
                              return;
                          }
                          const mr::CurveShape shapes[] = { mr::CurveShape::linear, mr::CurveShape::step, mr::CurveShape::exponential,
                                                            mr::CurveShape::smooth };
                          lane.points[(size_t) point].curve = shapes[choice - 1];
-                         safe->commitLane (controller, lane, juce::String::fromUTF8 ("곡선 모양"));
+                         safe->commitLane (controller, lane, juce::String::fromUTF8 ("포인트 모양"));
                      });
 }
 
@@ -1490,7 +1502,7 @@ void PianoRollPanel::showAddCurveMenu()
     juce::PopupMenu m;
     m.addSubMenu (juce::String::fromUTF8 ("믹서 (볼륨, 밸런스)"), mixer, mixer.getNumItems() > 0);
     m.addSubMenu (juce::String::fromUTF8 ("센드"), sends, sends.getNumItems() > 0);
-    m.addSubMenu (juce::String::fromUTF8 ("효과 매개변수"), effects, effects.getNumItems() > 0);
+    m.addSubMenu (juce::String::fromUTF8 ("효과 파라미터"), effects, effects.getNumItems() > 0);
     m.addSubMenu (juce::String::fromUTF8 ("컨트롤러"), controllers, controllers.getNumItems() > 0 && ! audioTrack());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&laneBox_),
                      [safe = juce::Component::SafePointer<PianoRollPanel> (this), keys] (int choice)
@@ -1586,7 +1598,7 @@ void PianoRollPanel::deselect()
 
 bool PianoRollPanel::deleteSelection()
 {
-    return editSelection ([] (const auto& notes, const auto& sel) { return mr::deleteNotes (notes, sel); }, juce::String::fromUTF8 ("음표 지우기"));
+    return editSelection ([] (const auto& notes, const auto& sel) { return mr::deleteNotes (notes, sel); }, juce::String::fromUTF8 ("음표 삭제"));
 }
 
 bool PianoRollPanel::copySelection()
@@ -1594,7 +1606,7 @@ bool PianoRollPanel::copySelection()
     if (selection_.empty() || track() < 0)
         return false;
     clipboard() = mr::selectedNotes (project_.editNotes ((size_t) track()), selection_);
-    status (juce::String::fromUTF8 ("음표 ") + juce::String ((int) clipboard().size()) + juce::String::fromUTF8 ("개를 복사했습니다."));
+    status (juce::String::fromUTF8 ("음표 ") + juce::String ((int) clipboard().size()) + juce::String::fromUTF8 ("개 복사 완료"));
     return true;
 }
 
@@ -1610,7 +1622,7 @@ bool PianoRollPanel::paste (double atBeat)
     if (! canPaste())
         return false;
     return commitNotes (mr::pasteNotes (project_.editNotes ((size_t) track()), clipboard(), snapFloor (atBeat)),
-                        juce::String::fromUTF8 ("음표 붙이기"));
+                        juce::String::fromUTF8 ("음표 붙여넣기"));
 }
 
 bool PianoRollPanel::duplicateSelection()
@@ -1640,7 +1652,7 @@ bool PianoRollPanel::nudgeSelection (int gridSteps)
 {
     const double beats = gridSteps * grid_;
     return editSelection ([beats] (const auto& notes, const auto& sel) { return mr::moveNotes (notes, sel, beats, 0); },
-                          juce::String::fromUTF8 ("음표 옮기기"));
+                          juce::String::fromUTF8 ("음표 이동"));
 }
 
 bool PianoRollPanel::setArticulation (const std::string& articulation)
@@ -1659,7 +1671,7 @@ void PianoRollPanel::showArticulationMenu()
         return;
     auto names = articulationsFor ? articulationsFor ((size_t) index) : std::vector<std::string>();
     const auto& notes = project_.composition().tracks[(size_t) index].notes;
-    // 고른 음표가 모두 같은 아티큘레이션이면 표시한다
+    // 선택한 음표가 모두 같은 아티큘레이션이면 표시합니다.
     std::string common = notes[selection_.front()].articulation;
     for (const size_t i : selection_)
         if (notes[i].articulation != common)
@@ -1670,7 +1682,7 @@ void PianoRollPanel::showArticulationMenu()
     for (size_t i = 0; i < names.size(); ++i)
         m.addItem ((int) i + 2, juce::String::fromUTF8 (names[i].c_str()), true, common == names[i]);
     if (names.empty())
-        m.addItem (-1, juce::String::fromUTF8 ("이 악기에는 아티큘레이션이 없습니다"), false);
+        m.addItem (-1, juce::String::fromUTF8 ("이 악기에는 아티큘레이션이 없습니다."), false);
     m.addSeparator();
     m.addSubMenu (juce::String::fromUTF8 ("음표 다듬기"), toolsMenu());
     m.showMenuAsync (juce::PopupMenu::Options(), [safe = juce::Component::SafePointer<PianoRollPanel> (this), names] (int result)
@@ -1681,7 +1693,7 @@ void PianoRollPanel::showArticulationMenu()
     });
 }
 
-// ---- 코드와 스케일 넣기 ----
+// ---- 화음과 스케일 삽입 ----
 
 bool PianoRollPanel::insertChord (int rootPitch, const std::string& chordId, double atBeat)
 {
@@ -1695,7 +1707,7 @@ bool PianoRollPanel::insertChord (int rootPitch, const std::string& chordId, dou
     if (notes.empty())
         return false;
     const auto symbol = juce::String::fromUTF8 (mr::chordSymbol (rootPitch, *chord).c_str());
-    if (! commitNotes (mr::addNotes (project_.editNotes ((size_t) track()), notes), juce::String::fromUTF8 ("코드 넣기: ") + symbol))
+    if (! commitNotes (mr::addNotes (project_.editNotes ((size_t) track()), notes), juce::String::fromUTF8 ("화음 삽입: ") + symbol))
         return false;
     std::vector<int> pitches;
     juce::StringArray names;
@@ -1705,7 +1717,7 @@ bool PianoRollPanel::insertChord (int rootPitch, const std::string& chordId, dou
         names.add (juce::String (mr::pitchClassName (n.pitch)) + juce::String (n.pitch / 12 - 1));
     }
     auditionChord (pitches, lastVelocity_);
-    status (juce::String::fromUTF8 ("넣은 코드: ") + symbol + " (" + names.joinIntoString (", ") + ")");
+    status (juce::String::fromUTF8 ("삽입한 화음: ") + symbol + " (" + names.joinIntoString (", ") + ")");
     return true;
 }
 
@@ -1718,16 +1730,18 @@ bool PianoRollPanel::insertScale (int rootPitch, const std::string& scaleId, dou
     if (notes.empty())
         return false;
     const auto name = juce::String (mr::pitchClassName (rootPitch)) + " " + scaleLabel (scale->id);
-    if (! commitNotes (mr::addNotes (project_.editNotes ((size_t) track()), notes), juce::String::fromUTF8 ("스케일 넣기: ") + name))
+    if (! commitNotes (mr::addNotes (project_.editNotes ((size_t) track()), notes), juce::String::fromUTF8 ("스케일 삽입: ") + name))
         return false;
     auditionBriefly (notes.front().pitch, lastVelocity_);
-    status (juce::String::fromUTF8 ("넣은 스케일: ") + name + " (" + juce::String ((int) notes.size()) + juce::String::fromUTF8 ("음)"));
+    status (juce::String::fromUTF8 ("삽입한 스케일: ") + name + " (" + juce::String ((int) notes.size()) + juce::String::fromUTF8 ("개)"));
     return true;
 }
 
 namespace
 {
-// "3마디 2.5박"
+/**
+ * 박 위치를 "3마디 2.5박" 형식의 문자열로 반환합니다.
+ */
 juce::String barBeatText (const mr::MeterMap& meters, double beat)
 {
     return juce::String (meters.barAt (beat) + 1) + juce::String::fromUTF8 ("마디 ")
@@ -1743,7 +1757,7 @@ std::unique_ptr<HarmonyPicker> PianoRollPanel::makeHarmonyPicker (HarmonyPicker:
     const auto& notes = project_.composition().tracks[(size_t) track()].notes;
     if (mode == Mode::snapScale)
     {
-        // 조는 고른 음 가운데 가장 앞의 자리 (없으면 곡의 처음)
+        // 조는 선택한 음표 가운데 가장 앞의 위치에서 계산하고 선택이 없으면 곡의 처음에서 계산합니다.
         atBeat = 0.0;
         if (! selection_.empty())
         {
@@ -1757,14 +1771,14 @@ std::unique_ptr<HarmonyPicker> PianoRollPanel::makeHarmonyPicker (HarmonyPicker:
     }
     const auto key = mr::keyAt (project_.composition(), atBeat);
     const int tonic = key ? mr::tonicPitchClass (*key) : 0;
-    const auto where = barBeatText (project_.meters(), atBeat) + juce::String::fromUTF8 ("에 넣습니다");
+    const auto where = barBeatText (project_.meters(), atBeat) + juce::String::fromUTF8 ("에 삽입합니다");
     std::unique_ptr<HarmonyPicker> picker;
     juce::Component::SafePointer<PianoRollPanel> safe (this);
     switch (mode)
     {
         case Mode::insertScale:
-            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("스케일 넣기"),
-                                                      where + juce::String::fromUTF8 (". 음 하나의 길이는 격자 한 칸입니다"));
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("스케일 삽입"),
+                                                      where + juce::String::fromUTF8 (". 음표 하나의 길이는 격자 한 칸입니다"));
             picker->onChoose = [safe, atBeat] (int root, const std::string& id)
             {
                 if (safe != nullptr)
@@ -1772,7 +1786,7 @@ std::unique_ptr<HarmonyPicker> PianoRollPanel::makeHarmonyPicker (HarmonyPicker:
             };
             break;
         case Mode::insertChord:
-            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("코드 넣기"), where);
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (60 + tonic), harmony_, juce::String::fromUTF8 ("화음 삽입"), where);
             picker->onChoose = [safe, atBeat] (int root, const std::string& id)
             {
                 if (safe != nullptr)
@@ -1782,9 +1796,9 @@ std::unique_ptr<HarmonyPicker> PianoRollPanel::makeHarmonyPicker (HarmonyPicker:
         case Mode::snapScale:
         {
             const auto which = selection_.empty() ? juce::String::fromUTF8 ("트랙의 모든 음표")
-                                                  : juce::String::fromUTF8 ("고른 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개");
-            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (tonic), harmony_, juce::String::fromUTF8 ("음계에 맞추기"),
-                                                      which + juce::String::fromUTF8 (" 가운데 음계 밖의 음을 가까운 음으로 옮깁니다"));
+                                                  : juce::String::fromUTF8 ("선택한 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개");
+            picker = std::make_unique<HarmonyPicker> (mode, rootPitch.value_or (tonic), harmony_, juce::String::fromUTF8 ("스케일에 맞추기"),
+                                                      which + juce::String::fromUTF8 (" 가운데 스케일 밖의 음표를 가까운 음으로 이동합니다"));
             picker->onChoose = [safe] (int root, const std::string& id)
             {
                 if (safe != nullptr)
@@ -1819,12 +1833,12 @@ void PianoRollPanel::showInsertMenu (int pitch, double beat)
     juce::Component::SafePointer<PianoRollPanel> safe (this);
     juce::PopupMenu m;
     m.addSectionHeader (barBeatText (project_.meters(), beat));
-    m.addItem (juce::String::fromUTF8 ("코드 넣기 (근음 ") + note + ")...", [safe, pitch, beat, anchor]
+    m.addItem (juce::String::fromUTF8 ("화음 삽입 (근음 ") + note + ")...", [safe, pitch, beat, anchor]
     {
         if (safe != nullptr)
             safe->showHarmonyPicker (HarmonyPicker::Mode::insertChord, pitch, beat, anchor);
     });
-    m.addItem (juce::String::fromUTF8 ("스케일 넣기 (") + note + juce::String::fromUTF8 (" 부터)..."), [safe, pitch, beat, anchor]
+    m.addItem (juce::String::fromUTF8 ("스케일 삽입 (") + note + juce::String::fromUTF8 ("부터)..."), [safe, pitch, beat, anchor]
     {
         if (safe != nullptr)
             safe->showHarmonyPicker (HarmonyPicker::Mode::insertScale, pitch, beat, anchor);
@@ -1853,7 +1867,7 @@ bool PianoRollPanel::quantize()
     if (track() < 0 || project_.composition().tracks[(size_t) track()].notes.empty())
         return false;
     return commitNotes (mr::quantizeNotes (project_.editNotes ((size_t) track()), selection_, grid_),
-                        juce::String::fromUTF8 ("격자에 맞추기"));
+                        juce::String::fromUTF8 ("퀀타이즈"));
 }
 
 // ---- 음표 다듬기 ----
@@ -1876,7 +1890,7 @@ bool PianoRollPanel::applyTool (const std::function<mr::NoteEditResult (const st
     const int index = track();
     if (index < 0)
         return false;
-    // 고른 음이 있으면 고른 음이 있는 트랙마다, 없으면 보이는 트랙의 모든 음
+    // 선택한 음표가 있으면 선택한 음표가 있는 트랙마다 적용하고 없으면 보이는 트랙의 모든 음표에 적용합니다.
     TrackEdits results;
     auto run = [&] (size_t t, const mr::NoteSelection& sel)
     {
@@ -1907,7 +1921,7 @@ bool PianoRollPanel::applyTool (const std::function<mr::NoteEditResult (const st
     }
     if (results.empty())
     {
-        status (name + juce::String::fromUTF8 (": 바뀐 음표가 없습니다"), false);
+        status (name + juce::String::fromUTF8 (": 변경된 음표가 없습니다."), false);
         return false;
     }
     return commitTracks (std::move (results), name);
@@ -1921,7 +1935,7 @@ bool PianoRollPanel::quantizeWith (const mr::QuantizeOptions& options, const juc
 bool PianoRollPanel::applyGroove (const mr::Groove& groove, double timing, double velocity)
 {
     return applyTool ([groove, timing, velocity] (const auto& notes, const auto& selection) { return mr::applyGroove (notes, selection, groove, timing, velocity); },
-                      juce::String::fromUTF8 ("그루브 입히기: ") + grooveName (groove));
+                      juce::String::fromUTF8 ("그루브 적용: ") + grooveName (groove));
 }
 
 bool PianoRollPanel::saveGrooveFromNotes (const juce::String& name, juce::String& error)
@@ -1971,7 +1985,7 @@ bool PianoRollPanel::rampVelocities (bool up)
         else
             for (const size_t i : selection)
                 visit (i);
-        if (hi - lo < 8)   // 모두 비슷하면 가운데에서 ±16
+        if (hi - lo < 8)   // 모두 비슷하면 가운데에서 ±16으로 펼칩니다.
         {
             const int mid = (lo + hi) / 2;
             lo = std::max (1, mid - 16);
@@ -1992,7 +2006,7 @@ bool PianoRollPanel::humanize (int velocity, double milliseconds)
     else if (! notes.empty())
         first = notes.front().startBeat;
     const double beats = milliseconds / 1000.0 * project_.tempo().bpmAt (first) / 60.0;
-    const auto seed = (uint64_t) juce::Time::getHighResolutionTicks() + ++humanizeCount_;   // 누를 때마다 다른 흔들림
+    const auto seed = (uint64_t) juce::Time::getHighResolutionTicks() + ++humanizeCount_;   // 누를 때마다 다르게 흔듭니다.
     return applyTool ([velocity, beats, seed] (const auto& n, const auto& selection) { return mr::humanizeNotes (n, selection, velocity, beats, seed); },
                       juce::String::fromUTF8 ("휴머나이즈"));
 }
@@ -2015,7 +2029,7 @@ bool PianoRollPanel::snapToScale (int root, const std::string& scaleId)
         return false;
     const auto intervals = scale->intervals;
     return applyTool ([root, intervals] (const auto& notes, const auto& selection) { return mr::snapToScale (notes, selection, root, intervals); },
-                      juce::String::fromUTF8 ("음계에 맞추기: ") + juce::String (mr::pitchClassName (root)) + " " + scaleLabel (scaleId));
+                      juce::String::fromUTF8 ("스케일에 맞추기: ") + juce::String (mr::pitchClassName (root)) + " " + scaleLabel (scaleId));
 }
 
 bool PianoRollPanel::retrograde()
@@ -2053,19 +2067,19 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
     const bool any = track() >= 0 && ! project_.composition().tracks[(size_t) track()].notes.empty() && ! audioTrack();
     const double grid = grid_;
     juce::PopupMenu m;
-    m.addSectionHeader (selection_.empty() ? juce::String::fromUTF8 ("트랙의 모든 음표") : juce::String::fromUTF8 ("고른 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개"));
+    m.addSectionHeader (selection_.empty() ? juce::String::fromUTF8 ("트랙의 모든 음표") : juce::String::fromUTF8 ("선택한 음표 ") + juce::String ((int) selection_.size()) + juce::String::fromUTF8 ("개"));
 
     juce::PopupMenu q;
     for (const double strength : { 1.0, 0.75, 0.5, 0.25 })
         q.addItem (juce::String::fromUTF8 ("시작을 ") + percent (strength), any, false, [safe, grid, strength]
         {
             if (safe != nullptr)
-                safe->quantizeWith ({ grid, strength, 0.0, false }, juce::String::fromUTF8 ("격자에 맞추기 ") + percent (strength));
+                safe->quantizeWith ({ grid, strength, 0.0, false }, juce::String::fromUTF8 ("퀀타이즈 ") + percent (strength));
         });
     q.addItem (juce::String::fromUTF8 ("시작과 끝"), any, false, [safe, grid]
     {
         if (safe != nullptr)
-            safe->quantizeWith ({ grid, 1.0, 0.0, true }, juce::String::fromUTF8 ("시작과 끝을 격자에 맞추기"));
+            safe->quantizeWith ({ grid, 1.0, 0.0, true }, juce::String::fromUTF8 ("시작과 끝 퀀타이즈"));
     });
     q.addSeparator();
     for (const double swing : { 0.25, 0.5, 0.75, 1.0 })
@@ -2073,16 +2087,16 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
                    [safe, grid, swing]
                    {
                        if (safe != nullptr)
-                           safe->quantizeWith ({ grid, 1.0, swing, false }, juce::String::fromUTF8 ("스윙으로 맞추기 ") + percent (swing));
+                           safe->quantizeWith ({ grid, 1.0, swing, false }, juce::String::fromUTF8 ("스윙 퀀타이즈 ") + percent (swing));
                    });
-    m.addSubMenu (juce::String::fromUTF8 ("격자에 맞추기 (지금 격자)"), q, any);
+    m.addSubMenu (juce::String::fromUTF8 ("퀀타이즈 (현재 격자)"), q, any);
 
-    // 그루브 입히기: 기본 그루브와 내 그루브
+    // 그루브 적용 메뉴에는 기본 그루브와 내 그루브가 있습니다.
     juce::PopupMenu grooves;
     for (const auto& g : availableGrooves (grooveFolder))
     {
         juce::PopupMenu how;
-        const std::tuple<const char*, double, double> amounts[] = { { "시간과 세기", 1.0, 1.0 }, { "반만", 0.5, 0.5 }, { "시간만", 1.0, 0.0 }, { "세기만", 0.0, 1.0 } };
+        const std::tuple<const char*, double, double> amounts[] = { { "시간과 벨로시티", 1.0, 1.0 }, { "반만", 0.5, 0.5 }, { "시간만", 1.0, 0.0 }, { "벨로시티만", 0.0, 1.0 } };
         for (const auto& [label, timing, velocity] : amounts)
             how.addItem (juce::String::fromUTF8 (label), any, false, [safe, g, timing = timing, velocity = velocity]
             {
@@ -2091,7 +2105,7 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
             });
         grooves.addSubMenu (grooveName (g), how, any);
         if (g.id == "backbeat-accent")
-            grooves.addSeparator();   // 기본 그루브와 내 그루브 사이
+            grooves.addSeparator();   // 기본 그루브와 내 그루브 사이의 구분선입니다.
     }
     grooves.addSeparator();
     grooves.addItem (juce::String::fromUTF8 ("이 음표로 그루브 저장..."), any && grooveFolder != juce::File(), false, [safe]
@@ -2099,7 +2113,7 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
         if (safe == nullptr)
             return;
         safe->grooveDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("그루브 저장"),
-                                                                   juce::String::fromUTF8 ("고른 음표(없으면 트랙의 모든 음표)의 어긋남과 강세를 지금 격자로 한 마디 그루브로 저장합니다."),
+                                                                   juce::String::fromUTF8 ("선택한 음표의 어긋남과 강세를 현재 격자로 한 마디 그루브로 저장합니다. 선택한 음표가 없으면 트랙의 모든 음표를 사용합니다."),
                                                                    juce::MessageBoxIconType::NoIcon, safe.getComponent());
         safe->grooveDialog_->addTextEditor ("name", juce::String::fromUTF8 (safe->project_.composition().tracks[(size_t) safe->track()].name.c_str()));
         safe->grooveDialog_->addButton (juce::String::fromUTF8 ("저장"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -2114,57 +2128,57 @@ juce::PopupMenu PianoRollPanel::toolsMenu()
             if (result == 1)
             {
                 if (safe->saveGrooveFromNotes (name, error))
-                    safe->status (juce::String::fromUTF8 ("그루브를 저장했습니다: ") + name, false);
+                    safe->status (juce::String::fromUTF8 ("그루브 저장 완료: ") + name, false);
                 else if (error.isNotEmpty())
                     safe->status (error, true);
             }
         }));
     });
-    m.addSubMenu (juce::String::fromUTF8 ("그루브 입히기"), grooves, any);
+    m.addSubMenu (juce::String::fromUTF8 ("그루브 적용"), grooves, any);
 
     juce::PopupMenu v;
     v.addItem (juce::String::fromUTF8 ("넓히기 (평균에서 1.25배)"), any, false, [safe] { if (safe != nullptr) safe->scaleVelocities (1.25); });
     v.addItem (juce::String::fromUTF8 ("좁히기 (평균으로 0.8배)"), any, false, [safe] { if (safe != nullptr) safe->scaleVelocities (0.8); });
     v.addSeparator();
-    v.addItem (juce::String::fromUTF8 ("크레셴도 (시간 차례로)"), any, false, [safe] { if (safe != nullptr) safe->rampVelocities (true); });
-    v.addItem (juce::String::fromUTF8 ("디미누엔도 (시간 차례로)"), any, false, [safe] { if (safe != nullptr) safe->rampVelocities (false); });
+    v.addItem (juce::String::fromUTF8 ("크레셴도 (시간 순서로)"), any, false, [safe] { if (safe != nullptr) safe->rampVelocities (true); });
+    v.addItem (juce::String::fromUTF8 ("디미누엔도 (시간 순서로)"), any, false, [safe] { if (safe != nullptr) safe->rampVelocities (false); });
     m.addSubMenu (juce::String::fromUTF8 ("벨로시티"), v, any);
 
     juce::PopupMenu len;
-    len.addItem (juce::String::fromUTF8 ("레가토 (다음 음의 시작까지)"), any, false, [safe] { if (safe != nullptr) safe->legato(); });
+    len.addItem (juce::String::fromUTF8 ("레가토 (다음 음표의 시작까지)"), any, false, [safe] { if (safe != nullptr) safe->legato(); });
     len.addItem (juce::String::fromUTF8 ("격자 한 칸으로"), any, false, [safe, grid] { if (safe != nullptr) safe->setLengths (grid); });
     len.addItem (juce::String::fromUTF8 ("격자 반 칸으로 (스타카토)"), any, false, [safe, grid] { if (safe != nullptr) safe->setLengths (grid * 0.5); });
     m.addSubMenu (juce::String::fromUTF8 ("길이"), len, any);
 
     juce::PopupMenu h;
-    h.addItem (juce::String::fromUTF8 ("약하게 (세기 ±4, 시간 ±6 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (4, 6.0); });
-    h.addItem (juce::String::fromUTF8 ("보통 (세기 ±8, 시간 ±12 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (8, 12.0); });
-    h.addItem (juce::String::fromUTF8 ("세게 (세기 ±14, 시간 ±20 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (14, 20.0); });
+    h.addItem (juce::String::fromUTF8 ("약하게 (벨로시티 ±4, 시간 ±6 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (4, 6.0); });
+    h.addItem (juce::String::fromUTF8 ("보통 (벨로시티 ±8, 시간 ±12 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (8, 12.0); });
+    h.addItem (juce::String::fromUTF8 ("세게 (벨로시티 ±14, 시간 ±20 ms)"), any, false, [safe] { if (safe != nullptr) safe->humanize (14, 20.0); });
     m.addSubMenu (juce::String::fromUTF8 ("휴머나이즈"), h, any);
 
-    m.addItem (juce::String::fromUTF8 ("음계에 맞추기 (밖의 음을 가까운 음으로)..."), any, false, [safe]
+    m.addItem (juce::String::fromUTF8 ("스케일에 맞추기 (밖의 음표를 가까운 음으로)..."), any, false, [safe]
     {
         if (safe != nullptr)
             safe->showHarmonyPicker (HarmonyPicker::Mode::snapScale, std::nullopt, 0.0, juce::Desktop::getMousePosition());
     });
 
     juce::PopupMenu chords;
-    chords.addItem (juce::String::fromUTF8 ("아르페지오 위로 (지금 격자마다)"), any, false, [safe] { if (safe != nullptr) safe->arpeggiate (mr::ArpeggioOrder::up); });
+    chords.addItem (juce::String::fromUTF8 ("아르페지오 위로 (현재 격자마다)"), any, false, [safe] { if (safe != nullptr) safe->arpeggiate (mr::ArpeggioOrder::up); });
     chords.addItem (juce::String::fromUTF8 ("아르페지오 아래로"), any, false, [safe] { if (safe != nullptr) safe->arpeggiate (mr::ArpeggioOrder::down); });
     chords.addItem (juce::String::fromUTF8 ("아르페지오 위아래로"), any, false, [safe] { if (safe != nullptr) safe->arpeggiate (mr::ArpeggioOrder::upDown); });
     chords.addSeparator();
     for (const double ms : { 15.0, 30.0, 60.0 })
     {
-        chords.addItem (juce::String::fromUTF8 ("스트럼 낮은 음부터 (음마다 ") + juce::String ((int) ms) + " ms)", any, false,
+        chords.addItem (juce::String::fromUTF8 ("스트럼 낮은 음부터 (음표마다 ") + juce::String ((int) ms) + " ms)", any, false,
                         [safe, ms] { if (safe != nullptr) safe->strum (true, ms); });
-        chords.addItem (juce::String::fromUTF8 ("스트럼 높은 음부터 (음마다 ") + juce::String ((int) ms) + " ms)", any, false,
+        chords.addItem (juce::String::fromUTF8 ("스트럼 높은 음부터 (음표마다 ") + juce::String ((int) ms) + " ms)", any, false,
                         [safe, ms] { if (safe != nullptr) safe->strum (false, ms); });
     }
-    m.addSubMenu (juce::String::fromUTF8 ("화음 펼치기 (같은 시작의 음)"), chords, any);
+    m.addSubMenu (juce::String::fromUTF8 ("화음 펼치기 (시작이 같은 음표)"), chords, any);
 
     m.addSeparator();
     m.addItem (juce::String::fromUTF8 ("역행 (시간을 거꾸로)"), any, false, [safe] { if (safe != nullptr) safe->retrograde(); });
-    m.addItem (juce::String::fromUTF8 ("반행 (첫 음을 축으로 위아래 뒤집기)"), any, false, [safe] { if (safe != nullptr) safe->invert(); });
+    m.addItem (juce::String::fromUTF8 ("반행 (첫 음표를 축으로 위아래 뒤집기)"), any, false, [safe] { if (safe != nullptr) safe->invert(); });
     return m;
 }
 
@@ -2258,7 +2272,7 @@ void PianoRollPanel::mouseDown (const juce::MouseEvent& e)
             }
             else if (! selected)
             {
-                // 다른 음을 누르면 그 음만 고른다 (다른 트랙의 고른 음도 푼다)
+                // 다른 음표를 누르면 그 음표만 선택하고 다른 트랙의 선택도 해제합니다.
                 const mr::NoteSelection only { hit };
                 selection_.clear();
                 others_.clear();
@@ -2343,7 +2357,7 @@ void PianoRollPanel::mouseDrag (const juce::MouseEvent& e)
             return;
         case Drag::loop:
             if (const auto range = loopDrag_.drag ((float) e.x, geo))
-                timeline_.setLoopRange (range);   // 미리보기 (놓을 때 편집)
+                timeline_.setLoopRange (range);   // 미리보기이고 마우스를 놓을 때 편집합니다.
             return;
         case Drag::keys:
             audition (pitchAt (e.position.y), keyVelocity (e.position.x));
@@ -2378,7 +2392,7 @@ void PianoRollPanel::mouseDrag (const juce::MouseEvent& e)
             const auto found = mr::notesInRange (project_.editNotes ((size_t) index), b0, b1, lowPitch, highPitch);
             selection_.clear();
             std::set_union (bandBase_.begin(), bandBase_.end(), found.begin(), found.end(), std::back_inserter (selection_));
-            // 함께 고치는 트랙의 음도 (드럼 보기는 줄이 보이는 트랙의 건반이라 보이는 트랙만)
+            // 함께 편집하는 트랙의 음표도 찾습니다. 드럼 보기의 줄은 보이는 트랙의 건반이므로 드럼 보기에서는 보이는 트랙만 찾습니다.
             others_ = othersBase_;
             if (! drumView())
                 for (const size_t t : companionTracks (Companion::edited))
@@ -2442,7 +2456,7 @@ void PianoRollPanel::mouseUp (const juce::MouseEvent& e)
         case Drag::move:
             if (dragMoved_ && (dragBeats_ != 0.0 || dragPitch_ != 0))
             {
-                // 드럼 보기는 줄 단위로 옮긴다: 시간만 옮긴 뒤 음마다 높이를 바꾼다 (함께 고치는 트랙은 시간만)
+                // 드럼 보기는 줄 단위로 이동합니다. 시간만 이동한 뒤 음표마다 음높이를 변경하고 함께 편집하는 트랙은 시간만 이동합니다.
                 const int semitones = drumView() ? 0 : dragPitch_;
                 TrackEdits results;
                 if (! selection_.empty())
@@ -2460,7 +2474,7 @@ void PianoRollPanel::mouseUp (const juce::MouseEvent& e)
                         const auto notes = project_.editNotes (t);
                         results.push_back ({ t, dragCopy_ ? mr::copyNotes (notes, sel, dragBeats_, semitones) : mr::moveNotes (notes, sel, dragBeats_, semitones) });
                     }
-                commitTracks (std::move (results), dragCopy_ ? juce::String::fromUTF8 ("음표 복사") : juce::String::fromUTF8 ("음표 옮기기"));
+                commitTracks (std::move (results), dragCopy_ ? juce::String::fromUTF8 ("음표 복사") : juce::String::fromUTF8 ("음표 이동"));
             }
             else if (pendingToggle_ && ! dragMoved_)
             {
@@ -2499,7 +2513,7 @@ void PianoRollPanel::mouseUp (const juce::MouseEvent& e)
             break;
         case Drag::point:
             if (dragMoved_)
-                commitLane (laneKey_, laneEdit_, juce::String::fromUTF8 ("곡선 점 옮기기"));
+                commitLane (laneKey_, laneEdit_, juce::String::fromUTF8 ("포인트 이동"));
             break;
         case Drag::loop:
         {
@@ -2512,7 +2526,7 @@ void PianoRollPanel::mouseUp (const juce::MouseEvent& e)
             break;
         }
         case Drag::band:
-            // 드럼 보기: 빈 칸을 누르고 끌지 않으면 그 칸에 친다 (격자 한 칸, 마지막 세기)
+            // 드럼 보기에서 빈 칸을 누르고 드래그하지 않으면 그 칸에 음표를 추가합니다. 길이는 격자 한 칸이고 벨로시티는 마지막 값입니다.
             if (drumView() && e.getNumberOfClicks() == 1 && e.getDistanceFromDragStart() < 3 && ! e.mods.isShiftDown()
                 && gridArea().contains (e.getMouseDownPosition()))
             {
@@ -2559,23 +2573,23 @@ void PianoRollPanel::mouseDoubleClick (const juce::MouseEvent& e)
         const auto notes = project_.editNotes ((size_t) index);
         if (drumView() && (hit < 0 || hit == clickAdded_))
         {
-            clickAdded_ = -1;   // 두 번 클릭의 첫 클릭이 넣은 치기는 남긴다
+            clickAdded_ = -1;   // 더블클릭의 첫 클릭이 추가한 음표는 남깁니다.
             return;
         }
         if (hit >= 0)
         {
-            commitNotes (mr::deleteNotes (notes, { (size_t) hit }), juce::String::fromUTF8 ("음표 지우기"));
+            commitNotes (mr::deleteNotes (notes, { (size_t) hit }), juce::String::fromUTF8 ("음표 삭제"));
             return;
         }
         if (const auto other = hitNote (e.position, true); other && (int) other->track != index)
         {
-            // 다른 트랙의 음: 그 트랙을 보이고 그 음을 고른다. 보던 트랙은 그 트랙의 보기 방식을 이어받는다
+            // 다른 트랙의 음표를 누르면 그 트랙을 표시하고 그 음표를 선택합니다. 보던 트랙은 그 트랙의 보기 방식을 이어받습니다.
             const auto mode = companion (other->track);
             setCompanion ((size_t) index, mode);
             timeline_.setSelectedTrack ((int) other->track);
             setCompanion (other->track, Companion::none);
             setSelection ({ other->note });
-            status (juce::String::fromUTF8 ("트랙을 바꿨습니다: ") + juce::String::fromUTF8 (project_.composition().tracks[other->track].name.c_str()));
+            status (juce::String::fromUTF8 ("트랙 전환: ") + juce::String::fromUTF8 (project_.composition().tracks[other->track].name.c_str()));
             return;
         }
         mr::Note n;
@@ -2598,11 +2612,11 @@ void PianoRollPanel::mouseDoubleClick (const juce::MouseEvent& e)
         {
             if (laneKey_ == "tempo" && point == 0)
             {
-                status (juce::String::fromUTF8 ("곡의 처음 템포는 지우지 않습니다. 끌어서 빠르기를 바꿉니다."));
+                status (juce::String::fromUTF8 ("곡의 처음 템포는 삭제하지 않습니다. 드래그해 템포를 변경합니다."));
                 return;
             }
             lane.points.erase (lane.points.begin() + point);
-            commitLane (laneKey_, lane, juce::String::fromUTF8 ("곡선 점 지우기"));
+            commitLane (laneKey_, lane, juce::String::fromUTF8 ("포인트 삭제"));
             return;
         }
         mr::AutomationPoint p;
@@ -2613,7 +2627,7 @@ void PianoRollPanel::mouseDoubleClick (const juce::MouseEvent& e)
         if (at != lane.points.begin())
             p.curve = std::prev (at)->curve;
         lane.points.insert (at, p);
-        commitLane (laneKey_, lane, juce::String::fromUTF8 ("곡선 점 추가"));
+        commitLane (laneKey_, lane, juce::String::fromUTF8 ("포인트 추가"));
     }
 }
 

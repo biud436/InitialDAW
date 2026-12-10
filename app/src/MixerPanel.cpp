@@ -132,7 +132,7 @@ ChannelStrip::ChannelStrip (MixerPanel& panel, Project& project, ChannelRef chan
     fader_.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     fader_.setDoubleClickReturnValue (true, 0.0);
     fader_.setSliderSnapsToMousePosition (false);
-    fader_.setTooltip (u8 ("게인 (두 번 클릭하면 0 dB)"));
+    fader_.setTooltip (u8 ("게인 (더블클릭하면 0 dB)"));
     fader_.onDragStart = [this] { faderDragging_ = true; beginWriting ("gainDb"); };
     fader_.onValueChange = [this]
     {
@@ -145,7 +145,7 @@ ChannelStrip::ChannelStrip (MixerPanel& panel, Project& project, ChannelRef chan
             if (writing_)
             {
                 recordWriting (m.gainDb);
-                m.gainLane = {};   // 쓰는 동안은 손의 값이 들린다
+                m.gainLane = {};   // 기록하는 동안에는 손으로 움직인 값이 들립니다.
             }
             panel_.previewMixer (channel_, m);
         }
@@ -166,7 +166,7 @@ ChannelStrip::ChannelStrip (MixerPanel& panel, Project& project, ChannelRef chan
     pan_.setDoubleClickReturnValue (true, 0.0);
     pan_.setRotaryParameters (juce::MathConstants<float>::pi * 1.25f, juce::MathConstants<float>::pi * 2.75f, true);
     pan_.setMouseDragSensitivity (160);
-    pan_.setTooltip (u8 ("밸런스 (두 번 클릭하면 가운데)"));
+    pan_.setTooltip (u8 ("밸런스 (더블클릭하면 가운데)"));
     pan_.onDragStart = [this] { panDragging_ = true; beginWriting ("pan"); };
     pan_.onValueChange = [this]
     {
@@ -208,13 +208,13 @@ ChannelStrip::ChannelStrip (MixerPanel& panel, Project& project, ChannelRef chan
     {
         auto m = project_.mixerOf (channel_);
         m.mute = ! m.mute;
-        panel_.commitMixer (channel_, m, u8 (m.mute ? "뮤트" : "뮤트 풀기") + ": " + project_.channelName (channel_));
+        panel_.commitMixer (channel_, m, u8 (m.mute ? "뮤트" : "뮤트 해제") + ": " + project_.channelName (channel_));
     };
     solo_.onClick = [this]
     {
         auto m = project_.mixerOf (channel_);
         m.solo = ! m.solo;
-        panel_.commitMixer (channel_, m, u8 (m.solo ? "솔로" : "솔로 풀기") + ": " + project_.channelName (channel_));
+        panel_.commitMixer (channel_, m, u8 (m.solo ? "솔로" : "솔로 해제") + ": " + project_.channelName (channel_));
     };
     solo_.setVisible (isTrack());
     mute_.setVisible (! isMaster());
@@ -259,14 +259,14 @@ void ChannelStrip::update()
         fader_.setValue (m.gainLane.empty() ? m.gainDb : m.gainLane.valueAt (0.0), juce::dontSendNotification);
     if (! panDragging_)
         pan_.setValue (m.panLane.empty() ? m.pan : m.panLane.valueAt (0.0), juce::dontSendNotification);
-    // 곡선이 정하는 값은 끌어서 바꾸지 않는다 (재생 위치를 따라 움직인다). 곡선 쓰기 모드에서는 끌어서 다시 쓴다
+    // 오토메이션이 결정하는 값은 드래그로 변경하지 않고 재생 위치를 따라 움직입니다. 오토메이션 기록 모드에서는 드래그해 다시 기록합니다.
     const bool writable = panel_.writeMode;
     fader_.setEnabled (m.gainLane.empty() || writable);
     pan_.setEnabled (m.panLane.empty() || writable);
-    fader_.setTooltip (m.gainLane.empty() ? u8 ("게인 (두 번 클릭하면 0 dB)")
-                                          : u8 ("곡의 곡선(automation)이 게인을 정합니다. 피아노 롤 아래 칸의 볼륨 곡선을 고치거나 지웁니다."));
-    pan_.setTooltip (m.panLane.empty() ? u8 ("밸런스 (두 번 클릭하면 가운데)")
-                                       : u8 ("곡의 곡선(automation)이 밸런스를 정합니다. 피아노 롤 아래 칸의 밸런스 곡선을 고치거나 지웁니다."));
+    fader_.setTooltip (m.gainLane.empty() ? u8 ("게인 (더블클릭하면 0 dB)")
+                                          : u8 ("곡의 오토메이션(automation)이 게인을 결정합니다. 피아노 롤 아래 레인에서 볼륨 오토메이션을 수정하거나 삭제합니다."));
+    pan_.setTooltip (m.panLane.empty() ? u8 ("밸런스 (더블클릭하면 가운데)")
+                                       : u8 ("곡의 오토메이션(automation)이 밸런스를 결정합니다. 피아노 롤 아래 레인에서 밸런스 오토메이션을 수정하거나 삭제합니다."));
     mute_.setToggleState (m.mute, juce::dontSendNotification);
     solo_.setToggleState (m.solo, juce::dontSendNotification);
     solo_.setVisible (isTrack());
@@ -318,7 +318,7 @@ void ChannelStrip::recordWriting (double value)
         return;
     auto& points = writing_->points;
     if (! points.empty() && *beat <= points.back().first)
-        points.back().second = value;   // 같은 자리 (멈췄거나 반복으로 돌아왔다)
+        points.back().second = value;   // 재생이 멈췄거나 반복으로 돌아와 같은 위치입니다.
     else
         points.push_back ({ *beat, value });
 }
@@ -433,7 +433,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     if (! project_.loaded())
         return;
 
-    // 이름
+    // 이름을 적습니다.
     auto name = nameArea().reduced (2, 2);
     g.setColour (selected_ ? colours::panelRaised.brighter (0.12f) : colours::panelRaised);
     g.fillRoundedRectangle (name.toFloat(), 4.0f);
@@ -450,7 +450,7 @@ void ChannelStrip::paint (juce::Graphics& g)
         colour = project_.summary (channel_.index).colour;
         sub = juce::String::fromUTF8 (c.tracks[channel_.index].instrument.c_str());
         if (const auto& out = c.tracks[channel_.index].output; ! out.empty())
-            sub = juce::String::fromUTF8 ("→ ") + juce::String::fromUTF8 (out.c_str()) + "  " + sub;   // 서브그룹 버스로 나간다
+            sub = juce::String::fromUTF8 ("→ ") + juce::String::fromUTF8 (out.c_str()) + "  " + sub;   // 서브그룹 버스로 출력합니다.
     }
     else if (isBus())
     {
@@ -458,10 +458,10 @@ void ChannelStrip::paint (juce::Graphics& g)
         sub = u8 ("버스");
     }
     if (isTrack())
-        setTooltip (project_.channelName (channel_) + u8 (": 악기 줄을 누르면 악기 창, 오른쪽 클릭은 악기 바꾸기"));
+        setTooltip (project_.channelName (channel_) + u8 (": 악기 줄을 누르면 악기 창을 엽니다. 우클릭하면 악기를 변경합니다."));
     else if (isMaster())
         sub = c.master.targetLufs ? u8 ("목표 ") + juce::String (*c.master.targetLufs, 1) + " LUFS" : u8 ("마스터");
-    // 속한 VCA
+    // 속한 VCA를 적습니다.
     if (! isMaster())
         if (const auto& vca = isTrack() ? c.tracks[channel_.index].vca : c.buses[channel_.index].vca; ! vca.empty())
             sub = "[" + juce::String::fromUTF8 (vca.c_str()) + "] " + sub;
@@ -477,7 +477,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     paintEffects (g);
     paintSends (g);
 
-    // 밸런스 값
+    // 밸런스 값을 적습니다.
     const int panTop = nameHeight + 4 + (effectRows_ + sendRows_) * slotHeight + 12;
     g.setColour (colours::textDim);
     g.setFont (monoFont (10.0f));
@@ -486,7 +486,7 @@ void ChannelStrip::paint (juce::Graphics& g)
     paintScale (g);
     paintMeter (g);
 
-    // 게인과 최고값
+    // 게인과 최고값을 적습니다.
     const int readY = getHeight() - buttonHeight - readoutHeight - 2;
     g.setFont (monoFont (11.0f));
     g.setColour (colours::text);
@@ -500,7 +500,7 @@ void ChannelStrip::paint (juce::Graphics& g)
 
 void ChannelStrip::paintEffects (juce::Graphics& g)
 {
-    // 효과가 슬롯보다 많으면 마지막 슬롯이 "나머지", 슬롯이 남으면 빈 슬롯 하나가 "+" (가득 차면 오른쪽 클릭 메뉴로 더한다)
+    // 효과가 슬롯보다 많으면 마지막 슬롯에 "나머지"를 표시합니다. 슬롯이 남으면 빈 슬롯 하나에 "+"를 표시하고 가득 차면 우클릭 메뉴로 추가합니다.
     const auto& effects = project_.effectsOf (channel_);
     const int count = (int) effects.size();
     const bool overflow = count > effectRows_;
@@ -520,7 +520,7 @@ void ChannelStrip::paintEffects (juce::Graphics& g)
             g.setColour (open ? colours::accent : colours::outline);
             g.drawRoundedRectangle (slot.reduced (0.5f), 3.0f, open ? 1.5f : 1.0f);
             g.setColour (e.bypass ? colours::textFaint : colours::text);
-            g.drawFittedText (effectSlotName (e) + (e.bypass ? u8 (" (우회)") : juce::String()), slot.toNearestInt().reduced (8, 0),
+            g.drawFittedText (effectSlotName (e) + (e.bypass ? u8 (" (바이패스)") : juce::String()), slot.toNearestInt().reduced (8, 0),
                               juce::Justification::centredLeft, 1, 0.75f);
         }
         else if (r == shown && overflow)
@@ -555,7 +555,7 @@ void ChannelStrip::paintSends (juce::Graphics& g)
         if (r < count && ! (r == sendRows_ - 1 && count > sendRows_))
         {
             const auto& s = spec.sends[(size_t) r];
-            const bool automated = ! s.levelLane.empty();   // 곡선이 크기를 정하므로 고정값의 막대는 그리지 않는다
+            const bool automated = ! s.levelLane.empty();   // 오토메이션이 크기를 결정하므로 고정값의 막대는 그리지 않습니다.
             const double db = (r == sendDrag_ && sendMoved_) ? sendDb_ : s.levelDb;
             g.setColour (colours::background);
             g.fillRoundedRectangle (slot, 3.0f);
@@ -570,7 +570,7 @@ void ChannelStrip::paintSends (juce::Graphics& g)
             auto text = slot.toNearestInt().reduced (5, 0);
             g.setColour (colours::textDim);
             g.setFont (automated ? uiFont (10.5f) : monoFont (10.0f));
-            g.drawText (automated ? u8 ("곡선") : formatGainDb (db), text.removeFromRight (34), juce::Justification::centredRight);
+            g.drawText (automated ? u8 ("오토") : formatGainDb (db), text.removeFromRight (34), juce::Justification::centredRight);
             g.setColour (colours::text);
             g.setFont (uiFont (11.0f));
             g.drawFittedText ((s.preFader ? u8 ("프리 ") : juce::String()) + juce::String::fromUTF8 (s.bus.c_str()), text,
@@ -627,7 +627,7 @@ void ChannelStrip::paintMeter (juce::Graphics& g)
         const float y = (float) fader_.getY() + (float) fader_.getPositionOfValue (juce::jlimit (-120.0, 24.0, (double) meter_.level[ch]));
         if (meter_.level[ch] > -119.0f)
         {
-            // 0 dB 위는 빨강, -6 dB 위는 노랑, 아래는 초록
+            // 0 dB 위는 빨강, -6 dB 위는 노랑, 그 아래는 초록으로 칠합니다.
             const juce::Rectangle<float> bar (x, y, barWidth, bottom - y);
             g.setColour (colours::solo);
             g.fillRect (bar.withTop (std::max (bar.getY(), six)));
@@ -670,7 +670,7 @@ void ChannelStrip::mouseDown (const juce::MouseEvent& e)
                 if (panel_.onInstrumentMenu)
                     panel_.onInstrumentMenu (channel_.index);
             }
-            else if (p.y >= 26 && panel_.onOpenInstrument)   // 이름 아래의 악기 줄
+            else if (p.y >= 26 && panel_.onOpenInstrument)   // 이름 아래의 악기 줄을 눌렀습니다.
                 panel_.onOpenInstrument (channel_.index);
         }
         else if (isBus() && e.mods.isPopupMenu())
@@ -721,11 +721,11 @@ void ChannelStrip::mouseDown (const juce::MouseEvent& e)
         const auto& sends = project_.composition().tracks[channel_.index].sends;
         if (row == sendRows_ - 1 && (int) sends.size() > sendRows_)
         {
-            // 가려진 센드: 고르면 그 센드의 메뉴
+            // 가려진 센드의 목록입니다. 선택하면 그 센드의 메뉴를 엽니다.
             juce::PopupMenu m;
             for (int i = row; i < (int) sends.size(); ++i)
                 m.addItem (i + 1, juce::String::fromUTF8 (sends[(size_t) i].bus.c_str()) + "  "
-                                      + (sends[(size_t) i].levelLane.empty() ? formatGainDb (sends[(size_t) i].levelDb) + " dB" : u8 ("곡선")));
+                                      + (sends[(size_t) i].levelLane.empty() ? formatGainDb (sends[(size_t) i].levelDb) + " dB" : u8 ("오토메이션")));
             m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                              [safe = juce::Component::SafePointer<ChannelStrip> (this)] (int result)
                              {
@@ -817,7 +817,7 @@ juce::String ChannelStrip::getTooltip()
 {
     if (const int row = sendAt (getMouseXYRelative()); row >= 0 && sendAutomated (row) && ! (row == sendRows_ - 1
         && (int) project_.composition().tracks[channel_.index].sends.size() > sendRows_))
-        return u8 ("곡의 곡선(automation)이 이 센드의 크기를 정합니다. 곡선을 지우기 전에는 끌어서 바꿀 수 없습니다.");
+        return u8 ("곡의 오토메이션(automation)이 이 센드의 크기를 결정합니다. 오토메이션을 삭제하기 전에는 드래그해 변경할 수 없습니다.");
     return juce::SettableTooltipClient::getTooltip();
 }
 
@@ -829,7 +829,7 @@ void ChannelStrip::showEffectMenu (int row)
         const auto& types = mr::effectTypes();
         for (size_t i = 0; i < types.size(); ++i)
             m.addItem ((int) i + 1, effectName (types[i]));
-        // 찾은 플러그인 효과 (플러그인 찾기의 캐시)
+        // 플러그인 찾기의 캐시에 있는 플러그인 효과입니다.
         auto plugins = std::make_shared<juce::Array<juce::var>>();
         juce::PopupMenu found;
         const auto cache = juce::JSON::parse (mr::defaultPluginCache());
@@ -849,7 +849,7 @@ void ChannelStrip::showEffectMenu (int row)
             }
         m.addSeparator();
         m.addSubMenu (u8 ("플러그인 효과 (VST3, AU)"), found, found.getNumItems() > 0);
-        // 효과 사슬 프리셋
+        // 효과 체인 프리셋입니다.
         m.addSeparator();
         juce::PopupMenu chains;
         for (const auto& name : panel_.chainPresets())
@@ -858,8 +858,8 @@ void ChannelStrip::showEffectMenu (int row)
                 if (safe != nullptr)
                     safe->panel_.loadChain (safe->channel_, name);
             });
-        m.addSubMenu (u8 ("효과 사슬 불러오기 (바꾸기)"), chains, chains.getNumItems() > 0);
-        m.addItem (u8 ("효과 사슬 저장..."), panel_.presetFolder != juce::File() && ! project_.effectsOf (channel_).empty(), false,
+        m.addSubMenu (u8 ("효과 체인 불러오기 (교체)"), chains, chains.getNumItems() > 0);
+        m.addItem (u8 ("효과 체인 저장..."), panel_.presetFolder != juce::File() && ! project_.effectsOf (channel_).empty(), false,
                    [safe = juce::Component::SafePointer<ChannelStrip> (this)]
                    {
                        if (safe != nullptr)
@@ -879,13 +879,13 @@ void ChannelStrip::showEffectMenu (int row)
     }
     const auto& effects = project_.effectsOf (channel_);
     const bool bypassed = effects[(size_t) row].bypass;
-    m.addItem (1, u8 ("매개변수 열기"));
-    m.addItem (2, u8 ("우회"), true, bypassed);
+    m.addItem (1, u8 ("파라미터 열기"));
+    m.addItem (2, u8 ("바이패스"), true, bypassed);
     m.addSeparator();
-    m.addItem (3, u8 ("앞으로 옮기기"), row > 0);
-    m.addItem (4, u8 ("뒤로 옮기기"), row + 1 < (int) effects.size());
+    m.addItem (3, u8 ("앞으로 이동"), row > 0);
+    m.addItem (4, u8 ("뒤로 이동"), row + 1 < (int) effects.size());
     m.addSeparator();
-    m.addItem (5, u8 ("지우기"));
+    m.addItem (5, u8 ("삭제"));
     m.addItem (6, u8 ("효과 추가..."));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                      [safe = juce::Component::SafePointer<ChannelStrip> (this), row] (int result)
@@ -922,7 +922,7 @@ void ChannelStrip::showSendMenu (int row)
         if (c.buses.empty())
             m.addItem (-1, u8 ("버스가 없습니다"), false);
         m.addSeparator();
-        m.addItem (1000, u8 ("새 버스 만들기"));
+        m.addItem (1000, u8 ("새 버스 생성"));
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                          [safe = juce::Component::SafePointer<ChannelStrip> (this)] (int result)
                          {
@@ -936,9 +936,9 @@ void ChannelStrip::showSendMenu (int row)
         return;
     }
     m.addItem (1, u8 ("프리 페이더"), true, sends[(size_t) row].preFader);
-    m.addItem (2, sendAutomated (row) ? u8 ("0 dB 로 (곡선이 크기를 정합니다)") : u8 ("0 dB 로"), ! sendAutomated (row));
+    m.addItem (2, sendAutomated (row) ? u8 ("0 dB로 (오토메이션이 크기를 결정)") : u8 ("0 dB로"), ! sendAutomated (row));
     m.addSeparator();
-    m.addItem (3, u8 ("지우기"));
+    m.addItem (3, u8 ("삭제"));
     m.addItem (4, u8 ("센드 추가..."));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                      [safe = juce::Component::SafePointer<ChannelStrip> (this), row] (int result)
@@ -968,8 +968,8 @@ void ChannelStrip::showSendMenu (int row)
 void ChannelStrip::showNameMenu()
 {
     juce::PopupMenu m;
-    m.addItem (1, u8 ("이름 바꾸기..."));
-    m.addItem (2, u8 ("버스 지우기"));
+    m.addItem (1, u8 ("이름 변경..."));
+    m.addItem (2, u8 ("버스 삭제"));
     m.addSubMenu ("VCA", panel_.vcaMenu (channel_));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                      [safe = juce::Component::SafePointer<ChannelStrip> (this)] (int result)
@@ -999,7 +999,7 @@ VcaStrip::VcaStrip (MixerPanel& panel, Project& project, size_t index) : panel_ 
     fader_.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     fader_.setDoubleClickReturnValue (true, 0.0);
     fader_.setSliderSnapsToMousePosition (false);
-    fader_.setTooltip (u8 ("속한 채널 모두의 게인에 더합니다 (두 번 클릭하면 0 dB)"));
+    fader_.setTooltip (u8 ("속한 채널 모두의 게인에 더합니다. 더블클릭하면 0 dB로 돌아갑니다."));
     fader_.onDragStart = [this] { dragging_ = true; };
     fader_.onValueChange = [this]
     {
@@ -1021,7 +1021,7 @@ VcaStrip::VcaStrip (MixerPanel& panel, Project& project, size_t index) : panel_ 
     mute_.setClickingTogglesState (false);
     mute_.setColour (juce::TextButton::textColourOnId, juce::Colours::black);
     mute_.setColour (juce::TextButton::buttonOnColourId, colours::mute);
-    mute_.setTooltip (u8 ("속한 채널을 모두 뮤트합니다"));
+    mute_.setTooltip (u8 ("속한 채널을 모두 뮤트합니다."));
     mute_.onClick = [this]
     {
         if (index_ < project_.composition().vcas.size())
@@ -1049,7 +1049,7 @@ void VcaStrip::update()
         fader_.setValue (v.gainLane.empty() ? v.gainDb : v.gainLane.valueAt (0.0), juce::dontSendNotification);
     fader_.setEnabled (v.gainLane.empty());
     mute_.setToggleState (v.mute, juce::dontSendNotification);
-    setTooltip (juce::String::fromUTF8 (v.name.c_str()) + u8 (": 오른쪽 클릭은 이름 바꾸기와 지우기. 채널은 트랙이나 버스 이름 메뉴의 VCA 에서 넣습니다"));
+    setTooltip (juce::String::fromUTF8 (v.name.c_str()) + u8 (": 우클릭하면 이름을 변경하거나 삭제합니다. 채널은 트랙이나 버스 이름 메뉴의 VCA에서 추가합니다."));
     repaint();
 }
 
@@ -1105,13 +1105,13 @@ void VcaStrip::paint (juce::Graphics& g)
     g.setFont (uiFont (11.0f));
     g.drawFittedText ("VCA, " + juce::String (members) + u8 ("채널"), name.getX() + 4, name.getY() + 25, name.getWidth() - 8, 14,
                       juce::Justification::centredLeft, 1, 0.8f);
-    // 게인 값
+    // 게인 값을 적습니다.
     const auto readout = juce::Rectangle<int> (4, getHeight() - ChannelStrip::buttonHeight - ChannelStrip::readoutHeight - 2, getWidth() - 8, ChannelStrip::readoutHeight);
     g.setColour (colours::panelRaised);
     g.fillRoundedRectangle (readout.toFloat(), 3.0f);
     g.setColour (v.gainLane.empty() ? colours::text : colours::accent);
     g.setFont (uiFont (12.0f));
-    g.drawText (formatGainDb (fader_.getValue()) + (v.gainLane.empty() ? juce::String() : u8 (" 곡선")), readout, juce::Justification::centred);
+    g.drawText (formatGainDb (fader_.getValue()) + (v.gainLane.empty() ? juce::String() : u8 (" 오토")), readout, juce::Justification::centred);
 }
 
 void VcaStrip::mouseDown (const juce::MouseEvent& e)
@@ -1119,8 +1119,8 @@ void VcaStrip::mouseDown (const juce::MouseEvent& e)
     if (e.y >= ChannelStrip::nameHeight || ! e.mods.isPopupMenu())
         return;
     juce::PopupMenu m;
-    m.addItem (1, u8 ("이름 바꾸기..."));
-    m.addItem (2, u8 ("VCA 지우기 (채널은 남는다)"));
+    m.addItem (1, u8 ("이름 변경..."));
+    m.addItem (2, u8 ("VCA 삭제 (채널은 유지)"));
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this),
                      [safe = juce::Component::SafePointer<VcaStrip> (this)] (int result)
                      {
@@ -1134,7 +1134,7 @@ void VcaStrip::mouseDown (const juce::MouseEvent& e)
 }
 
 // ---------------------------------------------------------------------------
-// MIDI 배우기 덮개: 컨트롤마다 테두리, 묶인 것은 CC 번호. 누르면 그 자리를 고르고, 오른쪽 클릭은 묶음을 지운다
+// MIDI 배우기 덮개: 컨트롤마다 테두리를 그리고 연결된 컨트롤에는 CC 번호를 적습니다. 누르면 그 컨트롤을 선택하고 우클릭하면 연결을 삭제합니다.
 // ---------------------------------------------------------------------------
 
 class MidiLearnOverlay final : public juce::Component
@@ -1186,7 +1186,7 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 믹서 칸
+// 믹서 패널
 // ---------------------------------------------------------------------------
 
 MixerPanel::MixerPanel (Project& project, TimelineState& timeline) : project_ (project), timeline_ (timeline)
@@ -1197,10 +1197,10 @@ MixerPanel::MixerPanel (Project& project, TimelineState& timeline) : project_ (p
     viewport_.setScrollBarThickness (10);
     addAndMakeVisible (viewport_);
     addBus_.setButtonText (u8 ("+ 버스"));
-    addBus_.setTooltip (u8 ("리버브가 든 버스를 더합니다"));
+    addBus_.setTooltip (u8 ("리버브가 든 버스를 추가합니다."));
     addBus_.onClick = [this] { addBus(); };
     addVca_.setButtonText (u8 ("+ VCA"));
-    addVca_.setTooltip (u8 ("소리를 모으지 않고 여러 채널의 페이더를 함께 움직이는 VCA 를 더합니다"));
+    addVca_.setTooltip (u8 ("소리를 모으지 않고 여러 채널의 페이더를 함께 움직이는 VCA를 추가합니다."));
     addVca_.onClick = [this] { addVca(); };
     row_.addAndMakeVisible (addBus_);
     row_.addAndMakeVisible (addVca_);
@@ -1270,7 +1270,7 @@ void MixerPanel::layoutRows()
     }
     for (const auto& b : c.buses)
         maxEffects = std::max (maxEffects, b.effects.size());
-    // 효과 슬롯을 먼저 지킨다. 높이가 모자라면 센드의 빈 슬롯, 효과 줄, 센드 줄 순으로 줄인다 (가려진 것은 "나머지" 슬롯과 메뉴로 연다).
+    // 효과 슬롯을 먼저 확보합니다. 높이가 모자라면 센드의 빈 슬롯, 효과 줄, 센드 줄 순으로 줄입니다. 가려진 항목은 "나머지" 슬롯과 메뉴로 엽니다.
     int effects = juce::jlimit (2, 7, (int) maxEffects + 1);
     int sends = juce::jlimit (1, 4, (int) maxSends + 1);
     const int height = getHeight() - 10;
@@ -1309,12 +1309,12 @@ void MixerPanel::resized()
     for (size_t i = 0; i < strips_.size(); ++i)
     {
         if (i == tracks && i > 0)
-            x += 6;   // 트랙과 버스 사이
+            x += 6;   // 트랙과 버스 사이의 간격입니다.
         strips_[i]->setBounds (x, 0, ChannelStrip::width, height);
         x += ChannelStrip::width;
     }
     if (! vcaStrips_.empty())
-        x += 6;   // 버스와 VCA 사이
+        x += 6;   // 버스와 VCA 사이의 간격입니다.
     for (auto& v : vcaStrips_)
     {
         v->setBounds (x, 0, VcaStrip::width, height);
@@ -1335,7 +1335,7 @@ void MixerPanel::paint (juce::Graphics& g)
     {
         g.setColour (colours::textDim);
         g.setFont (uiFont (15.0f));
-        g.drawText (u8 ("프로젝트를 열면 트랙마다 채널 스트립이 나옵니다."), getLocalBounds(), juce::Justification::centred);
+        g.drawText (u8 ("곡을 열면 트랙마다 채널 스트립이 표시됩니다."), getLocalBounds(), juce::Justification::centred);
     }
 }
 
@@ -1464,7 +1464,7 @@ bool MixerPanel::commitWrittenLane (ChannelRef channel, const std::string& param
 {
     if (recorded.empty())
         return false;
-    // 촘촘한 점을 줄인다: 1/16 박 안이고 값이 거의 같으면 건너뛴다 (마지막은 남긴다)
+    // 촘촘한 포인트를 줄입니다. 1/16박 안이고 값이 거의 같으면 건너뛰고 마지막 포인트는 남깁니다.
     const double tolerance = parameter == "pan" ? 0.01 : 0.2;
     std::vector<std::pair<double, double>> points;
     for (size_t i = 0; i < recorded.size(); ++i)
@@ -1484,14 +1484,14 @@ bool MixerPanel::commitWrittenLane (ChannelRef channel, const std::string& param
     if (first > edge)
     {
         if (before.empty())
-            lane.points.push_back ({ 0.0, fixed, mr::CurveShape::step });   // 쓰기 전에는 원래 값
+            lane.points.push_back ({ 0.0, fixed, mr::CurveShape::step });   // 기록 전에는 원래 값입니다.
         else
             lane.points.push_back ({ first - edge, valueBefore (first - edge), mr::CurveShape::linear });
     }
     for (const auto& [beat, value] : points)
         if (lane.points.empty() || beat > lane.points.back().beat + 1.0e-9)
             lane.points.push_back ({ beat, value, mr::CurveShape::linear });
-    // 손을 뗀 뒤에는 원래 곡선(없으면 원래 값)으로 돌아간다
+    // 손을 뗀 뒤에는 원래 오토메이션으로 돌아가고 오토메이션이 없으면 원래 값으로 돌아갑니다.
     lane.points.push_back ({ end + edge, valueBefore (end + edge), mr::CurveShape::linear });
     for (const auto& p : before.points)
         if (p.beat > end + edge)
@@ -1509,7 +1509,7 @@ bool MixerPanel::commitWrittenLane (ChannelRef channel, const std::string& param
     mixer.getDynamicObject()->setProperty ("automation", automation);
     o->setProperty ("mixer", mixer);
     juce::String error;
-    const auto name = (parameter == "pan" ? u8 ("밸런스 곡선 쓰기: ") : u8 ("볼륨 곡선 쓰기: ")) + project_.channelName (channel);
+    const auto name = (parameter == "pan" ? u8 ("밸런스 오토메이션 기록: ") : u8 ("볼륨 오토메이션 기록: ")) + project_.channelName (channel);
     if (! project_.editChannel (channel, json, name, error))
     {
         status (error.replaceCharacter ('\n', ' '), true);
@@ -1517,7 +1517,7 @@ bool MixerPanel::commitWrittenLane (ChannelRef channel, const std::string& param
             onPreview (project_.composition());
         return false;
     }
-    status (name + " (" + juce::String ((int) points.size()) + u8 ("점)"), false);
+    status (name + " (" + juce::String ((int) points.size()) + u8 ("포인트)"), false);
     return true;
 }
 
@@ -1542,7 +1542,7 @@ bool MixerPanel::commitMixer (ChannelRef channel, const mr::MixerSettings& mixer
         return true;
     status (error.replaceCharacter ('\n', ' '), true);
     if (onPreview && project_.loaded())
-        onPreview (project_.composition());   // 미리 듣던 값을 되돌린다
+        onPreview (project_.composition());   // 미리 듣던 값을 되돌립니다.
     return false;
 }
 
@@ -1599,7 +1599,7 @@ bool MixerPanel::addEffect (ChannelRef channel, const std::string& type)
     auto* o = new juce::DynamicObject();
     o->setProperty ("type", juce::String (type));
     if (type == "reverb" && channel.kind == ChannelRef::Kind::bus)
-        o->setProperty ("mix", 1);   // 센드 버스의 리버브는 잔향만 낸다
+        o->setProperty ("mix", 1);   // 센드 버스의 리버브는 잔향만 출력합니다.
     effects.append (juce::var (o));
     if (! commitEffects (channel, *effects.getArray(), u8 ("효과 추가: ") + effectName (type)))
         return false;
@@ -1625,7 +1625,7 @@ bool MixerPanel::removeEffect (ChannelRef channel, int index)
     const auto name = effectSlotName (project_.effectsOf (channel)[(size_t) index]);
     effects.remove (index);
     const bool wasOpen = isEffectOpen (channel, index);
-    if (! commitEffects (channel, *effects.getArray(), u8 ("효과 지우기: ") + name))
+    if (! commitEffects (channel, *effects.getArray(), u8 ("효과 삭제: ") + name))
         return false;
     if (wasOpen)
         openEffect (channel, -1);
@@ -1655,7 +1655,7 @@ bool MixerPanel::toggleBypass (ChannelRef channel, int index)
         return false;
     const bool bypass = ! (bool) effects[index].getProperty ("bypass", false);
     effects.getArray()->set (index, mr::withEffectParameter (effects[index], "bypass", bypass ? juce::var (true) : juce::var()));
-    return commitEffects (channel, *effects.getArray(), u8 (bypass ? "우회" : "우회 끄기") + ": " + effectSlotName (project_.effectsOf (channel)[(size_t) index]));
+    return commitEffects (channel, *effects.getArray(), u8 (bypass ? "바이패스" : "바이패스 해제") + ": " + effectSlotName (project_.effectsOf (channel)[(size_t) index]));
 }
 
 bool MixerPanel::addSend (size_t track, size_t bus)
@@ -1673,7 +1673,7 @@ bool MixerPanel::removeSend (size_t track, int index)
     if (index < 0 || index >= (int) sends.size())
         return false;
     sends.erase (sends.begin() + index);
-    return commitSends (track, sends, u8 ("센드 지우기: ") + project_.channelName (ChannelRef::track (track)));
+    return commitSends (track, sends, u8 ("센드 삭제: ") + project_.channelName (ChannelRef::track (track)));
 }
 
 bool MixerPanel::setSendPreFader (size_t track, int index, bool preFader)
@@ -1722,7 +1722,7 @@ std::vector<std::pair<LearnTarget, juce::Rectangle<int>>> MixerPanel::learnableC
             return;
         const auto r = area (c);
         if (inRow && ! visible.contains (r.getCentre()))
-            return;   // 옆으로 밀려 보이지 않는 스트립
+            return;   // 옆으로 밀려 보이지 않는 스트립입니다.
         out.push_back ({ std::move (t), r });
     };
     auto strip = [&] (ChannelStrip& s, bool inRow)
@@ -1787,7 +1787,7 @@ bool MixerPanel::saveChain (ChannelRef channel, const juce::String& rawName)
     const auto name = juce::File::createLegalFileName (rawName.trim());
     if (presetFolder == juce::File() || name.isEmpty() || ! project_.loaded())
         return false;
-    // 사이드체인 키와 곡선은 곡의 것이라 빼고 쓴다
+    // 사이드체인 키와 오토메이션은 곡에 속하므로 빼고 저장합니다.
     auto effects = mr::effectsJson (project_.channelJson (channel));
     if (auto* arr = effects.getArray())
         for (auto& e : *arr)
@@ -1797,10 +1797,10 @@ bool MixerPanel::saveChain (ChannelRef channel, const juce::String& rawName)
     const auto folder = presetFolder.getChildFile ("Chains");
     if (! folder.createDirectory() || ! folder.getChildFile (name + ".json").replaceWithText (juce::JSON::toString (effects)))
     {
-        status (u8 ("효과 사슬을 쓰지 못했습니다: ") + folder.getFullPathName(), true);
+        status (u8 ("효과 체인 저장 실패: ") + folder.getFullPathName(), true);
         return false;
     }
-    status (u8 ("효과 사슬을 저장했습니다: ") + name + " (" + juce::String (effects.size()) + u8 ("개)"));
+    status (u8 ("효과 체인 저장 완료: ") + name + " (" + juce::String (effects.size()) + u8 ("개)"));
     return true;
 }
 
@@ -1810,12 +1810,12 @@ bool MixerPanel::loadChain (ChannelRef channel, const juce::String& name)
     const auto effects = juce::JSON::parse (file);
     if (presetFolder == juce::File() || ! file.existsAsFile() || effects.getArray() == nullptr)
         return false;
-    return commitEffects (channel, *effects.getArray(), u8 ("효과 사슬 불러오기: ") + name);
+    return commitEffects (channel, *effects.getArray(), u8 ("효과 체인 불러오기: ") + name);
 }
 
 void MixerPanel::askChainName (ChannelRef channel)
 {
-    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("효과 사슬 저장"), u8 ("이 채널의 효과를 순서대로 내 효과 사슬로 저장합니다."), juce::MessageBoxIconType::NoIcon, this);
+    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("효과 체인 저장"), u8 ("이 채널의 효과를 순서대로 내 효과 체인으로 저장합니다."), juce::MessageBoxIconType::NoIcon, this);
     nameDialog_->addTextEditor ("name", project_.channelName (channel));
     nameDialog_->addButton (u8 ("저장"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     nameDialog_->addButton (u8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -1878,13 +1878,17 @@ bool MixerPanel::addVca (std::optional<ChannelRef> member)
         json.getDynamicObject()->setProperty ("vca", name);
         extra.push_back (project_.channelChange (*member, json));
     }
-    if (! editVcas (list, std::move (extra), u8 ("VCA 더하기")))
+    if (! editVcas (list, std::move (extra), u8 ("VCA 추가")))
         return false;
-    status (name + u8 (" 를 더했습니다. 트랙이나 버스의 이름 메뉴에서 VCA 에 넣습니다."));
+    status (name + u8 (" 추가 완료. 트랙이나 버스의 이름 메뉴에서 채널을 VCA에 추가합니다."));
     return true;
 }
 
-// 이름이 old 인 VCA 에 속한 채널의 "vca" 를 바꾼다 (비면 지운다)
+/**
+ * 이름이 old인 VCA에 속한 채널의 "vca"를 변경합니다.
+ *
+ * now가 비어 있으면 "vca"를 삭제합니다.
+ */
 static std::vector<Project::Change> renameMembers (const Project& project, const std::string& old, const juce::String& now)
 {
     std::vector<Project::Change> changes;
@@ -1924,13 +1928,13 @@ bool MixerPanel::renameVca (size_t vca, const juce::String& newName)
         return false;
     if (std::any_of (vcas.begin(), vcas.end(), [&] (const mr::VcaSpec& v) { return juce::String::fromUTF8 (v.name.c_str()) == name; }))
     {
-        status (u8 ("같은 이름의 VCA 가 있습니다: ") + name, true);
+        status (u8 ("같은 이름의 VCA가 있습니다: ") + name, true);
         return false;
     }
     const auto old = vcas[vca].name;
     auto list = vcasJson();
     (*list.getArray())[(int) vca].getDynamicObject()->setProperty ("name", name);
-    return editVcas (list, renameMembers (project_, old, name), u8 ("VCA 이름 바꾸기: ") + name);
+    return editVcas (list, renameMembers (project_, old, name), u8 ("VCA 이름 변경: ") + name);
 }
 
 bool MixerPanel::removeVca (size_t vca)
@@ -1941,16 +1945,16 @@ bool MixerPanel::removeVca (size_t vca)
     const auto old = vcas[vca].name;
     auto list = vcasJson();
     list.getArray()->remove ((int) vca);
-    return editVcas (list, renameMembers (project_, old, {}), u8 ("VCA 지우기: ") + juce::String::fromUTF8 (old.c_str()));
+    return editVcas (list, renameMembers (project_, old, {}), u8 ("VCA 삭제: ") + juce::String::fromUTF8 (old.c_str()));
 }
 
 void MixerPanel::askVcaName (size_t vca)
 {
     if (vca >= project_.composition().vcas.size())
         return;
-    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("VCA 이름"), u8 ("속한 채널이 가리키는 이름도 함께 바뀝니다."), juce::MessageBoxIconType::NoIcon, this);
+    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("VCA 이름"), u8 ("속한 채널이 가리키는 이름도 함께 변경됩니다."), juce::MessageBoxIconType::NoIcon, this);
     nameDialog_->addTextEditor ("name", juce::String::fromUTF8 (project_.composition().vcas[vca].name.c_str()));
-    nameDialog_->addButton (u8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    nameDialog_->addButton (u8 ("변경"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     nameDialog_->addButton (u8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     nameDialog_->enterModalState (true, juce::ModalCallbackFunction::create (
         [safe = juce::Component::SafePointer<MixerPanel> (this), vca] (int result)
@@ -2000,7 +2004,7 @@ bool MixerPanel::assignVca (ChannelRef channel, const std::string& vca)
     else
         json.getDynamicObject()->setProperty ("vca", juce::String::fromUTF8 (vca.c_str()));
     juce::String error;
-    const auto name = (vca.empty() ? u8 ("VCA 에서 빼기: ") : u8 ("VCA 에 넣기: ")) + project_.channelName (channel);
+    const auto name = (vca.empty() ? u8 ("VCA에서 제거: ") : u8 ("VCA에 추가: ")) + project_.channelName (channel);
     if (! project_.editChannel (channel, json, name, error))
     {
         status (error.replaceCharacter ('\n', ' '), true);
@@ -2020,7 +2024,7 @@ juce::PopupMenu MixerPanel::vcaMenu (ChannelRef channel)
     for (const auto& v : c.vcas)
         m.addItem (juce::String::fromUTF8 (v.name.c_str()), true, v.name == current, [this, channel, name = v.name] { assignVca (channel, name); });
     m.addSeparator();
-    m.addItem (u8 ("새 VCA 를 만들어 넣기"), [this, channel] { addVca (channel); });
+    m.addItem (u8 ("새 VCA를 생성해 추가"), [this, channel] { addVca (channel); });
     return m;
 }
 
@@ -2049,7 +2053,7 @@ bool MixerPanel::addBus()
         status (error.replaceCharacter ('\n', ' '), true);
         return false;
     }
-    status (name + u8 (" 을 더했습니다. 트랙의 센드 슬롯에서 이 버스로 보냅니다."));
+    status (name + u8 (" 추가 완료. 트랙의 센드 슬롯에서 이 버스로 보냅니다."));
     return true;
 }
 
@@ -2083,7 +2087,7 @@ bool MixerPanel::renameBus (size_t bus, const juce::String& newName)
                 touched = true;
             }
         auto json = touched ? mr::withSends (project_.trackJson (t), sends) : project_.trackJson (t);
-        if (project_.composition().tracks[t].output == old)   // 이 버스로 나가는 트랙
+        if (project_.composition().tracks[t].output == old)   // 이 버스로 출력하는 트랙입니다.
         {
             json.getDynamicObject()->setProperty ("output", name);
             touched = true;
@@ -2092,7 +2096,7 @@ bool MixerPanel::renameBus (size_t bus, const juce::String& newName)
             changes.push_back ({ (int) t, {}, json });
     }
     juce::String error;
-    if (! project_.edit (changes, u8 ("버스 이름 바꾸기"), error))
+    if (! project_.edit (changes, u8 ("버스 이름 변경"), error))
     {
         status (error.replaceCharacter ('\n', ' '), true);
         return false;
@@ -2116,7 +2120,7 @@ bool MixerPanel::removeBus (size_t bus)
         sends.erase (std::remove_if (sends.begin(), sends.end(), [&] (const mr::SendSpec& s) { return s.bus == old; }), sends.end());
         bool touched = sends.size() != before;
         auto json = touched ? mr::withSends (project_.trackJson (t), sends) : project_.trackJson (t);
-        if (project_.composition().tracks[t].output == old)   // 이 버스로 나가던 트랙은 마스터로
+        if (project_.composition().tracks[t].output == old)   // 이 버스로 출력하던 트랙은 마스터로 출력합니다.
         {
             json.getDynamicObject()->removeProperty ("output");
             touched = true;
@@ -2127,7 +2131,7 @@ bool MixerPanel::removeBus (size_t bus)
     if (editor_->isVisible() && editor_->channel().kind == ChannelRef::Kind::bus)
         openEffect (ChannelRef::master(), -1);
     juce::String error;
-    if (! project_.edit (changes, u8 ("버스 지우기: ") + juce::String::fromUTF8 (old.c_str()), error))
+    if (! project_.edit (changes, u8 ("버스 삭제: ") + juce::String::fromUTF8 (old.c_str()), error))
     {
         status (error.replaceCharacter ('\n', ' '), true);
         return false;
@@ -2139,10 +2143,10 @@ void MixerPanel::askBusName (size_t bus)
 {
     if (bus >= project_.busCount())
         return;
-    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("버스 이름"), u8 ("이 버스로 가는 센드의 이름도 함께 바뀝니다."),
+    nameDialog_ = std::make_unique<juce::AlertWindow> (u8 ("버스 이름"), u8 ("이 버스로 가는 센드의 이름도 함께 변경됩니다."),
                                                        juce::MessageBoxIconType::NoIcon, this);
     nameDialog_->addTextEditor ("name", project_.channelName (ChannelRef::bus (bus)));
-    nameDialog_->addButton (u8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    nameDialog_->addButton (u8 ("변경"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     nameDialog_->addButton (u8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     nameDialog_->enterModalState (true, juce::ModalCallbackFunction::create (
         [safe = juce::Component::SafePointer<MixerPanel> (this), bus] (int result)
@@ -2158,7 +2162,7 @@ void MixerPanel::askBusName (size_t bus)
 
 void MixerPanel::openEffect (ChannelRef channel, int index)
 {
-    // 플러그인 효과는 그 플러그인의 창으로
+    // 플러그인 효과는 그 플러그인의 창을 엽니다.
     if (index >= 0 && project_.loaded() && (size_t) index < project_.effectsOf (channel).size()
         && project_.effectsOf (channel)[(size_t) index].type == "plugin")
     {

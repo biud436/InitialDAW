@@ -14,7 +14,7 @@ namespace daw
 namespace
 {
 
-// SMuFL 기호
+// SMuFL 기호의 코드 포인트입니다.
 constexpr juce::juce_wchar gClef = 0xE050, fClef = 0xE062, percussionClef = 0xE069;
 constexpr juce::juce_wchar headWhole = 0xE0A2, headHalf = 0xE0A3, headBlack = 0xE0A4, headX = 0xE0A9, headCircleX = 0xE0B3, headDiamond = 0xE0DB;
 constexpr juce::juce_wchar flagUp[] = { 0xE240, 0xE242, 0xE244 }, flagDown[] = { 0xE241, 0xE243, 0xE245 };
@@ -23,11 +23,25 @@ constexpr juce::juce_wchar accidentalGlyph[] = { 0xE264, 0xE260, 0xE261, 0xE262,
 constexpr juce::juce_wchar timeDigit0 = 0xE080, dotGlyph = 0xE1E7, braceGlyph = 0xE000, metQuarter = 0xE1D5;
 constexpr juce::juce_wchar dynamicP = 0xE520, dynamicM = 0xE521, dynamicF = 0xE522;
 
-constexpr int sharpPositions[] = { 8, 5, 9, 6, 3, 7, 4 };   // 높은음자리표, E4 가 0
+
+/**
+ * 조표 올림표의 위치
+ *
+ * 높은음자리표 기준이고 E4가 0입니다.
+ */
+constexpr int sharpPositions[] = { 8, 5, 9, 6, 3, 7, 4 };
 constexpr int flatPositions[] = { 4, 7, 3, 6, 2, 5, 1 };
 
-constexpr float headWidth = 1.18f;   // 칸 단위
-constexpr float staffGap = 7.0f;     // 큰보표 사이
+
+/**
+ * 음표 머리의 너비 (칸 단위)
+ */
+constexpr float headWidth = 1.18f;
+
+/**
+ * 큰보표 사이의 간격 (칸 단위)
+ */
+constexpr float staffGap = 7.0f;
 constexpr float topMargin = 7.0f, bottomMargin = 9.0f;
 
 int beamLevel (const std::string& type) { return type == "eighth" ? 1 : type == "16th" ? 2 : type == "32nd" ? 3 : 0; }
@@ -81,7 +95,7 @@ mr::Score ScorePanel::buildScoreFor (int track) const
     mr::ScoreOptions o;
     o.tracks = { (size_t) track };
     o.percussion = percussion;
-    double end = 0.0;   // 곡 전체의 마디 (다른 트랙의 음이 더 늦게 끝나도)
+    double end = 0.0;   // 다른 트랙의 음표가 더 늦게 끝나도 곡 전체의 마디를 그립니다.
     for (const auto& t : c.tracks)
         for (const auto& n : t.notes)
             end = std::max (end, n.startBeat + n.durationBeat);
@@ -112,7 +126,7 @@ void ScorePanel::timelineChanged()
         refresh();
         return;
     }
-    // 재생 위치가 다른 줄로 넘어가면 그 줄이 보이게
+    // 재생 위치가 다른 줄로 넘어가면 그 줄이 보이게 스크롤합니다.
     if (! score_.parts.empty())
     {
         const auto& measures = score_.parts.front().measures;
@@ -205,12 +219,12 @@ void ScorePanel::layoutFor (float width)
     auto keyWidth = [this] (const mr::KeySignature& k) { return k.fifths == 0 ? 0.0f : sp_ * (1.0f * (float) std::abs (k.fifths) + 0.6f); };
     const float timeWidth = sp_ * 3.0f, clefWidth = sp_ * 3.6f;
 
-    // 마디마다의 자연스러운 너비
+    // 마디마다의 자연스러운 너비를 계산합니다.
     struct Natural
     {
         std::vector<int> positions;
-        std::vector<float> gaps;      // positions[i] 에서 positions[i + 1] 까지
-        std::vector<float> extra;     // positions[i] 앞의 임시표 자리
+        std::vector<float> gaps;      // positions[i]에서 positions[i + 1]까지의 간격입니다.
+        std::vector<float> extra;     // positions[i] 앞의 임시표 너비입니다.
         float width = 0.0f;
     };
     std::vector<Natural> natural (part.measures.size());
@@ -267,7 +281,7 @@ void ScorePanel::layoutFor (float width)
             prefix.push_back (pre);
             ++j;
         }
-        // 줄을 채운다 (마지막 줄은 많이 늘리지 않는다)
+        // 줄을 채웁니다. 마지막 줄은 많이 늘리지 않습니다.
         float naturalSum = 0.0f, prefixSum = 0.0f;
         for (size_t k = i; k < j; ++k)
         {
@@ -316,7 +330,7 @@ void ScorePanel::layoutFor (float width)
 
 void ScorePanel::glyph (juce::Graphics& g, juce::juce_wchar code, float x, float y, float scale) const
 {
-    if (printing_)   // 쪽은 크게 키워 그리므로 정수 자리로 반올림하지 않는다
+    if (printing_)   // 쪽은 크게 확대해 그리므로 정수 위치로 반올림하지 않습니다.
     {
         juce::GlyphArrangement glyphs;
         glyphs.addLineOfText (scale != 1.0f ? music_.withPointHeight (music_.getHeightInPoints() * scale) : music_, juce::String::charToString (code), x, y);
@@ -346,12 +360,12 @@ void ScorePanel::paint (juce::Graphics& g)
     };
     if (! hasMusicFont())
     {
-        message (juce::String::fromUTF8 ("악보 글꼴(Bravura)이 없습니다. ./build.sh 가 external/bravura 에 받은 뒤 다시 빌드하면 악보가 보입니다."));
+        message (juce::String::fromUTF8 ("악보 글꼴(Bravura)이 없습니다. ./build.sh가 external/bravura에 내려받은 뒤 다시 빌드하면 악보가 표시됩니다."));
         return;
     }
     if (track_ < 0 || ! project_.loaded())
     {
-        message (juce::String::fromUTF8 ("트랙을 고르면 그 트랙의 악보가 여기에 나옵니다."));
+        message (juce::String::fromUTF8 ("트랙을 선택하면 그 트랙의 악보가 여기에 표시됩니다."));
         return;
     }
     if (score_.parts.empty())
@@ -359,7 +373,7 @@ void ScorePanel::paint (juce::Graphics& g)
         message (juce::String::fromUTF8 ("오디오 트랙에는 악보가 없습니다."));
         return;
     }
-    // 종이처럼 밝은 바탕
+    // 종이처럼 밝은 바탕을 칠합니다.
     g.setColour (juce::Colour (0xfff4f1ea));
     g.fillRect (getLocalBounds().withTrimmedRight (scrollBarSize));
     g.setFont (music_);
@@ -372,14 +386,14 @@ void ScorePanel::paint (juce::Graphics& g)
         g.addTransform (juce::AffineTransform::translation (0.0f, -scroll_));
         paintSystem (g, system, s);
     }
-    // 조를 추정했으면 알린다
+    // 조를 추정했으면 그 사실을 표시합니다.
     g.setFont (uiFont (11.0f));
     g.setColour (juce::Colour (0xff6b6457));
     const auto& part = score_.parts.front();
     g.drawText (juce::String::fromUTF8 (part.name.c_str())
                     + (part.percussion ? juce::String::fromUTF8 ("    타악기 보표")
                                        : "    " + juce::String (mr::keyName (score_.key))
-                                             + (score_.keyEstimated ? juce::String::fromUTF8 (" (음으로 추정, 곡에 key 를 적으면 그 조)") : juce::String())),
+                                             + (score_.keyEstimated ? juce::String::fromUTF8 (" (음표로 추정. 곡에 key를 적으면 그 조를 사용합니다.)") : juce::String())),
                 juce::Rectangle<int> (12, 4, getWidth() - 40, 16), juce::Justification::centredLeft);
 }
 
@@ -437,7 +451,7 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
     const float right = s.measures.empty() ? left : s.measures.back().x + s.measures.back().width;
     const juce::Colour ink (0xff1d1b18);
     g.setColour (ink);
-    // 오선
+    // 오선을 그립니다.
     for (int st = 0; st < staves; ++st)
         for (int line = 0; line < 5; ++line)
             g.fillRect (juce::Rectangle<float> (left, staffTop (s, st) + (float) line * sp_ - 0.5f, right - left, 1.1f));
@@ -445,7 +459,7 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
     g.fillRect (juce::Rectangle<float> (left - 0.6f, systemTop, 1.3f, systemBottom - systemTop));
     if (staves > 1)
         glyph (g, braceGlyph, left - sp_ * 1.6f, systemBottom, (systemBottom - systemTop) / (4.0f * sp_));
-    // 마디 번호
+    // 마디 번호를 적습니다.
     if (! s.measures.empty())
     {
         g.setFont (uiFont (sp_ * 1.3f));
@@ -456,7 +470,7 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
     if (! s.measures.empty())
         paintHeader (g, s, left, s.measures.front().index, true, true, part.measures[s.measures.front().index].timeChanged);
 
-    // 템포 기호: 줄 안에서 가까이 붙으면(8 칸 안) 뒤의 것만
+    // 템포 기호는 줄 안에서 8칸 안으로 가까이 붙으면 뒤의 것만 그립니다.
     std::vector<std::pair<float, double>> tempoMarks;
     for (const auto& m : s.measures)
         for (const auto& t : part.measures[m.index].tempo)
@@ -474,7 +488,7 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
         g.setFont (music_);
     }
 
-    // 셈여림 (큰보표는 보표 사이, 아니면 보표 아래) 과 페달 줄 (맨 아래 보표 아래)
+    // 셈여림은 큰보표이면 보표 사이에, 아니면 보표 아래에 그립니다. 페달 줄은 맨 아래 보표 아래에 그립니다.
     {
         const float dynamicY = staves > 1 ? staffTop (s, 0) + 4.0f * sp_ + staffGap * sp_ * 0.5f + 0.7f * sp_ : systemBottom + 3.2f * sp_;
         const float pedalY = systemBottom + 5.4f * sp_, tick = 0.9f * sp_;
@@ -529,10 +543,10 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
         const auto& measure = part.measures[m.index];
         if (m.showKey || m.showTime)
             paintHeader (g, s, m.x + sp_ * 0.6f, m.index, false, m.showKey, m.showTime);
-        // 마디 줄 (큰보표는 이어서)
+        // 마디선을 그립니다. 큰보표는 두 보표를 이어서 그립니다.
         g.setColour (ink);
         g.fillRect (juce::Rectangle<float> (m.x + m.width - 0.6f, systemTop, 1.2f, systemBottom - systemTop));
-        // 마커
+        // 마커를 그립니다.
         for (const auto& name : measure.markers)
         {
             g.setFont (uiFont (sp_ * 1.3f, true));
@@ -545,7 +559,7 @@ void ScorePanel::paintSystem (juce::Graphics& g, const SystemLayout& s, size_t s
         }
         for (int st = 0; st < staves; ++st)
             paintStaffEvents (g, s, m, st);
-        // 재생 위치
+        // 재생 위치를 그립니다.
         const double start = measure.startBeat, end = start + measure.length / (double) mr::divisionsPerQuarter;
         if (! printing_ && playhead >= start - 1.0e-9 && playhead < end)
         {
@@ -570,7 +584,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
     const juce::Colour ink (0xff1d1b18);
     const float head = headWidth * sp_;
 
-    // 빔 묶음: 8분음표보다 짧은 음이 한 박(셋잇단은 그 칸) 안에서 이어지면
+    // 8분음표보다 짧은 음표가 한 박 안에서 이어지면 빔으로 묶습니다. 셋잇단은 셋잇단의 칸 안에서 묶습니다.
     const int beatLen = measure.beatUnit == 8 && measure.beatsPerBar % 3 == 0 ? 36 : measure.beatUnit >= 8 ? 24 : 96 / measure.beatUnit;
     std::vector<int> group (events.size(), -1);
     std::vector<std::vector<size_t>> groups;
@@ -597,7 +611,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
     for (size_t i = 0; i < events.size(); ++i)
         if (group[i] >= 0 && groups[(size_t) group[i]].size() < 2)
             group[i] = -1;
-    // 묶음마다의 기둥 방향과 빔 높이
+    // 묶음마다 기둥 방향과 빔 높이를 결정합니다.
     std::vector<bool> groupDown (groups.size(), false);
     std::vector<float> groupBeam (groups.size(), 0.0f);
     for (size_t k = 0; k < groups.size(); ++k)
@@ -640,7 +654,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
                 glyph (g, dotGlyph, x + head + sp_ * (0.5f + 0.6f * (float) d), positionY (top, 5));
             continue;
         }
-        // 음표 머리 (2도로 붙은 음은 기둥 반대쪽으로)
+        // 음표 머리를 그립니다. 2도로 붙은 음은 기둥 반대쪽에 놓습니다.
         std::vector<int> positions;
         for (const auto& p : e.pitches)
             positions.push_back (positionOf (p, clef));
@@ -654,7 +668,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             for (const int pos : positions)
                 sum += (float) pos;
             const float average = positions.empty() ? 4.0f : sum / (float) positions.size();
-            down = ! positions.empty() && (clef == mr::Clef::percussion ? average < 3.0f : average >= 4.0f);   // 타악기는 킥과 페달만 아래로
+            down = ! positions.empty() && (clef == mr::Clef::percussion ? average < 3.0f : average >= 4.0f);   // 타악기는 킥과 페달만 기둥을 아래로 그립니다.
         }
         std::vector<float> offsets (positions.size(), 0.0f);
         if (down)
@@ -674,7 +688,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             const int pos = positions[k];
             const float y = positionY (top, pos);
             const float hx = x + offsets[k];
-            // 덧줄
+            // 덧줄을 그립니다.
             for (int q = -2; q >= pos; q -= 2)
                 g.fillRect (juce::Rectangle<float> (hx - 0.4f * sp_, positionY (top, q) - 0.5f, head + 0.8f * sp_, 1.1f));
             for (int q = 10; q <= pos; q += 2)
@@ -691,7 +705,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
                 glyph (g, accidentalGlyph[*p.accidental + 2], x - sp_ * (1.3f + 1.1f * (float) (accidentalIndex++ % 2)), y);
             for (int d = 0; d < e.dots; ++d)
                 glyph (g, dotGlyph, x + head + sp_ * (0.5f + 0.6f * (float) d) + std::max (0.0f, offsets[k]), positionY (top, pos % 2 == 0 ? pos + 1 : pos));
-            // 붙임줄: 같은 높이의 다음 음까지 (다음 줄이면 이 줄 끝까지)
+            // 붙임줄은 같은 높이의 다음 음까지 그리고 다음 음이 다음 줄에 있으면 이 줄 끝까지 그립니다.
             if (p.tieStart)
             {
                 float endX = s.measures.back().x + s.measures.back().width;
@@ -714,7 +728,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
                 g.strokePath (tie, juce::PathStrokeType (0.6f));
             }
         }
-        // 기둥과 꼬리
+        // 기둥과 꼬리를 그립니다.
         if (! whole && ! positions.empty())
         {
             const float highY = positionY (top, positions.back()), lowY = positionY (top, positions.front());
@@ -728,13 +742,13 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             if (level > 0 && group[i] < 0)
                 glyph (g, down ? flagDown[level - 1] : flagUp[level - 1], sx - 0.06f * sp_, endY);
         }
-        // 스타카토: 기둥의 반대쪽 머리 바깥에 점
+        // 스타카토는 기둥 반대쪽의 머리 바깥에 점으로 그립니다.
         if (e.staccato && ! positions.empty())
         {
             const float dy = down ? positionY (top, positions.back()) - 1.1f * sp_ : positionY (top, positions.front()) + 1.1f * sp_;
             g.fillEllipse (x + head * 0.5f - 0.2f * sp_, dy - 0.2f * sp_, 0.4f * sp_, 0.4f * sp_);
         }
-        // 굴리는 화음: 머리 왼쪽의 물결줄
+        // 굴리는 화음은 머리 왼쪽에 물결줄로 그립니다.
         if (e.arpeggio && positions.size() > 1)
         {
             const float ax = x - sp_ * (std::any_of (e.pitches.begin(), e.pitches.end(), [] (const mr::NotatedPitch& p) { return p.accidental.has_value(); }) ? 2.9f : 1.0f);
@@ -746,7 +760,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
                 wave.quadraticTo (ax + (float) side * 0.35f * sp_, std::min (y1, y + 0.25f * sp_), ax, std::min (y1, y + 0.5f * sp_));
             g.strokePath (wave, juce::PathStrokeType (0.16f * sp_));
         }
-        // 앞꾸밈음: 본 음 앞의 작은 8분음표 (기둥 위, 빗금)
+        // 앞꾸밈음은 본 음 앞에 기둥이 위로 향하고 빗금이 있는 작은 8분음표로 그립니다.
         for (size_t k = 0; k < e.grace.size(); ++k)
         {
             const int pos = positionOf (e.grace[k], clef);
@@ -762,7 +776,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             glyph (g, flagUp[0], sx - 0.05f * sp_, stemTop, small);
             g.drawLine (sx - 0.7f * sp_, gy - 0.9f * sp_, sx + 0.7f * sp_, gy - 1.9f * sp_, 0.12f * sp_);
         }
-        // 가사
+        // 가사를 적습니다.
         if (! e.lyric.empty() && e.lyric != "-")
         {
             g.setFont (uiFont (sp_ * 1.4f));
@@ -771,7 +785,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             g.setFont (music_);
         }
     }
-    // 빔
+    // 빔을 그립니다.
     for (size_t k = 0; k < groups.size(); ++k)
     {
         const auto& members = groups[k];
@@ -807,7 +821,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
                         beam (xs[a] - 0.06f * sp_, xs[a] + stub, level);
                 }
             }
-        // 셋잇단 숫자
+        // 셋잇단 숫자를 적습니다.
         if (events[members.front()].triplet)
         {
             g.setFont (uiFont (sp_ * 1.3f, true).italicised());
@@ -817,7 +831,7 @@ void ScorePanel::paintStaffEvents (juce::Graphics& g, const SystemLayout& s, con
             g.setFont (music_);
         }
     }
-    // 빔 없는 셋잇단 (4분음표 셋잇단 등): 묶음 위에 숫자
+    // 4분음표 셋잇단처럼 빔이 없는 셋잇단은 묶음 위에 숫자를 적습니다.
     for (size_t i = 0; i < events.size(); ++i)
         if (events[i].tupletStart && group[i] < 0)
         {
@@ -899,7 +913,7 @@ std::vector<ScorePanel::PrintedPage> ScorePanel::printPages (const PrintSetup& s
     const float shiftX = setup.margin - 3.0f * sp_;
     const float titleHeight = 58.0f, runningHeight = 22.0f, footerHeight = 20.0f;
 
-    // 쪽 나누기: 줄 하나는 쪽 경계에서 자르지 않는다
+    // 쪽을 나눕니다. 줄 하나는 쪽 경계에서 자르지 않습니다.
     std::vector<std::vector<size_t>> pageSystems;
     std::vector<size_t> current;
     float used = 0.0f;

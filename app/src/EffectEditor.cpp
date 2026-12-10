@@ -48,7 +48,9 @@ mr::EffectParameter bandParameter (const std::string& key)
 
 double numberOr (const juce::var& v, double fallback) { return v.isDouble() || v.isInt() || v.isInt64() ? (double) v : fallback; }
 
-// 효과 객체의 automation 에 이 매개변수의 곡선이 있는가
+/**
+ * 효과 객체의 automation에 이 파라미터의 오토메이션이 있는지 확인합니다.
+ */
 bool automated (const juce::var& effect, const std::string& key)
 {
     const auto lane = effect.getProperty ("automation", juce::var()).getProperty (juce::Identifier (key.c_str()), juce::var());
@@ -60,7 +62,7 @@ const char* const bandTypes[] = { "peak", "lowShelf", "highShelf" };
 } // namespace
 
 // ---------------------------------------------------------------------------
-// eq 곡선
+// eq 응답 곡선
 // ---------------------------------------------------------------------------
 
 void EqCurve::setParams (const juce::var& params)
@@ -118,7 +120,7 @@ void EqCurve::paint (juce::Graphics& g)
 }
 
 // ---------------------------------------------------------------------------
-// 매개변수 칸
+// 파라미터 패널
 // ---------------------------------------------------------------------------
 
 struct EffectEditor::Row
@@ -128,7 +130,13 @@ struct EffectEditor::Row
     mr::EffectParameter info;
     juce::Label label;
     std::unique_ptr<juce::Slider> slider;
-    std::unique_ptr<juce::ToggleButton> toggle;   // 켜기와 끄기 매개변수, 또는 선택적 매개변수를 쓰는지
+
+    /**
+     * 켜고 끄는 파라미터의 버튼
+     *
+     * 선택적 파라미터에서는 그 파라미터를 사용하는지 나타냅니다.
+     */
+    std::unique_ptr<juce::ToggleButton> toggle;
     std::unique_ptr<juce::ComboBox> combo;
     std::unique_ptr<juce::TextButton> button;
     bool dragging = false;
@@ -140,21 +148,21 @@ EffectEditor::EffectEditor (MixerPanel& panel, Project& project) : panel_ (panel
     title_.setFont (uiFont (14.0f, true));
     title_.setColour (juce::Label::textColourId, colours::text);
     addAndMakeVisible (title_);
-    bypass_.setButtonText (u8 ("우회"));
-    bypass_.setTooltip (u8 ("처리하지 않고 지연만 지킵니다."));
+    bypass_.setButtonText (u8 ("바이패스"));
+    bypass_.setTooltip (u8 ("처리하지 않고 레이턴시만 유지합니다."));
     bypass_.onClick = [this]
     {
         if (! updating_)
             panel_.toggleBypass (channel_, index_);
     };
     addAndMakeVisible (bypass_);
-    remove_.setButtonText (u8 ("지우기"));
+    remove_.setButtonText (u8 ("삭제"));
     remove_.onClick = [this] { panel_.removeEffect (channel_, index_); };
     addAndMakeVisible (remove_);
     close_.setButtonText (u8 ("닫기"));
     close_.onClick = [this] { if (onClose) onClose(); };
     preset_.setButtonText (u8 ("프리셋"));
-    preset_.setTooltip (u8 ("기본 프리셋과 내 프리셋을 고르거나 지금 값을 프리셋으로 저장합니다"));
+    preset_.setTooltip (u8 ("기본 프리셋이나 내 프리셋을 선택하거나 현재 값을 프리셋으로 저장합니다."));
     preset_.onClick = [this] { showPresetMenu(); };
     addAndMakeVisible (preset_);
     addAndMakeVisible (close_);
@@ -259,7 +267,7 @@ void EffectEditor::addNumberRow (const std::string& key, const mr::EffectParamet
     if (info.optional)
     {
         r->toggle = std::make_unique<juce::ToggleButton>();
-        r->toggle->setTooltip (u8 ("켜면 이 값을 씁니다."));
+        r->toggle->setTooltip (u8 ("켜면 이 값을 사용합니다."));
         r->toggle->onClick = [this, r]
         {
             if (updating_)
@@ -386,7 +394,7 @@ void EffectEditor::build()
     shape_ = shapeOf (effect);
 
     if (type == "reverb")
-        addChoiceRow ("mode", u8 ("방식"), { u8 ("컨볼루션 (만든 홀 IR)"), u8 ("알고리즘") });
+        addChoiceRow ("mode", u8 ("방식"), { u8 ("컨볼루션 (생성한 홀 IR)"), u8 ("알고리즘") });
     if (type == "filter")
         addChoiceRow ("mode", u8 ("방식"), { u8 ("저역 통과"), u8 ("고역 통과"), u8 ("대역 통과"), u8 ("노치") });
     if (type == "tremolo")
@@ -413,7 +421,7 @@ void EffectEditor::build()
             rows_.back()->info = p;
         }
         else
-            addNumberRow (p.key, p, parameterLabel (type, p.key) + (automated (effect, p.key) ? u8 (" (곡선)") : juce::String()));
+            addNumberRow (p.key, p, parameterLabel (type, p.key) + (automated (effect, p.key) ? u8 (" (오토메이션)") : juce::String()));
     }
     if (type == "eq")
     {
@@ -424,7 +432,7 @@ void EffectEditor::build()
             addHeadingRow (u8 ("대역 ") + juce::String (b + 1));
             auto* heading = rows_.back().get();
             heading->band = b;
-            heading->button = std::make_unique<juce::TextButton> (u8 ("지우기"));
+            heading->button = std::make_unique<juce::TextButton> (u8 ("삭제"));
             heading->button->onClick = [this, b]
             {
                 auto effects = mr::effectsJson (project_.channelJson (channel_));
@@ -433,7 +441,7 @@ void EffectEditor::build()
                 if (auto* arr = list.getArray(); arr != nullptr && b < arr->size())
                     arr->remove (b);
                 effects.getArray()->set (index_, mr::withEffectParameter (e, "bands", list.getArray()->isEmpty() ? juce::var() : list));
-                commitEffects (*effects.getArray(), u8 ("EQ 대역 지우기"));
+                commitEffects (*effects.getArray(), u8 ("EQ 대역 삭제"));
             };
             content_.addAndMakeVisible (*heading->button);
             addChoiceRow ("type", u8 ("모양"), { bandTypeName ("peak"), bandTypeName ("lowShelf"), bandTypeName ("highShelf") }, b);
@@ -488,14 +496,14 @@ void EffectEditor::updateValues()
             }
             if (r.band < 0 && automated (effect, r.key))
             {
-                r.slider->setEnabled (false);   // 곡선이 값을 정한다 (손잡이는 곡선이 없을 때의 값)
-                r.slider->setTooltip (u8 ("곡의 곡선(automation)이 이 값을 정합니다. 손잡이는 곡선이 없을 때의 값을 보이고, 곡선을 지우기 전에는 바꿀 수 없습니다."));
+                r.slider->setEnabled (false);   // 오토메이션이 값을 결정하고 슬라이더는 오토메이션이 없을 때의 값을 표시합니다.
+                r.slider->setTooltip (u8 ("곡의 오토메이션(automation)이 이 값을 결정합니다. 슬라이더는 오토메이션이 없을 때의 값을 표시합니다. 오토메이션을 삭제하기 전에는 값을 변경할 수 없습니다."));
                 r.label.setTooltip (r.slider->getTooltip());
             }
             if (type == "delay" && r.key == "timeMs" && effect.hasProperty ("timeBeats"))
-                r.slider->setEnabled (false);   // 박으로 정한 지연이 시간을 대신한다
+                r.slider->setEnabled (false);   // 박 단위로 설정한 딜레이 시간이 ms 값을 대신합니다.
             if (r.key == "rateHz" && effect.hasProperty ("rateBeats"))
-                r.slider->setEnabled (false);   // 박으로 정한 주기가 빠르기를 대신한다
+                r.slider->setEnabled (false);   // 박 단위로 설정한 주기가 빠르기를 대신합니다.
         }
         else if (r.toggle != nullptr && r.info.toggle)
             r.toggle->setToggleState (numberOr (source.getProperty (key, juce::var()), r.info.defaultValue) >= 0.5, juce::dontSendNotification);
@@ -533,7 +541,7 @@ void EffectEditor::updateValues()
             }
             else if (! r.info.choices.empty())
             {
-                // 값에 가장 가까운 선택지
+                // 값에 가장 가까운 선택지를 고릅니다.
                 const double x = numberOr (v, r.info.defaultValue);
                 for (size_t c = 0; c < r.info.choices.size(); ++c)
                     if (std::abs (r.info.choices[c] - x) < std::abs (r.info.choices[(size_t) selected] - x))
@@ -582,7 +590,7 @@ void EffectEditor::commit (const std::string& key, const juce::var& value, int b
 
 void EffectEditor::commitEffects (juce::Array<juce::var> effects, const juce::String& what)
 {
-    panel_.commitEffects (channel_, effects, u8 ("효과 매개변수: ") + what);
+    panel_.commitEffects (channel_, effects, u8 ("효과 파라미터: ") + what);
 }
 
 void EffectEditor::setDelayBeats (bool on, double beats, const juce::String& what)
@@ -593,7 +601,7 @@ void EffectEditor::setDelayBeats (bool on, double beats, const juce::String& wha
     auto e = effects[index_];
     if (on)
     {
-        // 두 값이 함께 있으면 timeMs 는 쓰이지 않는다 (검사가 경고한다)
+        // 두 값이 함께 있으면 timeMs는 사용되지 않고 검사가 경고합니다.
         e = mr::withEffectParameter (e, "timeBeats", beats);
         e = mr::withEffectParameter (e, "timeMs", juce::var());
     }
@@ -618,13 +626,13 @@ void EffectEditor::setRateBeats (bool on, double beats, const juce::String& what
     auto e = effects[index_];
     if (on)
     {
-        // 두 값이 함께 있으면 rateHz 는 쓰이지 않는다 (검사가 경고한다)
+        // 두 값이 함께 있으면 rateHz는 사용되지 않고 검사가 경고합니다.
         e = mr::withEffectParameter (e, "rateBeats", beats);
         e = mr::withEffectParameter (e, "rateHz", juce::var());
     }
     else
     {
-        // 첫 템포에서 같은 주기의 빠르기
+        // 첫 템포에서 같은 주기가 되는 빠르기를 계산합니다.
         const auto& tempo = project_.composition().tempo;
         const double bpm = tempo.empty() ? 120.0 : tempo.front().bpm;
         if (const auto* info = mr::findEffectParameter (type, "rateHz"))
@@ -640,7 +648,7 @@ std::vector<std::pair<std::string, juce::Slider*>> EffectEditor::learnableSlider
     std::vector<std::pair<std::string, juce::Slider*>> out;
     for (auto& r : rows_)
         if (r->slider != nullptr && r->band < 0 && r->slider->isVisible()
-            && viewport_.getViewArea().intersects (r->slider->getBoundsInParent()))   // 스크롤로 가려지지 않은 줄
+            && viewport_.getViewArea().intersects (r->slider->getBoundsInParent()))   // 스크롤로 가려지지 않은 줄만 포함합니다.
             out.push_back ({ r->key, r->slider.get() });
     return out;
 }
@@ -702,17 +710,17 @@ bool EffectEditor::saveUserPreset (const juce::String& rawName)
     const auto folder = userPresetFolder();
     if (name.isEmpty() || folder == juce::File())
         return false;
-    // 지금 값 (우회, 주석, 사이드체인 키, 곡선은 프리셋에 넣지 않는다)
+    // 현재 값을 저장합니다. 바이패스, 주석, 사이드체인 키, 오토메이션은 프리셋에 포함하지 않습니다.
     auto effect = effectJson().clone();
     if (auto* o = effect.getDynamicObject())
         for (const char* key : { "bypass", "comment", "sidechain", "automation" })
             o->removeProperty (key);
     if (! folder.createDirectory() || ! folder.getChildFile (name + ".json").replaceWithText (juce::JSON::toString (effect)))
     {
-        panel_.status (u8 ("프리셋을 쓰지 못했습니다: ") + folder.getFullPathName(), true);
+        panel_.status (u8 ("프리셋 저장 실패: ") + folder.getFullPathName(), true);
         return false;
     }
-    panel_.status (u8 ("프리셋을 저장했습니다: ") + effectName (effectType()) + " " + name);
+    panel_.status (u8 ("프리셋 저장 완료: ") + effectName (effectType()) + " " + name);
     return true;
 }
 
@@ -742,9 +750,9 @@ void EffectEditor::showPresetMenu()
     }
     m.addSeparator();
     const bool canSave = userPresetFolder() != juce::File();
-    m.addItem (u8 ("지금 값을 프리셋으로 저장..."), canSave, false, [this]
+    m.addItem (u8 ("현재 값을 프리셋으로 저장..."), canSave, false, [this]
     {
-        auto dialog = std::make_shared<juce::AlertWindow> (u8 ("프리셋 저장"), u8 ("이 효과의 지금 값을 내 프리셋으로 저장합니다."), juce::MessageBoxIconType::NoIcon, this);
+        auto dialog = std::make_shared<juce::AlertWindow> (u8 ("프리셋 저장"), u8 ("이 효과의 현재 값을 내 프리셋으로 저장합니다."), juce::MessageBoxIconType::NoIcon, this);
         dialog->addTextEditor ("name", {});
         dialog->addButton (u8 ("저장"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         dialog->addButton (u8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
@@ -759,7 +767,7 @@ void EffectEditor::showPresetMenu()
         juce::PopupMenu remove;
         for (const auto& name : mine)
             remove.addItem (name, [this, name] { deleteUserPreset (name); });
-        m.addSubMenu (u8 ("내 프리셋 지우기"), remove);
+        m.addSubMenu (u8 ("내 프리셋 삭제"), remove);
     }
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&preset_));
 }

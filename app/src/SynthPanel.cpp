@@ -33,7 +33,11 @@ juce::String engineLabel (const std::string& engine)
     return u8 ("감산 합성 (오실레이터, 필터, 엔벨로프)");
 }
 
-// 어느 단면이 어느 줄에 놓이고 그래프를 갖는가
+/**
+ * 엔진마다 영역을 놓을 줄을 반환합니다.
+ *
+ * 그래프가 있는 영역은 hasGraph가 결정합니다.
+ */
 std::vector<std::vector<std::string>> rowsFor (const std::string& engine)
 {
     if (engine == "subtractive")
@@ -50,7 +54,9 @@ bool hasGraph (const std::string& engine, const std::string& section)
     return section == "oscillator" || section == "filter" || section == "amp" || section == "decay" || (engine != "subtractive" && section == "output");
 }
 
-// 표시창과 트랙 이름, 초기화 단추가 들어가는 폭
+/**
+ * 표시창, 트랙 이름, 초기화 버튼이 들어가는 너비
+ */
 constexpr int minimumWidth = 640;
 
 } // namespace
@@ -63,7 +69,11 @@ struct SynthPanel::Knob
     bool dragging = false;
 };
 
-// 고르는 매개변수 (필터 방식): 단면 머리의 목록
+/**
+ * 선택형 파라미터의 목록입니다.
+ *
+ * 필터 방식이 선택형 파라미터이고 영역 머리에 놓습니다.
+ */
 struct SynthPanel::Choice
 {
     mr::ParameterInfo info;
@@ -77,7 +87,7 @@ SynthPanel::SynthPanel (Project& project, size_t track, std::string preset, mr::
     params_ = mr::synthParameters (preset_, &base_);
     for (const auto& p : params_)
     {
-        if (p.toggle)   // 켜고 끄는 값(필터 켜기, 모노)은 단면 머리의 단추
+        if (p.toggle)   // 필터 켜기와 모노처럼 켜고 끄는 값은 영역 머리의 버튼입니다.
         {
             auto button = std::make_unique<juce::ToggleButton> (parameterLabel ("synth", p.key));
             auto* b = button.get();
@@ -94,7 +104,7 @@ SynthPanel::SynthPanel (Project& project, size_t track, std::string preset, mr::
             switches_.push_back ({ p, std::move (button) });
             continue;
         }
-        if (! p.choices.empty())   // 필터 방식은 단면 머리의 목록
+        if (! p.choices.empty())   // 필터 방식은 영역 머리의 목록입니다.
         {
             auto choice = std::make_unique<Choice>();
             auto* c = choice.get();
@@ -129,16 +139,16 @@ SynthPanel::SynthPanel (Project& project, size_t track, std::string preset, mr::
                 [info] (double, double, double v) { return roundParameter (info, v); }));
         else
         {
-            juce::NormalisableRange<double> range (p.minimum, p.maximum);   // 반올림은 값을 쓸 때 한다 (roundParameter)
+            juce::NormalisableRange<double> range (p.minimum, p.maximum);   // 반올림은 값을 저장할 때 roundParameter가 합니다.
             if (p.skewMid > p.minimum && p.skewMid < p.maximum)
                 range.setSkewForCentre (p.skewMid);
             s.setNormalisableRange (range);
         }
         s.setDoubleClickReturnValue (true, roundParameter (p, p.defaultValue));
         s.setColour (juce::Slider::trackColourId, accent_);
-        s.getProperties().set ("arcFrom", p.minimum < 0.0 && p.maximum > 0.0 ? s.valueToProportionOfLength (0.0) : 0.0);   // 레벨과 음높이는 0 에서
+        s.getProperties().set ("arcFrom", p.minimum < 0.0 && p.maximum > 0.0 ? s.valueToProportionOfLength (0.0) : 0.0);   // 레벨과 음높이의 호는 0에서 시작합니다.
         auto tip = parameterTooltip ("synth", p.key);
-        s.setTooltip (parameterLabel ("synth", p.key) + (tip.isNotEmpty() ? ": " + tip : juce::String()) + u8 (" (두 번 클릭하면 기본값)"));
+        s.setTooltip (parameterLabel ("synth", p.key) + (tip.isNotEmpty() ? ": " + tip : juce::String()) + u8 ("\n더블클릭하면 기본값으로 돌아갑니다."));
         s.onDragStart = [k] { k->dragging = true; };
         s.onValueChange = [this, k]
         {
@@ -159,11 +169,11 @@ SynthPanel::SynthPanel (Project& project, size_t track, std::string preset, mr::
         knobs_.push_back (std::move (knob));
     }
     reset_.setButtonText (u8 ("초기화"));
-    reset_.setTooltip (u8 ("이 트랙의 신스 값을 지우고 프리셋 그대로 돌아갑니다"));
+    reset_.setTooltip (u8 ("이 트랙의 신스 값을 삭제하고 프리셋의 값으로 되돌립니다."));
     reset_.onClick = [this] { reset(); };
     addAndMakeVisible (reset_);
 
-    // 단면과 손잡이를 줄마다 놓는다
+    // 영역과 노브를 줄마다 놓습니다.
     for (const auto& row : rowsFor (engine_))
         for (const auto& name : row)
         {
@@ -207,7 +217,7 @@ juce::ComboBox* SynthPanel::choice (const juce::String& key)
 
 void SynthPanel::layoutSections()
 {
-    // 줄마다 단면의 너비 (손잡이 수, 그래프의 최소 너비), 뒷줄은 앞줄의 너비에 맞춰 늘인다
+    // 줄마다 영역의 너비를 노브 수와 그래프의 최소 너비로 계산합니다. 뒷줄은 앞줄의 너비에 맞춰 늘립니다.
     const auto rows = rowsFor (engine_);
     std::vector<std::vector<int>> widths;
     int widest = 0;
@@ -356,7 +366,7 @@ void SynthPanel::commit (const std::string& key, double value, const juce::Strin
             info = &p;
     if (info == nullptr)
         return;
-    // 기본값으로 돌아가면 그 키를 지운다 (곡에는 프리셋과 다른 값만 남는다)
+    // 기본값으로 돌아가면 그 키를 삭제합니다. 곡에는 프리셋과 다른 값만 남습니다.
     const bool isDefault = std::abs (value - info->defaultValue) < 1.0e-9 || std::abs (value - roundParameter (*info, info->defaultValue)) < 1.0e-9;
     const auto& synth = project_.composition().tracks[track_].synth;
     const auto it = synth.find (key);
@@ -365,7 +375,7 @@ void SynthPanel::commit (const std::string& key, double value, const juce::Strin
         repaint();
         return;
     }
-    // 고르는 매개변수는 이름으로 쓴다 ("filterMode": "highpass")
+    // 선택형 파라미터는 "filterMode": "highpass"처럼 이름으로 저장합니다.
     juce::var written (value);
     for (size_t i = 0; i < info->choices.size() && i < info->choiceNames.size(); ++i)
         if (std::abs (info->choices[i] - value) < 1.0e-9)
@@ -398,7 +408,7 @@ void SynthPanel::paint (juce::Graphics& g)
 {
     g.fillAll (colours::background);
 
-    // 머리: 프리셋 이름 표시창과 트랙
+    // 머리에는 프리셋 이름 표시창과 트랙 정보를 그립니다.
     auto display = juce::Rectangle<float> ((float) margin, 12.0f, (float) juce::jlimit (220, 330, getWidth() * 34 / 100), 44.0f);
     g.setColour (juce::Colour (0xff0d1014));
     g.fillRoundedRectangle (display, 5.0f);
@@ -421,7 +431,7 @@ void SynthPanel::paint (juce::Graphics& g)
         g.setFont (uiFont (12.0f));
         const auto edited = project_.composition().tracks[track_].synth.size();
         g.drawFittedText (edited > 0 ? u8 ("프리셋과 다른 값 ") + juce::String ((int) edited) + u8 ("개. 곡의 트랙에 저장됩니다.")
-                                     : u8 ("프리셋 그대로입니다. 손잡이를 돌리면 곡의 트랙에 저장됩니다."),
+                                     : u8 ("프리셋 그대로입니다. 노브를 돌리면 곡의 트랙에 저장됩니다."),
                           info, juce::Justification::centredLeft, 2, 0.85f);
     }
 
@@ -439,7 +449,7 @@ void SynthPanel::paintSection (juce::Graphics& g, const Section& s)
     g.fillRoundedRectangle ((float) s.area.getX() + 10.0f, (float) s.area.getY() + 9.0f, 3.0f, 10.0f, 1.5f);
     g.setColour (colours::text);
     g.setFont (uiFont (12.5f, true));
-    const int headerControls = s.name == "filter" ? 200 : 0;   // 필터 단면 머리의 방식 목록과 켜기 단추
+    const int headerControls = s.name == "filter" ? 200 : 0;   // 필터 영역 머리의 방식 목록과 켜기 버튼이 차지하는 너비입니다.
     g.drawText (synthSectionName (s.name), s.area.getX() + 18, s.area.getY() + 2, s.area.getWidth() - 28 - headerControls, titleHeight - 2,
                 juce::Justification::centredLeft);
 
@@ -486,7 +496,7 @@ void SynthPanel::paintSection (juce::Graphics& g, const Section& s)
 void SynthPanel::paintWaveform (juce::Graphics& g, juce::Rectangle<float> r)
 {
     const auto values = currentValues();
-    // 두 주기를 그린다 (톱니파의 떨어지는 자리가 보이게)
+    // 톱니파가 떨어지는 위치가 보이도록 두 주기를 그립니다.
     const auto cycle = mr::synthWaveform (preset_, values, std::max (32, (int) r.getWidth() / 2 + 1));
     std::vector<float> wave (cycle);
     wave.insert (wave.end(), cycle.begin(), cycle.end());
@@ -511,7 +521,7 @@ void SynthPanel::paintWaveform (juce::Graphics& g, juce::Rectangle<float> r)
     const double noise = values.count ("noise") > 0 ? values.at ("noise") : 0.0;
     if (noise > 0.0)
     {
-        // 잡음의 양을 흐린 점으로 (결정적인 무늬)
+        // 노이즈의 양을 흐린 점으로 그립니다. 점의 무늬는 항상 같습니다.
         juce::Random rng (7);
         g.setColour (colours::text.withAlpha (0.25f));
         const int dots = (int) (noise * r.getWidth() * 1.5f);
@@ -546,10 +556,10 @@ void SynthPanel::paintFilter (juce::Graphics& g, juce::Rectangle<float> r)
         g.fillRect (r.getX(), yOf (0.0) - 1.0f, r.getWidth(), 2.0f);
         g.setColour (colours::textDim);
         g.setFont (uiFont (11.0f));
-        g.drawText (u8 ("필터 꺼짐: 오실레이터를 그대로 냅니다"), r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft);
+        g.drawText (u8 ("필터 꺼짐: 오실레이터의 소리를 그대로 출력합니다."), r.reduced (8.0f, 6.0f).toNearestInt(), juce::Justification::topLeft);
         return;
     }
-    // 엔진과 같은 식: (기본 + 엔벨로프 + 벨로시티) x 키 추적 (C4 에서 1), 세기 0.8 의 음
+    // 엔진과 같은 식인 (기본 + 엔벨로프 + 벨로시티) x 키 추적으로 계산합니다. 키 추적은 C4에서 1이고 벨로시티는 0.8입니다.
     const double held = valueOf ("cutoffHz") + valueOf ("filterVelHz") * 0.8;
     const double attack = held + valueOf ("filterEnvHz");
     const double res = valueOf ("resonance");
@@ -591,7 +601,7 @@ void SynthPanel::paintFilter (juce::Graphics& g, juce::Rectangle<float> r)
     g.strokePath (held_, juce::PathStrokeType (1.8f));
     g.setColour (colours::textDim);
     g.setFont (uiFont (10.0f));
-    g.drawText (u8 ("실선: 누르고 있을 때, 점선: 음이 시작할 때"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topRight);
+    g.drawText (u8 ("실선: 누르고 있을 때, 점선: 음표가 시작할 때"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topRight);
 }
 
 void SynthPanel::paintEnvelope (juce::Graphics& g, juce::Rectangle<float> r)
@@ -608,7 +618,7 @@ void SynthPanel::paintEnvelope (juce::Graphics& g, juce::Rectangle<float> r)
         if (t < a + d + hold)
             return d > 0.0 ? s + (1.0 - s) * std::exp (-4.6 * (t - a) / d) : s;
         const double atRelease = d > 0.0 ? s + (1.0 - s) * std::exp (-4.6 * (d + hold) / d) : s;
-        return atRelease * std::pow (10.0, -3.0 * (t - a - d - hold) / rel);   // 릴리스 시간에 60 dB
+        return atRelease * std::pow (10.0, -3.0 * (t - a - d - hold) / rel);   // 릴리스 시간 동안 60 dB 줄어듭니다.
     };
     juce::Path p;
     const int points = std::max (64, (int) r.getWidth());
@@ -641,7 +651,7 @@ void SynthPanel::paintEnvelope (juce::Graphics& g, juce::Rectangle<float> r)
             g.fillRect (xOf (marks[i]), r.getY(), 1.0f, r.getHeight());
         }
         if (xOf (marks[i]) - lastLabel < 14.0f)
-            continue;   // 짧은 어택에서 글자가 겹치지 않게
+            continue;   // 어택이 짧을 때 글자가 겹치지 않게 건너뜁니다.
         lastLabel = xOf (marks[i]);
         g.setColour (colours::textFaint);
         g.drawText (names[i], (int) xOf (marks[i]) + 3, (int) r.getY() + 2, 14, 12, juce::Justification::centredLeft);
@@ -665,7 +675,7 @@ void SynthPanel::paintDecay (juce::Graphics& g, juce::Rectangle<float> r)
     juce::Path p;
     for (int note = 21; note <= 108; ++note)
     {
-        // 엔진과 같은 식: 건반에 따라 로그로 보간한 T60
+        // 엔진과 같은 식으로 건반에 따라 로그 보간한 T60을 계산합니다.
         const double t = (note - 21) / 87.0;
         const double sec = std::exp (std::log (low) + (std::log (high) - std::log (low)) * t);
         if (note == 21)
@@ -677,12 +687,12 @@ void SynthPanel::paintDecay (juce::Graphics& g, juce::Rectangle<float> r)
     g.strokePath (p, juce::PathStrokeType (2.0f));
     g.setColour (colours::textDim);
     g.setFont (uiFont (10.0f));
-    g.drawText (u8 ("건반에 따라 소리가 60 dB 줄어드는 시간 (A0 에서 C8)"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::bottomRight);
+    g.drawText (u8 ("건반에 따라 소리가 60 dB 줄어드는 시간 (A0에서 C8까지)"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::bottomRight);
 }
 
 void SynthPanel::paintVelocity (juce::Graphics& g, juce::Rectangle<float> r)
 {
-    // 엔진과 같은 식: 크기 = 세기 ^ 벨로시티 곡선
+    // 엔진과 같은 식인 음량 = 벨로시티 ^ 벨로시티 곡선으로 계산합니다.
     const double curve = std::max (0.01, valueOf ("velocityCurve"));
     auto xOf = [&] (double v) { return r.getX() + 10.0f + (r.getWidth() - 20.0f) * (float) v; };
     auto yOf = [&] (double v) { return r.getBottom() - 16.0f - (r.getHeight() - 26.0f) * (float) v; };
@@ -701,14 +711,14 @@ void SynthPanel::paintVelocity (juce::Graphics& g, juce::Rectangle<float> r)
     g.strokePath (p, juce::PathStrokeType (2.0f));
     g.setColour (colours::textDim);
     g.setFont (uiFont (10.0f));
-    g.drawText (u8 ("세기(가로)에 따른 크기(세로)"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft);
+    g.drawText (u8 ("벨로시티(가로)에 따른 음량(세로)"), r.reduced (8.0f, 4.0f).toNearestInt(), juce::Justification::topLeft);
 }
 
 void SynthPanel::paintKit (juce::Graphics& g, juce::Rectangle<float> r)
 {
     g.setColour (colours::text);
     g.setFont (uiFont (12.0f));
-    g.drawFittedText (synthKitName (preset_) + u8 ("\n북마다 소리는 합성으로 정해져 있고, 키트 전체의 음높이와 레벨을 바꿉니다."),
+    g.drawFittedText (synthKitName (preset_) + u8 ("\n북마다의 소리는 합성 방식으로 결정되어 있습니다. 이 패널은 키트 전체의 음높이와 레벨을 변경합니다."),
                       r.reduced (12.0f, 10.0f).toNearestInt(), juce::Justification::centredLeft, 6);
 }
 

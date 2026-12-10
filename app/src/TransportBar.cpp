@@ -65,7 +65,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
             break;
         case Icon::loop:
         {
-            // 두 화살표가 도는 고리
+            // 두 화살표가 도는 원을 그립니다.
             juce::Path arc;
             arc.addCentredArc (c.x, c.y, s * 1.1f, s * 0.85f, 0.0f, 0.2f, juce::MathConstants<float>::pi * 0.95f, true);
             arc.addCentredArc (c.x, c.y, s * 1.1f, s * 0.85f, 0.0f, juce::MathConstants<float>::pi + 0.2f, juce::MathConstants<float>::twoPi * 0.975f, true);
@@ -77,7 +77,7 @@ void IconButton::paintButton (juce::Graphics& g, bool highlighted, bool down)
         }
         case Icon::metronome:
         {
-            // 사다리꼴 몸통과 기울어진 추
+            // 사다리꼴 몸통과 기울어진 추를 그립니다.
             p.addQuadrilateral (c.x - s * 0.5f, c.y - s * 1.1f, c.x + s * 0.5f, c.y - s * 1.1f, c.x + s * 1.0f, c.y + s * 1.1f, c.x - s * 1.0f, c.y + s * 1.1f);
             g.setColour (ink);
             g.fillPath (p);
@@ -113,7 +113,7 @@ TransportBar::TransportBar()
     monitor_.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
     monitor_.setRange (-24.0, 24.0, 0.5);
     monitor_.setDoubleClickReturnValue (true, 0.0);
-    monitor_.setTooltip (juce::String::fromUTF8 ("재생할 때만 쓰는 음량입니다. 내보내기는 프로젝트의 목표 음량을 따릅니다."));
+    monitor_.setTooltip (juce::String::fromUTF8 ("재생할 때만 사용하는 음량입니다. 내보내기는 곡의 목표 음량을 따릅니다."));
     monitor_.onValueChange = [this]
     {
         monitorLabel_.setText (juce::String::fromUTF8 ("모니터 게인 ") + (monitor_.getValue() > 0 ? "+" : "")
@@ -129,8 +129,8 @@ TransportBar::TransportBar()
     setMonitorGainDb (0.0);
 
     typing_.setClickingTogglesState (false);
-    typing_.setWantsKeyboardFocus (false);   // 눌러도 자판 입력을 가져가지 않는다 (스페이스가 단추를 누르지 않게)
-    typing_.setTooltip (juce::String::fromUTF8 ("컴퓨터 자판으로 고른 트랙을 연주합니다. Z 줄과 Q 줄이 흰건반, 그 위 줄이 검은건반입니다. ⌘K 켜고 끄기, ⌥↑ ⌥↓ 옥타브"));
+    typing_.setWantsKeyboardFocus (false);   // 버튼을 눌러도 키보드 포커스를 가져가지 않으므로 스페이스가 이 버튼을 누르지 않습니다.
+    typing_.setTooltip (juce::String::fromUTF8 ("컴퓨터 키보드로 선택한 트랙을 연주합니다. Z 줄과 Q 줄이 흰건반이고 그 위 줄이 검은건반입니다. ⌘K로 켜고 끄며 ⌥↑, ⌥↓로 옥타브를 변경합니다."));
     typing_.setColour (juce::TextButton::buttonOnColourId, colours::accent.withAlpha (0.8f));
     typing_.onClick = [this] { if (onTypingClicked) onTypingClicked(); };
     addAndMakeVisible (typing_);
@@ -213,7 +213,7 @@ void TransportBar::paint (juce::Graphics& g)
     g.setColour (colours::outline);
     g.fillRect (0, getHeight() - 1, getWidth(), 1);
 
-    // 위치: 마디.박 (크게) 과 시각
+    // 위치: 마디.박은 크게 그리고 시각도 함께 그립니다.
     auto pos = positionArea_.toFloat();
     g.setColour (colours::background);
     g.fillRoundedRectangle (pos, 6.0f);
@@ -272,7 +272,7 @@ void TransportBar::resized()
 void TransportBar::setTyping (bool on, const juce::String& range)
 {
     typing_.setToggleState (on, juce::dontSendNotification);
-    typing_.setButtonText (on ? juce::String::fromUTF8 ("자판 연주 ") + range : juce::String::fromUTF8 ("자판 연주 끔"));
+    typing_.setButtonText (on ? juce::String::fromUTF8 ("키보드 연주 ") + range : juce::String::fromUTF8 ("키보드 연주 끔"));
 }
 
 void TransportBar::mouseDoubleClick (const juce::MouseEvent& e)

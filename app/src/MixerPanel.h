@@ -1,5 +1,11 @@
-// 믹서: 트랙, 버스, 마스터의 채널 스트립(효과 슬롯, 센드, 밸런스, 페이더, 미터, 뮤트, 솔로)과 효과 매개변수 칸.
-// 끄는 동안은 onPreview 로 재생기에만 반영하고, 손을 떼면 편집 하나로 프로젝트에 넣는다 (실행 취소 한 번에 되돌아간다).
+/**
+ * 믹서입니다.
+ *
+ * 트랙, 버스, 마스터의 채널 스트립과 효과 파라미터 패널을 표시합니다.
+ * 채널 스트립에는 효과 슬롯, 센드, 밸런스, 페이더, 미터, 뮤트, 솔로가 있습니다.
+ * 드래그하는 동안에는 onPreview로 실시간 재생기에만 반영합니다.
+ * 손을 떼면 편집 하나로 곡에 기록하고 실행 취소 한 번에 되돌아갑니다.
+ */
 #pragma once
 
 #include "AnalyzerPanel.h"
@@ -20,17 +26,36 @@ namespace daw
 class MixerPanel;
 class EffectEditor;
 
-// 좌우 미터의 표시 상태: 올라갈 때 바로, 내려갈 때 초당 24 dB, 최고값 표시 1.5초
+/**
+ * 좌우 미터의 표시 상태입니다.
+ *
+ * 레벨이 올라갈 때는 바로 따르고 내려갈 때는 초당 24 dB씩 내려갑니다.
+ * 최고값은 1.5초 동안 표시합니다.
+ */
 struct MeterState
 {
-    float level[2] { -120.0f, -120.0f };   // dB
+
+    /**
+     * 좌우 레벨 (dB)
+     */
+    float level[2] { -120.0f, -120.0f };
     float hold[2] { -120.0f, -120.0f };
     double holdUntil[2] { 0.0, 0.0 };
-    float maxPeak = 0.0f;                   // 지운 뒤의 최고값 (선형)
+
+    /**
+     * 초기화한 뒤의 최고값 (선형)
+     */
+    float maxPeak = 0.0f;
     bool clipped = false;
     double last = 0.0;
 
-    bool update (mr::StereoPeak peak, double now);   // 그림이 바뀌었으면 true
+
+    /**
+     * 피크를 반영합니다.
+     *
+     * 그림이 변경되었으면 true를 반환합니다.
+     */
+    bool update (mr::StereoPeak peak, double now);
     void reset();
 };
 
@@ -48,14 +73,22 @@ public:
 
     ChannelRef channel() const noexcept { return channel_; }
     void setRows (int effectRows, int sendRows);
-    void update();   // 값과 이름을 프로젝트에서 다시 읽는다
-    void showAutomationAt (double beat);   // 곡선이 있는 페이더와 밸런스를 그 박의 값으로 보인다
+
+    /**
+     * 값과 이름을 곡에서 다시 읽습니다.
+     */
+    void update();
+
+    /**
+     * 오토메이션이 있는 페이더와 밸런스를 beat 위치의 값으로 표시합니다.
+     */
+    void showAutomationAt (double beat);
     void setSelected (bool selected);
     bool isSelectedStrip() const noexcept { return selected_; }
     void setLevel (mr::StereoPeak peak, double now);
     void clearLevel();
 
-    // 시험과 스냅숏이 쓴다
+    // 아래 함수는 테스트와 스냅샷에서 사용합니다.
     juce::Slider& fader() noexcept { return fader_; }
     juce::Slider& panKnob() noexcept { return pan_; }
     juce::Button& muteButton() noexcept { return mute_; }
@@ -73,7 +106,12 @@ public:
     void mouseDoubleClick (const juce::MouseEvent& e) override;
     juce::String getTooltip() override;
 
-    // 센드에 크기 곡선(automation.levelDb)이 있으면 곡선이 크기를 정한다 (끌기와 0 dB 로 돌리기를 막는다)
+    /**
+     * 센드에 오토메이션(automation.levelDb)이 있는지 반환합니다.
+     *
+     * 오토메이션이 있으면 오토메이션이 센드 크기를 결정합니다.
+     * 이때는 드래그와 0 dB로 되돌리기를 막습니다.
+     */
     bool sendAutomated (int row) const;
 
 private:
@@ -83,7 +121,13 @@ private:
     juce::Rectangle<int> faderArea() const;
     juce::Rectangle<int> meterArea() const;
     juce::Rectangle<int> peakArea() const;
-    int effectAt (juce::Point<int> p) const;   // 슬롯 줄 번호, 없으면 -1
+
+    /**
+     * p 위치의 효과 슬롯 줄 번호를 반환합니다.
+     *
+     * 없으면 -1을 반환합니다.
+     */
+    int effectAt (juce::Point<int> p) const;
     int sendAt (juce::Point<int> p) const;
     void showEffectMenu (int row);
     void showSendMenu (int row);
@@ -104,10 +148,18 @@ private:
     juce::Slider fader_, pan_;
     juce::TextButton mute_ { "M" }, solo_ { "S" };
     bool faderDragging_ = false, panDragging_ = false;
-    // 곡선 쓰기: 끄는 동안의 (박, 값). 쓰기 모드에서 재생 중일 때만
+
+    /**
+     * 오토메이션 기록 중에 드래그한 (박, 값)입니다.
+     *
+     * 기록 모드에서 재생 중일 때만 모읍니다.
+     */
     struct Writing
     {
-        std::string parameter;   // "gainDb" 나 "pan"
+        /**
+         * "gainDb"나 "pan"
+         */
+        std::string parameter;
         std::vector<std::pair<double, double>> points;
         mr::AutomationLane before;
         double fixed = 0.0;
@@ -118,7 +170,7 @@ private:
     bool finishWriting();
     bool updating_ = false;
 
-    // 센드 끌기
+    // 센드 드래그 상태입니다.
     int sendDrag_ = -1;
     double sendStartDb_ = 0.0, sendDb_ = 0.0;
     bool sendMoved_ = false;
@@ -126,7 +178,12 @@ private:
     MeterState meter_;
 };
 
-// VCA: 소리를 모으지 않고 속한 트랙과 버스의 페이더에 게인을 더하고 뮤트를 건다 (곡의 "vcas")
+/**
+ * VCA 스트립입니다.
+ *
+ * VCA는 소리를 모으지 않고 속한 트랙과 버스의 페이더에 게인을 더하고 뮤트를 겁니다.
+ * 곡의 "vcas"에 저장합니다.
+ */
 class VcaStrip final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -134,7 +191,11 @@ public:
 
     VcaStrip (MixerPanel& panel, Project& project, size_t index);
     void update();
-    void showAutomationAt (double beat);   // 곡선이 있으면 그 박의 값으로
+
+    /**
+     * 오토메이션이 있으면 beat 위치의 값으로 표시합니다.
+     */
+    void showAutomationAt (double beat);
     size_t index() const noexcept { return index_; }
     juce::Slider& fader() noexcept { return fader_; }
     juce::Button& muteButton() noexcept { return mute_; }
@@ -160,36 +221,109 @@ class MixerPanel final : public juce::Component,
 {
 public:
     MixerPanel (Project& project, TimelineState& timeline);
-    AnalyzerPanel& analyzer() noexcept { return analyzer_; }   // 마스터 옆의 분석 칸 (믹서가 넓을 때)
+
+    /**
+     * 마스터 옆의 분석 패널을 반환합니다.
+     *
+     * 믹서가 넓을 때만 표시합니다.
+     */
+    AnalyzerPanel& analyzer() noexcept { return analyzer_; }
     ~MixerPanel() override;
 
-    void projectChanged();   // 새 프로젝트: 스트립을 다시 만든다
+    /**
+     * 새 곡을 열면 스트립을 다시 생성합니다.
+     */
+    void projectChanged();
     void setLevels (const std::vector<mr::StereoPeak>& tracks, const std::vector<mr::StereoPeak>& buses, mr::StereoPeak master, double now);
     void clearLevels();
-    void showAutomationAt (double beat);   // 곡선이 정하는 페이더와 밸런스를 재생 위치의 값으로 움직인다
 
-    std::function<void (const mr::Composition&)> onPreview;   // 끄는 동안 재생기에만 반영한다
-    std::function<void (size_t track)> onOpenInstrument;       // 스트립의 악기 줄을 눌렀다
-    std::function<void (size_t track)> onInstrumentMenu;       // 트랙 이름을 오른쪽 클릭했다
-    std::function<void (ChannelRef channel, size_t effect)> onOpenPluginEffect;   // 플러그인 효과의 창을 연다
+    /**
+     * 오토메이션이 결정하는 페이더와 밸런스를 재생 위치의 값으로 이동합니다.
+     */
+    void showAutomationAt (double beat);
+
+    /**
+     * 드래그하는 동안 실시간 재생기에만 반영하는 함수
+     */
+    std::function<void (const mr::Composition&)> onPreview;
+
+    /**
+     * 스트립의 악기 줄을 누르면 호출하는 함수
+     */
+    std::function<void (size_t track)> onOpenInstrument;
+
+    /**
+     * 트랙 이름을 우클릭하면 호출하는 함수
+     */
+    std::function<void (size_t track)> onInstrumentMenu;
+
+    /**
+     * 플러그인 효과의 창을 여는 함수
+     */
+    std::function<void (ChannelRef channel, size_t effect)> onOpenPluginEffect;
     std::function<void (const juce::String& text, bool error)> onStatus;
-    // 사용자 프리셋 폴더 (비면 저장하지 않는다). 효과는 Effects/<형식>/, 효과 사슬은 Chains/
+
+    /**
+     * 사용자 프리셋 폴더
+     *
+     * 비어 있으면 저장하지 않습니다.
+     * 효과 프리셋은 Effects/<형식>/에 저장하고 효과 체인은 Chains/에 저장합니다.
+     */
     juce::File presetFolder;
-    // MIDI 배우기: 켜면 믹서 위에 덮개를 씌워 누른 컨트롤을 고른다 (MainComponent 가 learn 을 넣는다)
+
+    /**
+     * MIDI 배우기 상태
+     *
+     * 켜면 믹서 위에 덮개를 씌워 누른 컨트롤을 선택합니다.
+     * MainComponent가 이 값을 지정합니다.
+     */
     MidiLearn* learn = nullptr;
     void setLearnMode (bool on);
     bool learnMode() const;
-    void learnChanged();   // 묶음이 바뀌었다 (덮개를 다시 그린다)
-    juce::Component* learnOverlay() noexcept { return learnOverlay_.get(); }   // 시험이 누른다
-    std::vector<std::pair<LearnTarget, juce::Rectangle<int>>> learnableControls();   // 이 칸 좌표
 
-    // ---- 편집 (스트립과 매개변수 칸이 부른다). 실패하면 상태 줄에 알리고 false ----
+    /**
+     * 연결이 변경되면 덮개를 다시 그립니다.
+     */
+    void learnChanged();
+
+    /**
+     * MIDI 배우기 덮개를 반환합니다.
+     *
+     * 테스트가 이 덮개를 누릅니다.
+     */
+    juce::Component* learnOverlay() noexcept { return learnOverlay_.get(); }
+
+    /**
+     * 연결할 수 있는 컨트롤과 이 패널 좌표의 영역을 반환합니다.
+     */
+    std::vector<std::pair<LearnTarget, juce::Rectangle<int>>> learnableControls();
+
+    // ---- 편집 ----
+    // 스트립과 파라미터 패널이 아래 함수를 호출합니다. 실패하면 상태 줄에 알리고 false를 반환합니다.
     void previewMixer (ChannelRef channel, const mr::MixerSettings& mixer);
-    // 곡선 쓰기: 쓰기 모드에서 재생 중이면 그 순간의 박 (아니면 nullopt). MainComponent 가 넣는다
+
+    /**
+     * 오토메이션 기록에 사용할 현재 박을 반환하는 함수
+     *
+     * 기록 모드에서 재생 중이면 그 순간의 박을 반환하고 아니면 nullopt를 반환합니다.
+     * MainComponent가 이 함수를 지정합니다.
+     */
     std::function<std::optional<double>()> writeBeat;
-    bool writeMode = false;   // 곡선이 있는 페이더도 끌 수 있다
+
+    /**
+     * 오토메이션 기록 모드
+     *
+     * 켜면 오토메이션이 있는 페이더도 드래그할 수 있습니다.
+     */
+    bool writeMode = false;
     void setWriteMode (bool on);
-    // 끄는 동안 모은 점으로 채널의 gainDb 나 pan 곡선을 [첫 박, 끝 박] 에서 바꾼다 (앞뒤는 원래 곡선이나 고정값으로 돌아간다). 편집 하나
+
+    /**
+     * 드래그하는 동안 모은 포인트로 채널의 gainDb나 pan 오토메이션을 [첫 박, 끝 박]에서 변경합니다.
+     *
+     * 범위의 앞뒤는 원래 오토메이션이나 고정값으로 돌아갑니다.
+     * 변경은 편집 하나입니다.
+     */
     bool commitWrittenLane (ChannelRef channel, const std::string& parameter, const mr::AutomationLane& before, double fixed,
                             const std::vector<std::pair<double, double>>& points);
     bool commitMixer (ChannelRef channel, const mr::MixerSettings& mixer, const juce::String& name);
@@ -197,8 +331,16 @@ public:
     bool commitSends (size_t track, const std::vector<mr::SendSpec>& sends, const juce::String& name);
     void previewEffects (ChannelRef channel, const juce::Array<juce::var>& effects);
     bool commitEffects (ChannelRef channel, const juce::Array<juce::var>& effects, const juce::String& name);
-    bool addEffect (ChannelRef channel, const std::string& type);   // 끝에 더하고 매개변수 칸을 연다
-    bool addPluginEffect (ChannelRef channel, const juce::var& effect);   // 플러그인 효과 객체를 끝에 더하고 그 창을 연다
+
+    /**
+     * 효과를 체인 끝에 추가하고 파라미터 패널을 엽니다.
+     */
+    bool addEffect (ChannelRef channel, const std::string& type);
+
+    /**
+     * 플러그인 효과 객체를 체인 끝에 추가하고 그 창을 엽니다.
+     */
+    bool addPluginEffect (ChannelRef channel, const juce::var& effect);
     bool removeEffect (ChannelRef channel, int index);
     bool moveEffect (ChannelRef channel, int index, int delta);
     bool toggleBypass (ChannelRef channel, int index);
@@ -209,23 +351,51 @@ public:
     bool renameBus (size_t bus, const juce::String& name);
     bool removeBus (size_t bus);
     void askBusName (size_t bus);
-    // VCA (곡의 "vcas"). 지우거나 이름을 바꾸면 속한 채널의 "vca" 도 함께 (편집 하나)
-    bool addVca (std::optional<ChannelRef> member = std::nullopt);   // member 를 넣어 만든다
+
+    /**
+     * 곡의 "vcas"에 VCA를 추가합니다.
+     *
+     * member를 지정하면 그 채널을 포함해 생성합니다.
+     * VCA를 삭제하거나 이름을 변경하면 속한 채널의 "vca"도 함께 변경하고 편집 하나로 기록합니다.
+     */
+    bool addVca (std::optional<ChannelRef> member = std::nullopt);
     bool renameVca (size_t vca, const juce::String& name);
     bool removeVca (size_t vca);
     void askVcaName (size_t vca);
     void previewVca (size_t vca, double gainDb);
     bool setVca (size_t vca, double gainDb, bool mute, const juce::String& name);
-    bool assignVca (ChannelRef channel, const std::string& vca);   // 비면 빼기
-    juce::PopupMenu vcaMenu (ChannelRef channel);                   // 트랙과 버스 이름 메뉴의 "VCA" 하위 메뉴
-    // 효과 사슬 프리셋 (Chains/<이름>.json, 효과 객체의 배열). 불러오면 채널의 효과를 바꾼다 (편집 하나)
+
+    /**
+     * 채널을 VCA에 추가합니다.
+     *
+     * vca가 비어 있으면 VCA에서 뺍니다.
+     */
+    bool assignVca (ChannelRef channel, const std::string& vca);
+
+    /**
+     * 트랙과 버스 이름 메뉴의 "VCA" 하위 메뉴를 반환합니다.
+     */
+    juce::PopupMenu vcaMenu (ChannelRef channel);
+
+    /**
+     * 효과 체인 프리셋을 저장합니다.
+     *
+     * 프리셋은 효과 객체의 배열이고 Chains/<이름>.json에 저장합니다.
+     * 불러오면 채널의 효과를 교체하고 편집 하나로 기록합니다.
+     */
     bool saveChain (ChannelRef channel, const juce::String& name);
     bool loadChain (ChannelRef channel, const juce::String& name);
     juce::StringArray chainPresets() const;
     void askChainName (ChannelRef channel);
     VcaStrip* vcaStrip (size_t vca) { return vca < vcaStrips_.size() ? vcaStrips_[vca].get() : nullptr; }
 
-    void openEffect (ChannelRef channel, int index);   // index < 0 이면 닫는다
+
+    /**
+     * 효과 파라미터 패널을 엽니다.
+     *
+     * index가 0보다 작으면 패널을 닫습니다.
+     */
+    void openEffect (ChannelRef channel, int index);
     bool isEffectOpen (ChannelRef channel, int index) const;
     void selectTrack (size_t track) { timeline_.setSelectedTrack ((int) track); }
     void status (const juce::String& text, bool error = false) { if (onStatus) onStatus (text, error); }
@@ -250,12 +420,22 @@ private:
     TimelineState& timeline_;
     juce::Viewport viewport_;
     juce::Component row_;
-    std::vector<std::unique_ptr<ChannelStrip>> strips_;   // 트랙, 그다음 버스
+
+    /**
+     * 트랙 스트립 다음에 버스 스트립을 놓은 목록
+     */
+    std::vector<std::unique_ptr<ChannelStrip>> strips_;
     std::vector<std::unique_ptr<VcaStrip>> vcaStrips_;
     std::unique_ptr<ChannelStrip> master_;
     AnalyzerPanel analyzer_;
     juce::TextButton addBus_, addVca_;
-    juce::var vcasJson() const;   // 곡의 "vcas" 배열 (깊은 사본, 없으면 빈 배열)
+
+    /**
+     * 곡의 "vcas" 배열의 깊은 사본을 반환합니다.
+     *
+     * 없으면 빈 배열을 반환합니다.
+     */
+    juce::var vcasJson() const;
     bool editVcas (const juce::var& vcas, std::vector<Project::Change> extra, const juce::String& name);
     std::unique_ptr<EffectEditor> editor_;
     std::unique_ptr<juce::AlertWindow> nameDialog_;

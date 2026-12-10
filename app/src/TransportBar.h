@@ -1,4 +1,9 @@
-// 위쪽 트랜스포트: 처음으로, 재생과 정지, 녹음, 위치(마디.박과 시각), 템포와 박자, 모니터 게인, 자판 연주, 반복, 메트로놈, 상태.
+/**
+ * 창 위쪽의 트랜스포트입니다.
+ *
+ * 처음으로, 재생과 정지, 녹음, 위치, 템포와 박자, 모니터 게인, 컴퓨터 키보드 연주, 반복, 메트로놈, 상태를 표시합니다.
+ * 위치는 마디.박과 시각으로 표시합니다.
+ */
 #pragma once
 
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -14,7 +19,13 @@ public:
     enum class Icon { play, stop, toStart, record, loop, metronome };
     IconButton (const juce::String& name, Icon icon);
     void setIcon (Icon icon);
-    void setOn (bool on);   // 켠 상태 (녹음, 반복, 메트로놈)
+
+    /**
+     * 켠 상태를 설정합니다.
+     *
+     * 녹음, 반복, 메트로놈 버튼에서 사용합니다.
+     */
+    void setOn (bool on);
     bool isOn() const noexcept { return on_; }
     void paintButton (juce::Graphics& g, bool highlighted, bool down) override;
 
@@ -36,7 +47,13 @@ public:
     void setCpu (double load);
     void setMonitorGainDb (double db);
     void setTransportEnabled (bool enabled);
-    void setTyping (bool on, const juce::String& range);   // 자판 연주 단추: 켬과 끔, Z 의 음 이름
+
+    /**
+     * 컴퓨터 키보드 연주 버튼의 상태를 설정합니다.
+     *
+     * range는 Z 키가 연주하는 음 이름입니다.
+     */
+    void setTyping (bool on, const juce::String& range);
     void setRecording (bool on);
     void setLooping (bool on);
     void setMetronome (bool on);
@@ -47,7 +64,11 @@ public:
     std::function<void()> onLoop;
     std::function<void()> onMetronome;
     std::function<void (double)> onMonitorGainChanged;
-    std::function<void()> onTempoClicked;   // 템포와 박자를 두 번 클릭했다
+
+    /**
+     * 템포와 박자를 더블클릭하면 호출하는 함수
+     */
+    std::function<void()> onTempoClicked;
     std::function<void()> onTypingClicked;
 
     void paint (juce::Graphics& g) override;

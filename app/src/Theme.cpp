@@ -5,7 +5,9 @@ namespace daw
 
 namespace
 {
-// 한글과 라틴 글자를 함께 그리는 시스템 글꼴
+/**
+ * 한글과 라틴 글자를 함께 그리는 시스템 글꼴의 이름을 반환합니다.
+ */
 juce::String sansName()
 {
    #if JUCE_MAC
@@ -106,7 +108,7 @@ void LookAndFeel::drawLinearSlider (juce::Graphics& g, int x, int y, int width, 
 {
     if (style == juce::Slider::LinearVertical)
     {
-        // 믹서 페이더: 가는 홈과 가로 손잡이
+        // 믹서 페이더는 가는 홈과 가로 손잡이로 그립니다.
         const float cx = (float) x + (float) width * 0.5f;
         const juce::Rectangle<float> groove (cx - 2.0f, (float) y, 4.0f, (float) height);
         g.setColour (colours::background);
@@ -146,7 +148,13 @@ int LookAndFeel::getSliderThumbRadius (juce::Slider& slider)
     return LookAndFeel_V4::getSliderThumbRadius (slider);
 }
 
-// 손잡이: 기준점에서 값까지 호를 그린다. 기준은 슬라이더 속성 arcFrom (0..1, 없으면 가운데: 밸런스)
+/**
+ * 노브를 그립니다.
+ *
+ * 기준점에서 값까지 호를 그립니다.
+ * 기준점은 슬라이더 속성 arcFrom의 0..1 값입니다.
+ * arcFrom이 없으면 밸런스처럼 가운데를 기준점으로 사용합니다.
+ */
 void LookAndFeel::drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height, float pos, float start, float end, juce::Slider& slider)
 {
     const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (3.0f);
