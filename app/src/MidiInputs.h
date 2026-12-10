@@ -1,5 +1,9 @@
-// MIDI 입력 장치. 켠 장치를 모두 열고, 받은 메시지를 그때의 재생 위치와 함께 메시지 스레드로 넘긴다.
-// 메시지는 MIDI 스레드에서 고정 크기의 FIFO 에 넣고 AsyncUpdater 로 메시지 스레드가 비운다.
+/**
+ * MIDI 입력 장치를 관리합니다.
+ *
+ * 켠 장치를 모두 열고 수신한 메시지를 수신 시점의 재생 위치와 함께 메시지 스레드로 넘깁니다.
+ * 메시지는 MIDI 스레드가 고정 크기의 FIFO에 기록하고 메시지 스레드가 AsyncUpdater로 꺼내 처리합니다.
+ */
 #pragma once
 
 #include <juce_audio_devices/juce_audio_devices.h>
@@ -19,26 +23,55 @@ public:
     struct Event
     {
         juce::MidiMessage message;
-        int64_t position = 0;   // 받은 순간의 재생 샘플 (positionSource)
+        /**
+         * 수신 시점의 재생 샘플 위치
+         *
+         * positionSource에서 읽은 값입니다.
+         */
+        int64_t position = 0;
     };
 
     MidiInputs();
     ~MidiInputs() override;
 
-    std::function<void (const Event&)> onEvent;    // 메시지 스레드
-    std::function<int64_t()> positionSource;       // 아무 스레드에서 불러도 되는 재생 위치
+    /**
+     * 이벤트 처리 함수
+     *
+     * 메시지 스레드에서 호출합니다.
+     */
+    std::function<void (const Event&)> onEvent;
 
-    // 장치 목록을 다시 읽어 켠 장치를 열고 없어진 장치를 닫는다 (꽂거나 뺀 뒤)
+    /**
+     * 재생 위치를 반환하는 함수
+     *
+     * 어느 스레드에서 호출해도 됩니다.
+     */
+    std::function<int64_t()> positionSource;
+
+    /**
+     * 장치 목록을 다시 읽어 켠 장치를 열고 없어진 장치를 닫습니다.
+     *
+     * 장치를 연결하거나 분리한 뒤에 호출합니다.
+     */
     void refreshDevices();
     juce::Array<juce::MidiDeviceInfo> devices() const { return devices_; }
     size_t openCount() const noexcept { return open_.size(); }
     bool isEnabled (const juce::String& identifier) const;
     void setEnabled (const juce::String& identifier, bool on);
-    // 앱 설정용: 끈 장치의 식별자 (기본은 모두 켬)
+    /**
+     * 끈 장치의 식별자 목록을 반환합니다.
+     *
+     * 앱 설정에 저장하는 값입니다.
+     * 기본값은 모든 장치를 켠 상태입니다.
+     */
     juce::StringArray disabledIdentifiers() const { return disabled_; }
     void setDisabledIdentifiers (const juce::StringArray& ids);
 
-    // 시험: 장치 없이 메시지를 넣는다 (메시지 스레드에서 바로 onEvent)
+    /**
+     * 테스트에서 장치 없이 메시지를 입력합니다.
+     *
+     * 메시지 스레드에서 바로 onEvent를 호출합니다.
+     */
     void inject (const juce::MidiMessage& message);
 
 private:

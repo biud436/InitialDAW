@@ -42,7 +42,7 @@ InstrumentPanel::~InstrumentPanel()
 {
     stopTimer();
     plugin_.removeListener (this);
-    editor_.reset();   // 편집기는 플러그인보다 먼저 사라져야 한다
+    editor_.reset();   // 편집기는 플러그인보다 먼저 삭제해야 합니다.
 }
 
 void InstrumentPanel::markDirty()
@@ -119,7 +119,7 @@ void InstrumentPanel::resized()
 
 void InstrumentPanel::childBoundsChanged (juce::Component* child)
 {
-    // 플러그인이 자기 화면의 크기를 바꾸면 창도 따른다
+    // 플러그인이 자기 화면의 크기를 바꾸면 창의 크기도 맞춥니다.
     if (child == editor_.get() && ownEditor_ && (child->getWidth() != getWidth() || child->getHeight() != getHeight()))
         setSize (child->getWidth(), child->getHeight());
 }

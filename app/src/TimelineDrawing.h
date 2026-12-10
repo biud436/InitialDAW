@@ -1,4 +1,8 @@
-// 트랙 보기와 피아노 롤이 함께 쓰는 눈금자와 격자 그리기. 가로 위치는 TimelineState 의 박과 확대율로 정한다.
+/**
+ * 트랙 보기와 피아노 롤이 함께 사용하는 눈금자와 격자 그리기입니다.
+ *
+ * 가로 위치는 TimelineState의 박과 확대율로 결정합니다.
+ */
 #pragma once
 
 #include "Project.h"
@@ -14,8 +18,15 @@ namespace daw
 
 struct TimelineGeometry
 {
-    int left = 0;          // 0박 보기 시작이 놓이는 x
-    int right = 0;         // 그리는 영역의 오른쪽 끝
+    /**
+     * 보기 시작 박이 놓이는 x
+     */
+    int left = 0;
+
+    /**
+     * 그리는 영역의 오른쪽 끝
+     */
+    int right = 0;
     double startBeat = 0.0;
     double pixelsPerBeat = 28.0;
 
@@ -27,7 +38,11 @@ struct TimelineGeometry
     double endBeat() const { return beat ((float) right); }
 };
 
-// 마디 번호를 몇 마디마다 쓸지 (글자가 겹치지 않게)
+/**
+ * 마디 번호를 몇 마디마다 적을지 반환합니다.
+ *
+ * 글자가 겹치지 않는 간격을 고릅니다.
+ */
 inline int barLabelStep (double barPixels)
 {
     int step = 1;
@@ -60,7 +75,11 @@ inline void drawGrid (juce::Graphics& g, juce::Rectangle<int> area, const Timeli
     }
 }
 
-// 눈금자의 반복 구간 띠 (위쪽 절반). 양 끝의 손잡이는 끌어 고친다.
+/**
+ * 눈금자 위쪽 절반에 그리는 반복 구간 띠의 영역을 반환합니다.
+ *
+ * 띠의 양 끝을 드래그해 반복 구간을 수정합니다.
+ */
 inline juce::Rectangle<float> loopBand (juce::Rectangle<int> area, const TimelineGeometry& geo, const std::pair<double, double>& loop)
 {
     const float x0 = std::max ((float) area.getX(), geo.x (loop.first));
@@ -74,7 +93,7 @@ inline void drawRuler (juce::Graphics& g, juce::Rectangle<int> area, const Timel
 {
     g.setColour (colours::panel);
     g.fillRect (area);
-    // 곡의 길이 밖은 어둡게
+    // 곡의 길이 밖은 어둡게 칠합니다.
     const float endX = geo.x (lengthBeats);
     if (endX < (float) area.getRight())
     {
@@ -118,7 +137,7 @@ inline void drawRuler (juce::Graphics& g, juce::Rectangle<int> area, const Timel
             g.fillRect (xx, (float) area.getY() + area.getHeight() * 0.7f, 1.0f, area.getHeight() * 0.3f);
         }
     }
-    // 박자가 바뀌는 자리 (곡 처음의 박자도)
+    // 박자가 바뀌는 위치에 박자를 적습니다. 곡 처음의 박자도 적습니다.
     g.setFont (uiFont (10.0f, true));
     for (const auto& seg : meters.segments())
     {
@@ -144,18 +163,38 @@ inline void drawRuler (juce::Graphics& g, juce::Rectangle<int> area, const Timel
     }
 }
 
-// 눈금자에서 반복 구간을 끄는 동작 (트랙 보기와 피아노 롤이 같이 쓴다). ⌥ 끌기는 새 구간, 띠의 양 끝 가까이는 그 끝을 옮긴다.
-// 박에 맞추고, 한 박이 9픽셀 아래면 마디에 맞춘다.
+/**
+ * 눈금자에서 반복 구간을 드래그하는 동작입니다.
+ *
+ * 트랙 보기와 피아노 롤이 함께 사용합니다.
+ * ⌥ 드래그는 새 반복 구간을 만들고 띠의 양 끝 근처를 드래그하면 그 끝을 이동합니다.
+ * 위치는 박에 맞추고 한 박이 9픽셀보다 좁으면 마디에 맞춥니다.
+ */
 struct LoopRulerDrag
 {
     enum class Mode { none, create, start, end };
     Mode mode = Mode::none;
-    double anchor = 0.0;    // 움직이지 않는 끝
-    bool bars = false;      // 마디에 맞춘다 (아니면 박)
+
+    /**
+     * 움직이지 않는 끝
+     */
+    double anchor = 0.0;
+
+    /**
+     * 마디에 맞추는지 여부
+     *
+     * false이면 박에 맞춥니다.
+     */
+    bool bars = false;
     const mr::MeterMap* meters = nullptr;
 
     static bool snapsToBars (const TimelineGeometry& geo) { return geo.pixelsPerBeat < 9.0; }
-    // 박이나 마디(박자 지도)에 맞춘다
+
+    /**
+     * 박이나 마디에 맞춥니다.
+     *
+     * 마디는 박자 맵으로 계산합니다.
+     */
     static double snapBeat (double beat, bool toBars, const mr::MeterMap& meters)
     {
         beat = std::max (0.0, beat);
@@ -163,7 +202,12 @@ struct LoopRulerDrag
     }
     double snapped (double beat) const { return meters != nullptr ? snapBeat (beat, bars, *meters) : std::max (0.0, std::round (beat)); }
 
-    // 눈금자를 눌렀다. 끌 것이 있으면 true (그러면 재생 위치를 옮기지 않는다)
+    /**
+     * 눈금자를 누르면 드래그를 시작합니다.
+     *
+     * 드래그할 대상이 있으면 true를 반환합니다.
+     * 그때는 재생 위치를 이동하지 않습니다.
+     */
     bool begin (float x, juce::Rectangle<int> rulerArea, const TimelineGeometry& geo, const mr::MeterMap& meterMap,
                 const std::optional<std::pair<double, double>>& loop, bool alt)
     {
@@ -195,7 +239,11 @@ struct LoopRulerDrag
         return false;
     }
 
-    // 끄는 동안의 구간 (비면 아직 너비가 없다)
+    /**
+     * 드래그하는 동안의 범위를 반환합니다.
+     *
+     * 아직 너비가 없으면 빈 값을 반환합니다.
+     */
     std::optional<std::pair<double, double>> drag (float x, const TimelineGeometry& geo) const
     {
         if (mode == Mode::none)
@@ -208,7 +256,12 @@ struct LoopRulerDrag
     }
 };
 
-// 마커 띠: 박마다 깃발과 이름 (다음 마커 앞에서 자른다). moving 이면 그 마커를 끄는 자리에 그린다
+/**
+ * 마커 띠에 그릴 마커입니다.
+ *
+ * 박마다 깃발과 이름을 그리고 이름은 다음 마커 앞에서 자릅니다.
+ * moving이면 그 마커를 드래그 중인 위치에 그립니다.
+ */
 struct MarkerView
 {
     double beat = 0.0;
@@ -250,7 +303,12 @@ inline void drawMarkers (juce::Graphics& g, juce::Rectangle<int> area, const Tim
     g.fillRect (area.getX(), area.getBottom() - 1, area.getWidth(), 1);
 }
 
-// 피아노 롤 눈금자의 마커: 아래쪽 절반에 작은 깃발과 이름 (다음 마커 앞에서 자른다)
+/**
+ * 피아노 롤 눈금자에 마커를 그립니다.
+ *
+ * 아래쪽 절반에 작은 깃발과 이름을 그립니다.
+ * 이름은 다음 마커 앞에서 자릅니다.
+ */
 inline void drawRulerMarkers (juce::Graphics& g, juce::Rectangle<int> area, const TimelineGeometry& geo, const std::vector<mr::Marker>& markers)
 {
     juce::Graphics::ScopedSaveState save (g);
@@ -283,7 +341,12 @@ inline void drawPlayhead (juce::Graphics& g, juce::Rectangle<int> area, const Ti
     g.fillRect (px - 0.5f, (float) area.getY(), 1.5f, (float) area.getHeight());
 }
 
-// 곡선을 영역 안의 경로로. norm 은 값을 높이(0 아래, 1 위)로 바꾼다
+/**
+ * 오토메이션을 영역 안의 경로로 변환합니다.
+ *
+ * norm은 값을 높이로 변환합니다.
+ * 높이 0은 아래 끝이고 1은 위 끝입니다.
+ */
 template <typename Norm>
 inline juce::Path automationPath (const mr::AutomationLane& lane, Norm&& norm, juce::Rectangle<float> area, const TimelineGeometry& geo, bool closed)
 {
@@ -291,7 +354,7 @@ inline juce::Path automationPath (const mr::AutomationLane& lane, Norm&& norm, j
     auto yFor = [&] (double v) { return area.getBottom() - (float) std::clamp ((double) norm (v), 0.0, 1.0) * area.getHeight(); };
     if (lane.points.empty())
         return p;
-    const float x0 = std::max (area.getX(), geo.x (lane.points.front().beat));   // 첫 점 앞은 그리지 않는다
+    const float x0 = std::max (area.getX(), geo.x (lane.points.front().beat));   // 첫 포인트 앞은 그리지 않습니다.
     const float x1 = area.getRight();
     bool started = false;
     for (float xx = x0; xx <= x1; xx += 2.0f)
@@ -319,7 +382,11 @@ inline juce::Path automationPath (const mr::AutomationLane& lane, Norm&& norm, j
     return p;
 }
 
-// 컨트롤러 곡선 (값 0..127, 피치 벤드는 -1..1)
+/**
+ * 컨트롤러 오토메이션을 경로로 변환합니다.
+ *
+ * 값은 0..127이고 피치 벤드는 -1..1입니다.
+ */
 inline juce::Path automationPath (const mr::AutomationLane& lane, int id, juce::Rectangle<float> area, const TimelineGeometry& geo, bool closed)
 {
     const bool bipolar = id == mr::kPitchBend;

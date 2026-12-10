@@ -1,6 +1,12 @@
-// 내장 신스의 패널: 프리셋 이름 표시, 단면(오실레이터, 필터, 앰프 엔벨로프, 비브라토, 음높이, 출력, 울림)마다 손잡이와 그래프.
-// 손잡이는 엔진의 매개변수 표(synthParameters)로 만들고, 그래프는 엔진이 계산한다. 값은 곡의 트랙 synth 에 쓴다.
-// 끄는 동안은 onPreview 로 재생기에만, 손을 떼면 편집 하나.
+/**
+ * 내장 신스의 패널입니다.
+ *
+ * 프리셋 이름을 표시하고 영역마다 노브와 그래프를 그립니다.
+ * 영역은 오실레이터, 필터, 앰프 엔벨로프, 비브라토, 음높이, 출력, 울림입니다.
+ * 노브는 엔진의 파라미터 표(synthParameters)로 생성하고 그래프는 엔진이 계산합니다.
+ * 값은 곡의 트랙 synth에 저장합니다.
+ * 드래그하는 동안에는 onPreview로 실시간 재생기에만 반영하고 손을 떼면 편집 하나를 기록합니다.
+ */
 #pragma once
 
 #include "Project.h"
@@ -20,18 +26,49 @@ namespace daw
 class SynthPanel final : public juce::Component, private Project::Listener
 {
 public:
-    // preset 은 트랙이 연주하는 내장 신스 프리셋, base 는 레지스트리 항목의 값 (트랙 값이 없을 때의 기본값)
+    /**
+     * 트랙의 내장 신스 패널을 생성합니다.
+     *
+     * preset은 트랙이 연주하는 내장 신스 프리셋입니다.
+     * base는 레지스트리 항목의 값이고 트랙에 값이 없을 때의 기본값입니다.
+     */
     SynthPanel (Project& project, size_t track, std::string preset, mr::SynthValues base);
     ~SynthPanel() override;
 
     size_t track() const noexcept { return track_; }
     const std::string& preset() const noexcept { return preset_; }
-    juce::Slider* knob (const juce::String& key);     // 시험용
-    juce::ComboBox* choice (const juce::String& key); // 시험용: 고르는 매개변수 (filterMode)
-    juce::Button* toggle (const juce::String& key);   // 시험용: 켜고 끄는 값 (filter, mono)
+
+    /**
+     * key의 노브를 반환합니다.
+     *
+     * 테스트에서 사용합니다.
+     */
+    juce::Slider* knob (const juce::String& key);
+
+    /**
+     * key의 선택형 파라미터 목록을 반환합니다.
+     *
+     * 테스트에서 사용합니다.
+     * filterMode가 선택형 파라미터입니다.
+     */
+    juce::ComboBox* choice (const juce::String& key);
+
+    /**
+     * key의 켜고 끄는 값의 버튼을 반환합니다.
+     *
+     * 테스트에서 사용합니다.
+     * filter와 mono가 켜고 끄는 값입니다.
+     */
+    juce::Button* toggle (const juce::String& key);
     juce::Button* filterSwitch() { return toggle ("filter"); }
     juce::Button& resetButton() noexcept { return reset_; }
-    bool reset();                                      // 트랙의 synth 를 지운다 (편집 하나)
+
+    /**
+     * 트랙의 synth를 삭제합니다.
+     *
+     * 삭제는 편집 하나입니다.
+     */
+    bool reset();
 
     std::function<void (const mr::Composition&)> onPreview;
     std::function<void (const juce::String& text, bool error)> onStatus;
@@ -52,7 +89,11 @@ private:
     void projectEdited (int track) override;
     void updateValues();
     double valueOf (const std::string& key) const;
-    mr::SynthValues currentValues() const;            // 기본값 위에 곡의 값과 끄는 중인 값
+
+    /**
+     * 기본값 위에 곡의 값과 드래그 중인 값을 적용한 값을 반환합니다.
+     */
+    mr::SynthValues currentValues() const;
     void preview (const std::string& key, double value);
     void commit (const std::string& key, double value, const juce::String& label);
     void layoutSections();
@@ -79,7 +120,13 @@ private:
     };
     std::vector<Switch> switches_;
     juce::TextButton reset_;
-    std::map<std::string, double> dragging_;           // 끄는 중인 값 (그래프가 따라간다)
+
+    /**
+     * 드래그 중인 값
+     *
+     * 그래프가 이 값을 따라 그려집니다.
+     */
+    std::map<std::string, double> dragging_;
     bool updating_ = false;
     juce::Colour accent_;
 };

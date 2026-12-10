@@ -1,4 +1,10 @@
-// 피아노 롤의 오디오 트랙: 녹음의 음 덩어리를 높이 줄에 그리고, 음마다 높이, 흔들림 펴기, 비브라토, 시작과 끝(워프 마커)을 고친다.
+/**
+ * 피아노 롤의 오디오 트랙 편집입니다.
+ *
+ * 녹음의 오디오 음표를 음높이 줄에 그립니다.
+ * 오디오 음표마다 음높이, 흔들림 펴기, 비브라토, 시작과 끝을 수정합니다.
+ * 시작과 끝은 워프 마커로 수정합니다.
+ */
 #include "PianoRollPanel.h"
 
 #include "Theme.h"
@@ -18,7 +24,11 @@ const char* const pitchNames[] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G
 
 juce::String pitchName (int pitch) { return juce::String (pitchNames[((pitch % 12) + 12) % 12]) + juce::String (pitch / 12 - 1); }
 
-// 들리는 가운데 높이: 음 이름과 센트 ("E4 +12")
+/**
+ * 들리는 가운데 음높이를 음 이름과 센트로 표기합니다.
+ *
+ * 예를 들어 "E4 +12"입니다.
+ */
 juce::String heardName (double midi)
 {
     const int p = (int) std::lround (midi);
@@ -32,17 +42,33 @@ bool identity (const mr::PitchEdit& e) { return std::abs (e.semitones) < 1.0e-6 
 
 bool overlaps (const mr::PitchEdit& e, const mr::NoteSegment& s) { return e.seconds < s.endSeconds && e.endSeconds() > s.startSeconds; }
 
-constexpr float edgeGrab = 5.0f;       // 막대 양 끝을 잡는 너비 (픽셀)
-constexpr float handleRadius = 5.0f;   // 손잡이의 반지름
-constexpr float handleRise = 10.0f;    // 손잡이가 막대 위로 떨어진 거리
-constexpr float handleTravel = 80.0f;  // 손잡이를 이만큼 끌면 값이 1 바뀐다
+
+/**
+ * 막대 양 끝을 잡는 너비 (픽셀)
+ */
+constexpr float edgeGrab = 5.0f;
+
+/**
+ * 핸들의 반지름
+ */
+constexpr float handleRadius = 5.0f;
+
+/**
+ * 핸들이 막대 위로 떨어진 거리
+ */
+constexpr float handleRise = 10.0f;
+
+/**
+ * 값이 1 변하는 핸들의 드래그 거리
+ */
+constexpr float handleTravel = 80.0f;
 } // namespace
 
 juce::File PianoRollPanel::songFolder() const { return project_.file().getParentDirectory(); }
 
 std::shared_ptr<const std::vector<mr::NoteSegment>> PianoRollPanel::notesOfClip (const mr::AudioClip& clip) const
 {
-    // 뒤집은 클립은 거꾸로 돌린 사본의 음 (사본은 뒤 스레드에서 쓴다)
+    // 거꾸로 재생하는 클립은 거꾸로 돌린 사본의 오디오 음표를 사용합니다. 사본은 백그라운드 스레드에서 저장합니다.
     const auto original = mr::clipFile (clip, songFolder());
     const auto file = clip.reverse ? mr::reversedCopyOf (original) : original;
     if (auto cached = mr::cachedFileNoteSegments (file))
@@ -93,7 +119,7 @@ std::vector<PianoRollPanel::AudioNote> PianoRollPanel::audioNotes() const
     {
         const auto& clip = clips[c];
         if (clip.muted)
-            continue;   // 고르지 않은 테이크
+            continue;   // 선택하지 않은 테이크입니다.
         const auto all = notesOfClip (clip);
         if (all == nullptr)
             continue;
@@ -141,7 +167,7 @@ size_t PianoRollPanel::audioNoteCount (size_t clip) const
 const mr::NoteSegment* PianoRollPanel::audioNoteSegment (AudioNoteRef ref) const
 {
     const auto n = findAudioNote (ref);
-    return n ? n->segment : nullptr;   // 파일의 음 목록은 캐시가 들고 있다
+    return n ? n->segment : nullptr;   // 파일의 오디오 음표 목록은 캐시가 보관합니다.
 }
 
 std::optional<mr::PitchEdit> PianoRollPanel::audioNoteEdit (AudioNoteRef ref) const
@@ -174,7 +200,7 @@ float PianoRollPanel::centreY (double midi) const
 juce::Rectangle<float> PianoRollPanel::audioNoteRect (const AudioNote& source, const TimelineGeometry& geo) const
 {
     auto n = source;
-    // 끄는 동안의 미리보기
+    // 드래그하는 동안의 미리 보기입니다.
     if (audioNote_ && *audioNote_ == n.ref && dragMoved_)
     {
         if (drag_ == Drag::audioPitch)
@@ -258,13 +284,13 @@ bool PianoRollPanel::setAudioNoteEdit (AudioNoteRef ref, std::optional<mr::Pitch
         return false;
     if (! mr::clipStretchAvailable())
     {
-        status (juce::String::fromUTF8 ("이 빌드에는 늘이기와 음높이 바꾸기가 없어 음 높이를 고치지 못합니다."), true);
+        status (juce::String::fromUTF8 ("이 빌드에는 타임 스트레치와 피치 시프트가 없어 음높이를 수정하지 못합니다."), true);
         return false;
     }
     auto clip = project_.composition().tracks[(size_t) track()].clips[ref.clip];
     if (clip.warpSlices)
     {
-        status (juce::String::fromUTF8 ("자르기 방식의 클립은 파일의 높이로 틉니다. 워프 방식을 늘이기로 바꾸면 음 높이를 고칩니다."), true);
+        status (juce::String::fromUTF8 ("슬라이스 방식의 클립은 파일의 음높이 그대로 재생합니다. 음높이를 수정하려면 워프 방식을 스트레치로 변경합니다."), true);
         return false;
     }
     const auto& s = *n->segment;
@@ -290,7 +316,7 @@ bool PianoRollPanel::setAudioNoteEdit (AudioNoteRef ref, std::optional<mr::Pitch
         return false;
     audioNote_ = ref;
     if (const auto after = findAudioNote (ref))
-        status (juce::String::fromUTF8 ("음 ") + juce::String ((int) ref.note + 1) + ": " + heardName (after->heard));
+        status (juce::String::fromUTF8 ("오디오 음표 ") + juce::String ((int) ref.note + 1) + ": " + heardName (after->heard));
     return true;
 }
 
@@ -301,7 +327,7 @@ bool PianoRollPanel::shiftAudioNote (AudioNoteRef ref, int semitones)
         return false;
     auto e = editOrDefault (*n);
     e.semitones += semitones;
-    return setAudioNoteEdit (ref, e, juce::String::fromUTF8 ("음 높이"));
+    return setAudioNoteEdit (ref, e, juce::String::fromUTF8 ("음높이"));
 }
 
 bool PianoRollPanel::snapAudioNote (AudioNoteRef ref)
@@ -312,7 +338,7 @@ bool PianoRollPanel::snapAudioNote (AudioNoteRef ref)
     auto e = editOrDefault (*n);
     const double base = n->heard - e.semitones;
     e.semitones = std::round (n->heard) - base;
-    return setAudioNoteEdit (ref, e, juce::String::fromUTF8 ("음 높이를 반음에"));
+    return setAudioNoteEdit (ref, e, juce::String::fromUTF8 ("음높이를 반음에"));
 }
 
 bool PianoRollPanel::moveAudioNoteEdge (AudioNoteRef ref, bool end, double songBeat)
@@ -332,8 +358,9 @@ bool PianoRollPanel::moveAudioNoteEdge (AudioNoteRef ref, bool end, double songB
                 return (int) i;
         return -1;
     };
-    // 음의 양 끝과 이웃 음에 마커를 두어 끈 경계의 둘레만 늘고 준다. 이웃 음과 50 ms 넘게 떨어졌으면 그 가까운 끝(틈이 늘고 준다),
-    // 이어 부른 음이면 그 먼 끝(이웃 음이 늘고 준다). 처음 넣는 마커는 클립의 양 끝도 함께 넣는다
+    // 오디오 음표의 양 끝과 이웃 오디오 음표에 마커를 놓아 드래그한 경계의 주변만 늘거나 줄게 합니다.
+    // 이웃 오디오 음표와 50 ms 넘게 떨어졌으면 그 가까운 끝에 마커를 놓아 틈이 늘거나 줄어듭니다.
+    // 이어 부른 오디오 음표이면 그 먼 끝에 마커를 놓아 이웃 오디오 음표가 늘거나 줄어듭니다. 처음 추가하는 마커는 클립의 양 끝에도 함께 추가합니다.
     std::vector<double> anchors { a > from + 1.0e-3 ? a : b, a, b };
     for (const auto& other : audioNotes())
         if (other.ref.clip == ref.clip && (other.ref.note + 1 == ref.note || other.ref.note == ref.note + 1))
@@ -352,7 +379,7 @@ bool PianoRollPanel::moveAudioNoteEdge (AudioNoteRef ref, bool end, double songB
         return false;
     const double local = songBeat - clip.startBeat + mr::warpBeatAt (clip, clip.offsetSeconds);
     clip = mr::withWarpMarkerMoved (clip, (size_t) index, local);
-    return commitClip (ref.clip, clip, juce::String::fromUTF8 (end ? "음 끝 옮기기" : "음 시작 옮기기"));
+    return commitClip (ref.clip, clip, juce::String::fromUTF8 (end ? "음표 끝 이동" : "음표 시작 이동"));
 }
 
 void PianoRollPanel::centreOnAudioNotes()
@@ -382,7 +409,7 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
     const auto& clips = project_.composition().tracks[(size_t) index].clips;
     const auto& tempo = project_.tempo();
     const auto folder = songFolder();
-    // 클립이 트는 구간
+    // 클립이 재생하는 범위를 그립니다.
     for (const auto& clip : clips)
     {
         if (clip.muted)
@@ -399,11 +426,11 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
     {
         juce::String text;
         if (clips.empty())
-            text = juce::String::fromUTF8 ("오디오 트랙에 클립이 없습니다. 오디오 파일을 트랙 보기에 끌어 놓으면 클립으로 들어가고, 녹음의 음이 여기에 나옵니다.");
+            text = juce::String::fromUTF8 ("오디오 트랙에 클립이 없습니다. 오디오 파일을 트랙 보기에 드래그해 놓으면 클립이 추가됩니다. 클립의 오디오 음표는 여기에 표시됩니다.");
         else if (! measuring_.empty())
-            text = juce::String::fromUTF8 ("녹음의 음을 재는 중입니다.");
+            text = juce::String::fromUTF8 ("오디오 음표 측정 중");
         else
-            text = juce::String::fromUTF8 ("클립에서 음을 찾지 못했습니다. 노래나 독주 악기처럼 한 번에 한 음이 울리는 녹음의 음을 보입니다.");
+            text = juce::String::fromUTF8 ("클립에서 오디오 음표를 찾지 못했습니다. 이 화면은 노래나 독주 악기처럼 한 번에 한 음이 울리는 녹음의 오디오 음표를 표시합니다.");
         g.setColour (colours::textDim);
         g.setFont (uiFont (14.0f));
         g.drawFittedText (text, grid.reduced (40, 20), juce::Justification::centred, 3);
@@ -421,7 +448,7 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
         g.setColour (selected ? colours::selection : colour.brighter (n.edit ? 0.5f : 0.15f));
         g.drawRoundedRectangle (r, 3.0f, selected ? 1.6f : 1.0f);
 
-        // 높이 곡선 (편집을 입힌 소리, 끄는 동안은 미리보기)
+        // 편집을 적용한 소리의 음높이 곡선을 그립니다. 드래그하는 동안은 미리 보기를 그립니다.
         const auto& s = *n.segment;
         const auto& clip = clips[n.ref.clip];
         std::optional<mr::PitchEdit> shown = n.edit;
@@ -441,7 +468,7 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
                 continue;
             }
             float x = geo.x (tempo.beatAt (mr::clipSongSecondsAt (clip, tempo, t)));
-            if (stretchedEdge)   // 끄는 경계로 막대 안의 곡선을 늘인다
+            if (stretchedEdge)   // 드래그하는 경계에 맞춰 막대 안의 곡선을 늘립니다.
             {
                 const float b0 = geo.x (n.startBeat), b1 = geo.x (n.endBeat);
                 if (b1 - b0 > 1.0f)
@@ -469,7 +496,7 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
         }
         if (selected)
         {
-            // 손잡이: 펴기 (왼쪽), 비브라토 (오른쪽). 끄는 동안 값
+            // 왼쪽은 펴기, 오른쪽은 비브라토의 핸들입니다. 드래그하는 동안에는 드래그 중인 값을 표시합니다.
             const auto e = (dragMoved_ && (drag_ == Drag::audioFlatten || drag_ == Drag::audioVibrato)) ? audioPreview_ : editOrDefault (n);
             for (int k = 0; k < 2; ++k)
             {
@@ -495,7 +522,7 @@ void PianoRollPanel::paintAudioNotes (juce::Graphics& g, const TimelineGeometry&
             }
         }
     }
-    // 끄는 경계
+    // 드래그하는 경계를 그립니다.
     if (audioNote_ && dragMoved_ && (drag_ == Drag::audioStart || drag_ == Drag::audioEnd))
     {
         g.setColour (colours::playhead.withAlpha (0.8f));
@@ -519,8 +546,8 @@ void PianoRollPanel::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int>& r)
     size_t edited = 0;
     for (const auto& n : notes)
         edited += n.edit ? 1 : 0;
-    line (juce::String::fromUTF8 ("음"), notes.empty() && ! measuring_.empty() ? juce::String::fromUTF8 ("재는 중")
-                                                                                : juce::String ((int) notes.size()) + juce::String::fromUTF8 ("개 (고친 음 ")
+    line (juce::String::fromUTF8 ("음표"), notes.empty() && ! measuring_.empty() ? juce::String::fromUTF8 ("측정 중")
+                                                                                : juce::String ((int) notes.size()) + juce::String::fromUTF8 ("개 (편집한 음표 ")
                                                                                       + juce::String ((int) edited) + ")");
     if (! audioNote_)
         return;
@@ -529,7 +556,7 @@ void PianoRollPanel::paintAudioInfo (juce::Graphics& g, juce::Rectangle<int>& r)
         return;
     r.removeFromTop (6);
     const auto e = editOrDefault (*n);
-    line (juce::String::fromUTF8 ("고른 음"), juce::String ((int) audioNote_->note + 1) + juce::String::fromUTF8 ("번째, ") + heardName (n->heard));
+    line (juce::String::fromUTF8 ("선택"), juce::String ((int) audioNote_->note + 1) + juce::String::fromUTF8 ("번째, ") + heardName (n->heard));
     line (juce::String::fromUTF8 ("원래"), heardName (n->segment->midi + track.clips[n->ref.clip].pitchSemitones));
     line (juce::String::fromUTF8 ("옮김"), juce::String (e.semitones, 2) + juce::String::fromUTF8 (" 반음"));
     line (juce::String::fromUTF8 ("펴기"), percent (e.flatten) + juce::String::fromUTF8 (" (흔들림 ") + juce::String ((int) std::lround (n->segment->driftCents)) + juce::String::fromUTF8 (" 센트)"));
@@ -543,9 +570,9 @@ void PianoRollPanel::showAudioNoteMenu (AudioNoteRef ref)
         return;
     const auto e = editOrDefault (*n);
     juce::PopupMenu m;
-    m.addItem (juce::String::fromUTF8 ("높이 되돌리기"), n->edit.has_value(), false,
-               [this, ref] { setAudioNoteEdit (ref, std::nullopt, juce::String::fromUTF8 ("음 높이 되돌리기")); });
-    m.addItem (juce::String::fromUTF8 ("가운데 높이를 반음에 맞추기"), true, false, [this, ref] { snapAudioNote (ref); });
+    m.addItem (juce::String::fromUTF8 ("음높이 되돌리기"), n->edit.has_value(), false,
+               [this, ref] { setAudioNoteEdit (ref, std::nullopt, juce::String::fromUTF8 ("음높이 되돌리기")); });
+    m.addItem (juce::String::fromUTF8 ("가운데 음높이를 반음에 맞추기"), true, false, [this, ref] { snapAudioNote (ref); });
     m.addItem (juce::String::fromUTF8 ("반음 위로 (↑)"), true, false, [this, ref] { shiftAudioNote (ref, 1); });
     m.addItem (juce::String::fromUTF8 ("반음 아래로 (↓)"), true, false, [this, ref] { shiftAudioNote (ref, -1); });
     juce::PopupMenu flatten, vibrato;
@@ -574,11 +601,11 @@ void PianoRollPanel::showAudioNoteMenu (AudioNoteRef ref)
     m.addSeparator();
     const size_t clipIndex = ref.clip;
     const bool any = ! project_.composition().tracks[(size_t) track()].clips[clipIndex].pitchEdits.empty();
-    m.addItem (juce::String::fromUTF8 ("이 클립의 높이 편집 모두 지우기"), any, false, [this, clipIndex]
+    m.addItem (juce::String::fromUTF8 ("이 클립의 피치 편집 모두 삭제"), any, false, [this, clipIndex]
     {
         auto clip = project_.composition().tracks[(size_t) track()].clips[clipIndex];
         clip.pitchEdits.clear();
-        commitClip (clipIndex, clip, juce::String::fromUTF8 ("높이 편집 모두 지우기"));
+        commitClip (clipIndex, clip, juce::String::fromUTF8 ("피치 편집 모두 삭제"));
     });
     m.showMenuAsync (juce::PopupMenu::Options().withMousePosition());
 }
@@ -671,7 +698,7 @@ void PianoRollPanel::audioMouseUp (Drag drag)
     const auto ref = *audioNote_;
     switch (drag)
     {
-        case Drag::audioPitch: setAudioNoteEdit (ref, audioPreview_, juce::String::fromUTF8 ("음 높이")); break;
+        case Drag::audioPitch: setAudioNoteEdit (ref, audioPreview_, juce::String::fromUTF8 ("음높이")); break;
         case Drag::audioFlatten: setAudioNoteEdit (ref, audioPreview_, juce::String::fromUTF8 ("흔들림 펴기")); break;
         case Drag::audioVibrato: setAudioNoteEdit (ref, audioPreview_, juce::String::fromUTF8 ("비브라토")); break;
         case Drag::audioStart:

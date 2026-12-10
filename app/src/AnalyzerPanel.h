@@ -1,5 +1,12 @@
-// 마스터 분석: 스펙트럼 (4096 점 FFT, 한 창, 20 Hz ~ 20 kHz 로그 눈금)과 라우드니스 (순간, 단기, 통합 LUFS, 트루 피크, 곡의 목표와의 차이).
-// 값은 재생기의 마스터(리미터 뒤, 메트로놈 앞)에서 온다. update 를 메시지 스레드의 타이머가 부른다.
+/**
+ * 마스터의 스펙트럼과 라우드니스를 표시하는 분석 패널입니다.
+ *
+ * 스펙트럼은 Hann 창을 적용한 4096 포인트 FFT를 20 Hz~20 kHz의 로그 눈금으로 표시합니다.
+ * 라우드니스는 순간, 단기, 통합 LUFS와 트루 피크, 곡의 목표 음량과의 차이를 표시합니다.
+ * 값은 실시간 재생기의 마스터에서 읽습니다.
+ * 읽는 위치는 리미터 뒤이고 메트로놈 앞입니다.
+ * 메시지 스레드의 타이머가 update를 호출합니다.
+ */
 #pragma once
 
 #include "realtime/RealtimePlayer.h"
@@ -29,7 +36,13 @@ public:
         double seconds = 0.0;
     };
     const Reading& reading() const noexcept { return reading_; }
-    const std::vector<float>& spectrum() const noexcept { return shown_; }   // 표시 칸마다의 dB (시험)
+
+    /**
+     * 표시 칸마다의 dB 값을 반환합니다.
+     *
+     * 테스트에서 사용합니다.
+     */
+    const std::vector<float>& spectrum() const noexcept { return shown_; }
 
     void paint (juce::Graphics& g) override;
     void resized() override;
@@ -42,7 +55,14 @@ private:
     juce::dsp::WindowingFunction<float> window_ { (size_t) size, juce::dsp::WindowingFunction<float>::hann, false };
     std::vector<float> samples_ = std::vector<float> ((size_t) size, 0.0f);
     std::vector<float> work_ = std::vector<float> ((size_t) size * 2, 0.0f);
-    std::vector<float> shown_;       // 칸마다 (가로 픽셀 2 개씩)의 dB, 천천히 내려온다
+
+    /**
+     * 표시 칸마다의 dB
+     *
+     * 칸 하나는 가로 픽셀 2개입니다.
+     * 값은 천천히 내려옵니다.
+     */
+    std::vector<float> shown_;
     Reading reading_;
     std::optional<double> target_;
     juce::TextButton reset_;

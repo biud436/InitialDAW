@@ -27,7 +27,7 @@ juce::String factsLine (const mr::SongTemplate& t)
     juce::String s = bpmText (t.bpm) + " BPM, " + juce::String (t.beatsPerBar) + "/" + juce::String (t.beatUnit) + ", "
                      + juce::String ((int) t.trackNames.size()) + u8 ("트랙");
     if (t.loop)
-        s << u8 (", 되풀이");
+        s << u8 (", 반복 구간");
     return s;
 }
 
@@ -48,7 +48,7 @@ NewSongDialog::NewSongDialog (std::vector<mr::SongTemplate> templates, juce::Fil
     title_.onReturnKey = [this] { chooseFile(); };
     error_.setColour (juce::Label::textColourId, colours::danger);
     error_.setJustificationType (juce::Justification::centredLeft);
-    create_.setButtonText (u8 ("만들기..."));
+    create_.setButtonText (u8 ("생성..."));
     create_.setColour (juce::TextButton::buttonColourId, colours::accent.withAlpha (0.85f));
     create_.setColour (juce::TextButton::textColourOffId, juce::Colours::black);
     cancel_.setButtonText (u8 ("취소"));
@@ -141,7 +141,7 @@ void NewSongDialog::paint (juce::Graphics& g)
     g.drawHorizontalLine (area.getY(), (float) area.getX(), (float) area.getRight());
     area.removeFromTop (6);
 
-    // 트랙 이름과 악기, 두 단
+    // 트랙 이름과 악기를 두 단까지 나눠 그립니다.
     const int columns = t.trackNames.size() > 8 ? 2 : 1;
     const int perColumn = (int) std::ceil ((double) t.trackNames.size() / columns);
     const int columnWidth = area.getWidth() / columns;
@@ -191,14 +191,14 @@ void NewSongDialog::create (const juce::File& file)
         return;
     if (file.exists())
     {
-        error_.setText (file.getFileName() + u8 (" 파일이 이미 있습니다. 다른 이름을 고르십시오."), juce::dontSendNotification);
+        error_.setText (file.getFileName() + u8 (" 파일이 이미 있습니다. 다른 이름을 선택하십시오."), juce::dontSendNotification);
         return;
     }
     juce::String error;
     const auto songTitle = title().isEmpty() ? file.getFileNameWithoutExtension() : title();
     if (! onCreate (templates_[(size_t) row], songTitle, file, error))
     {
-        error_.setText (u8 ("만들지 못했습니다. ") + error, juce::dontSendNotification);
+        error_.setText (u8 ("곡 생성 실패: ") + error, juce::dontSendNotification);
         return;
     }
     if (auto* window = findParentComponentOfClass<juce::DialogWindow>())

@@ -26,7 +26,12 @@
 namespace daw
 {
 
-// 재생기를 뒤에서 만든다 (샘플 악기를 읽는 데 몇 초가 걸린다). 끝나면 메시지 스레드로 넘긴다.
+/**
+ * 실시간 재생기를 백그라운드 스레드에서 생성합니다.
+ *
+ * 샘플 악기를 읽는 데 몇 초가 걸립니다.
+ * 생성이 끝나면 메시지 스레드로 넘깁니다.
+ */
 class MainComponent::Loader final : public juce::Thread
 {
 public:
@@ -77,7 +82,7 @@ public:
     juce::String progressText() const
     {
         const juce::ScopedLock lock (nameLock_);
-        return juce::String::fromUTF8 ("악기를 준비하고 있습니다 ") + juce::String (done_.load()) + "/" + juce::String (total_.load())
+        return juce::String::fromUTF8 ("악기 준비 중 ") + juce::String (done_.load()) + "/" + juce::String (total_.load())
                + (current_.isNotEmpty() ? " (" + current_ + ")" : juce::String());
     }
 
@@ -93,7 +98,12 @@ private:
     juce::String current_;
 };
 
-// 곡 전체를 파일 없이 렌더링해 목표 음량까지의 게인을 잰다 (내보내기의 정규화와 같은 값). 낮은 우선순위로 뒤에서.
+/**
+ * 곡 전체를 파일 없이 렌더링해 목표 음량까지의 게인을 측정합니다.
+ *
+ * 측정한 게인은 내보내기의 정규화와 같은 값입니다.
+ * 낮은 우선순위의 백그라운드 스레드에서 측정합니다.
+ */
 class MainComponent::LoudnessJob final : public juce::Thread
 {
 public:
@@ -189,7 +199,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     {
         if (auto p = player())
             p->loudness().requestReset();
-        setStatus (juce::String::fromUTF8 ("라우드니스를 처음부터 다시 잽니다."));
+        setStatus (juce::String::fromUTF8 ("라우드니스를 처음부터 다시 측정합니다."));
     };
     layout_.setItemLayout (0, 120, -1.0, -0.58);
     layout_.setItemLayout (1, 5, 5, 5);
@@ -235,7 +245,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
         learn_->fromSettings (settings().getValue ("midiLearn"));
     mixer_.writeBeat = [this]() -> std::optional<double>
     {
-        // 곡선 쓰기를 켜고 재생 중일 때만, 재생기의 지금 위치
+        // 오토메이션 기록을 켜고 재생 중일 때만 실시간 재생기의 현재 위치를 반환합니다.
         if (! automationWrite_ || ! project_.loaded())
             return std::nullopt;
         if (auto p = player(); p != nullptr && p->isPlaying())
@@ -258,9 +268,9 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     {
         if (const auto r = arrangement_.range())
         {
-            pianoRoll_.deselect();   // 고른 것은 하나만: 구간이나 음표
+            pianoRoll_.deselect();   // 선택은 범위나 음표 가운데 하나만 유지합니다.
             const auto& bar = project_.meters();
-            setStatus (juce::String::fromUTF8 ("구간: ") + describeBeats (r->start, bar) + " ~ " + describeBeats (r->end, bar) + ", "
+            setStatus (juce::String::fromUTF8 ("범위: ") + describeBeats (r->start, bar) + " ~ " + describeBeats (r->end, bar) + ", "
                        + juce::String::fromUTF8 ("트랙 ") + juce::String ((int) (r->lastTrack - r->firstTrack + 1)) + juce::String::fromUTF8 ("개"));
         }
         commandsChanged();
@@ -279,7 +289,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     pianoRoll_.keyNamesFor = [this] (size_t t) { return keyNamesOf (t); };
     pianoRoll_.onRowsChanged = [this]
     {
-        const auto& rows = pianoRoll_.drumRows();   // 높은 줄부터
+        const auto& rows = pianoRoll_.drumRows();   // 높은 줄부터 있습니다.
         typing_.setRows ({ rows.rbegin(), rows.rend() });
         showTypingState();
         commandsChanged();
@@ -301,7 +311,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     arrangement_.onSolo = [this] (size_t i, bool) { toggleTrackFlag (i, true); };
     transport_.setTitle ("InitialDAW");
     transport_.setTransportEnabled (false);
-    setStatus (juce::String::fromUTF8 ("프로젝트를 여십시오."));
+    setStatus (juce::String::fromUTF8 ("곡을 여십시오."));
 
     commands_.registerAllCommandsForTarget (this);
     {
@@ -319,17 +329,17 @@ MainComponent::MainComponent (bool withAudio, bool persist)
         tool (toggleMixer, Icon::mixer, "믹서", 3);
         tool (toggleScore, Icon::score, "악보", 3);
         tool (instrumentWindow, Icon::instrument, "악기 창", 3);
-        tool (quantizeNotes, Icon::quantize, "격자에 맞추기", 4);
+        tool (quantizeNotes, Icon::quantize, "퀀타이즈", 4);
         tool (stepInputCommand, Icon::stepInput, "스텝 입력", 4);
         tool (inputMonitorCommand, Icon::monitor, "입력 모니터링", 4);
         addAndMakeVisible (tools_);
     }
-    // 키보드 포커스가 비거나 다른 창에 있어도 메뉴와 단축키의 명령은 이 화면이 받는다 (메뉴가 비활성화되지 않게)
+    // 키보드 포커스가 없거나 다른 창에 있어도 메뉴와 단축키의 명령은 이 화면이 수신합니다. 그래서 메뉴가 비활성화되지 않습니다.
     commands_.setFirstCommandTarget (this);
     tools_.refresh();
-    setApplicationCommandManagerToWatch (&commands_);   // 명령 상태가 바뀌면 메뉴를 다시 만든다
+    setApplicationCommandManagerToWatch (&commands_);   // 명령 상태가 바뀌면 메뉴를 다시 생성합니다.
     addKeyListener (commands_.getKeyMappings());
-    addKeyListener (&typing_);   // 나중에 더한 것을 먼저 묻는다: 연주에 쓰는 자판은 단축키보다 먼저
+    addKeyListener (&typing_);   // 나중에 추가한 리스너가 먼저 처리하므로 연주에 사용하는 키가 단축키보다 먼저입니다.
     setWantsKeyboardFocus (true);
     typing_.onNote = [this] (int pitch, bool on)
     {
@@ -338,7 +348,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
         {
             const int t = timeline_.selectedTrack();
             if (t < 0)
-                setStatus (juce::String::fromUTF8 ("트랙을 고르면 자판으로 그 트랙을 연주합니다."));
+                setStatus (juce::String::fromUTF8 ("트랙을 선택하면 컴퓨터 키보드로 그 트랙을 연주합니다."));
             else if (p != nullptr && (size_t) t < p->trackCount())
             {
                 typedTracks_[pitch] = (size_t) t;
@@ -364,7 +374,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
     };
     transport_.onTypingClicked = [this] { setTyping (! typing_.isEnabled()); };
 #if JUCE_MAC
-    if (withAudio_)   // 창이 있는 앱만 (스냅숏과 시험은 자판을 받지 않는다)
+    if (withAudio_)   // 창이 있는 앱만 해당하고 스냅샷과 테스트는 컴퓨터 키보드를 입력받지 않습니다.
     {
         typing_.setNativeKeys (true);
         nativeKeys_ = std::make_unique<NativeKeys> (*this, [this] (int code, bool down, bool repeat) { return typing_.nativeKey (code, down, repeat); });
@@ -378,7 +388,7 @@ MainComponent::MainComponent (bool withAudio, bool persist)
         const auto saved = settings().getXmlValue ("audioDevice");
         const auto error = audio_->open (saved.get());
         if (error.isNotEmpty())
-            setStatus (juce::String::fromUTF8 ("오디오 장치를 열 수 없습니다: ") + error, true);
+            setStatus (juce::String::fromUTF8 ("오디오 장치 열기 실패: ") + error, true);
         audio_->onDeviceChanged = [this] { rebuildPlayer(); };
         midi_ = std::make_unique<MidiInputs>();
         midi_->positionSource = [this] { return audio_->estimatedPosition(); };
@@ -398,7 +408,7 @@ MainComponent::~MainComponent()
     stopTimer();
     sceneJob_.reset();
     videoWindow_.reset();
-    setApplicationCommandManagerToWatch (nullptr);   // commands_ 가 먼저 사라진다
+    setApplicationCommandManagerToWatch (nullptr);   // commands_가 먼저 사라집니다.
     commands_.setFirstCommandTarget (nullptr);
 #if JUCE_MAC
     nativeKeys_.reset();
@@ -411,7 +421,7 @@ MainComponent::~MainComponent()
     loader_.reset();
     retired_.clear();
     saveSettings();
-    closeInstrumentWindows (false);   // 편집기는 플러그인(재생기)보다 먼저 사라진다
+    closeInstrumentWindows (false);   // 편집기는 플러그인(실시간 재생기)보다 먼저 사라져야 합니다.
     midi_.reset();
     if (audio_ != nullptr)
         audio_->setPlayer (nullptr);
@@ -423,7 +433,7 @@ juce::PropertiesFile& MainComponent::settings() { return *properties_->getUserSe
 void MainComponent::saveSettings()
 {
     if (! persist_)
-        return;   // 스냅숏과 시험은 창의 설정(최근 파일, 장치, 믹서 보기)을 바꾸지 않는다
+        return;   // 스냅샷과 테스트는 최근 파일, 장치, 믹서 보기 같은 창의 설정을 변경하지 않습니다.
     settings().setValue ("recentFiles", recent_.toString());
     settings().setValue ("autoReload", autoReload_);
     settings().setValue ("renderAhead", renderAhead_);
@@ -450,15 +460,15 @@ bool MainComponent::openProject (const juce::File& file)
 {
     juce::String error;
     const bool sameFile = project_.loaded() && project_.file() == file;
-    closeInstrumentWindows (false);   // 트랙 번호가 바뀔 수 있다 (바뀐 소리는 묻기 전에 이미 곡에 썼다)
+    closeInstrumentWindows (false);   // 트랙 번호가 바뀌기도 합니다. 변경된 소리는 묻기 전에 이미 곡에 기록했습니다.
     if (recording_)
-        stopRecording (false);   // 다시 읽는 곡에는 넣지 않는다
+        stopRecording (false);   // 다시 읽는 곡에는 녹음을 기록하지 않습니다.
     if (! project_.load (file, error))
     {
         setStatus (error.upToFirstOccurrenceOf ("\n", false, false), true);
         if (withAudio_)
             juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon,
-                                                    juce::String::fromUTF8 ("프로젝트를 열 수 없습니다"), error);
+                                                    juce::String::fromUTF8 ("곡 열기 실패"), error);
         return false;
     }
     {
@@ -469,8 +479,8 @@ bool MainComponent::openProject (const juce::File& file)
     recent_.addFile (file);
     saveSettings();
 
-    applyInputMonitor();   // 트랙을 지우거나 오디오 트랙이 아니게 되면 끈다
-    arrangement_.refreshLayout();   // 폴더
+    applyInputMonitor();   // 트랙을 삭제하거나 오디오 트랙이 아니게 되면 입력 모니터링을 끕니다.
+    arrangement_.refreshLayout();   // 폴더를 다시 배치합니다.
     timeline_.setLengthBeats (project_.lengthBeats());
     timeline_.setLoopRange (project_.loopRange());
     if (! project_.loopRange())
@@ -480,7 +490,7 @@ bool MainComponent::openProject (const juce::File& file)
         timeline_.setSelectedTrack (0);
         localSeconds_ = 0.0;
         timeline_.setPlayheadBeat (0.0);
-        // 날 믹스의 음량은 곡마다 크게 다르다 (현악 -30 LUFS, 신스 -15 LUFS). 재기 전에는 0 dB 로 둔다.
+        // 날 믹스의 음량은 곡마다 크게 다릅니다 (현악 -30 LUFS, 신스 -15 LUFS). 측정하기 전에는 0 dB로 둡니다.
         monitorTouched_ = false;
         setMonitorGainQuietly (0.0);
     }
@@ -492,7 +502,7 @@ bool MainComponent::openProject (const juce::File& file)
         trackNames_.push_back (t.name);
     arrangement_.projectChanged();
     if (! sameFile)
-        arrangement_.setVideo (std::nullopt);   // 다른 곡의 장면 후보를 지운다
+        arrangement_.setVideo (std::nullopt);   // 다른 곡의 장면 후보를 삭제합니다.
     refreshVideo();
     pianoRoll_.projectChanged();
     mixer_.projectChanged();
@@ -530,7 +540,7 @@ bool MainComponent::autosaveNow()
     const auto text = project_.toJson();
     if (text == lastAutosaved_)
         return false;
-    // 곡을 감싼 객체: 원래 파일과 시각 (곡은 앱의 저장 형식 그대로)
+    // 곡을 감싼 객체에 원래 파일과 시각을 기록합니다. 곡은 앱의 저장 형식 그대로 기록합니다.
     std::string wrapped = "{\n \"source\": ";
     wrapped += mr::writeJson (juce::var (project_.file().getFullPathName()));
     wrapped += ",\n \"savedAt\": " + mr::writeJson (juce::var (juce::Time::getCurrentTime().toISO8601 (true)));
@@ -563,10 +573,10 @@ bool MainComponent::restoreAutosave()
     juce::String error;
     if (! project_.editRoot (wrapper.getProperty ("song", juce::var()), juce::String::fromUTF8 ("자동 저장 되살리기"), error))
     {
-        setStatus (juce::String::fromUTF8 ("자동 저장을 되살리지 못했습니다: ") + error.replaceCharacter ('\n', ' '), true);
+        setStatus (juce::String::fromUTF8 ("자동 저장 되살리기 실패: ") + error.replaceCharacter ('\n', ' '), true);
         return false;
     }
-    setStatus (juce::String::fromUTF8 ("자동 저장한 편집을 되살렸습니다. 저장(⌘S)하면 파일에 씁니다. 실행 취소로 파일의 내용으로 돌아갑니다."));
+    setStatus (juce::String::fromUTF8 ("자동 저장한 편집을 되살렸습니다. 저장(⌘S)하면 파일에 기록합니다. 실행 취소로 파일의 내용으로 돌아갑니다."));
     return true;
 }
 
@@ -584,7 +594,7 @@ void MainComponent::offerAutosave()
     const auto wrapper = juce::JSON::parse (autosaveFile());
     const auto savedAt = juce::Time::fromISO8601 (wrapper.getProperty ("savedAt", "").toString());
     juce::AlertWindow::showOkCancelBox (juce::MessageBoxIconType::QuestionIcon, juce::String::fromUTF8 ("자동 저장한 편집이 있습니다"),
-                                        project_.title() + juce::String::fromUTF8 (" 의 저장하지 않은 편집을 ")
+                                        project_.title() + juce::String::fromUTF8 ("의 저장하지 않은 편집을 ")
                                             + savedAt.formatted ("%Y-%m-%d %H:%M") + juce::String::fromUTF8 ("에 자동 저장했습니다. 되살리겠습니까?"),
                                         juce::String::fromUTF8 ("되살리기"), juce::String::fromUTF8 ("버리기"), this,
                                         juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this)] (int result)
@@ -606,10 +616,10 @@ void MainComponent::setMonitorGainQuietly (double db)
 
 void MainComponent::startLoudnessAnalysis()
 {
-    loudness_.reset();   // 앞의 측정은 멈춘다
+    loudness_.reset();   // 앞의 측정을 멈춥니다.
     if (! withAudio_ || ! project_.loaded() || ! project_.composition().master.targetLufs)
         return;
-    // 플러그인 악기는 메시지 스레드에서만 만들 수 있어 재지 않는다
+    // 플러그인 악기는 메시지 스레드에서만 생성할 수 있어 측정하지 않습니다.
     mr::RenderOptions ro;
     mr::Diagnostics d;
     const auto registry = mr::buildRegistry (project_.composition(), ro, d);
@@ -629,7 +639,7 @@ void MainComponent::loudnessReady (double gainDb, const juce::String& error, int
     if (! monitorTouched_)
     {
         setMonitorGainQuietly (juce::jlimit (-24.0, 24.0, std::round (gainDb * 2.0) / 2.0));
-        setStatus (juce::String::fromUTF8 ("곡의 목표 음량에 맞춰 모니터 게인을 정했습니다."));
+        setStatus (juce::String::fromUTF8 ("곡의 목표 음량에 맞춰 모니터 게인을 설정했습니다."));
     }
 }
 
@@ -657,7 +667,7 @@ void MainComponent::askToSave (std::function<void()> proceed)
         return;
     }
     juce::AlertWindow::showYesNoCancelBox (juce::MessageBoxIconType::QuestionIcon, juce::String::fromUTF8 ("저장하지 않은 편집이 있습니다"),
-                                           project_.title() + juce::String::fromUTF8 (" 의 편집을 저장하시겠습니까?"),
+                                           project_.title() + juce::String::fromUTF8 ("의 편집을 저장하시겠습니까?"),
                                            juce::String::fromUTF8 ("저장"), juce::String::fromUTF8 ("저장하지 않음"),
                                            juce::String::fromUTF8 ("취소"), this,
                                            juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this),
@@ -666,7 +676,7 @@ void MainComponent::askToSave (std::function<void()> proceed)
                                                if (safe == nullptr || result == 0)
                                                    return;
                                                if (result == 2)
-                                                   safe->discardAutosave();   // 버리기로 했다
+                                                   safe->discardAutosave();   // 편집을 버리기로 했습니다.
                                                if (result == 2 || safe->saveProject())
                                                    proceed();
                                            }));
@@ -680,12 +690,12 @@ bool MainComponent::saveProject()
     juce::String error;
     if (! project_.save (project_.file(), error))
     {
-        setStatus (juce::String::fromUTF8 ("저장하지 못했습니다: ") + error, true);
+        setStatus (juce::String::fromUTF8 ("저장 실패: ") + error, true);
         return false;
     }
     updateTitle();
     discardAutosave();
-    setStatus (juce::String::fromUTF8 ("저장했습니다: ") + project_.file().getFileName());
+    setStatus (juce::String::fromUTF8 ("저장 완료: ") + project_.file().getFileName());
     return true;
 }
 
@@ -722,10 +732,10 @@ void MainComponent::saveProjectAs (std::function<void (bool)> done)
                                        safe->recent_.addFile (file);
                                        safe->saveSettings();
                                        safe->updateTitle();
-                                       safe->setStatus (juce::String::fromUTF8 ("저장했습니다: ") + file.getFileName());
+                                       safe->setStatus (juce::String::fromUTF8 ("저장 완료: ") + file.getFileName());
                                    }
                                    else
-                                       safe->setStatus (juce::String::fromUTF8 ("저장하지 못했습니다: ") + error, true);
+                                       safe->setStatus (juce::String::fromUTF8 ("저장 실패: ") + error, true);
                                }
                                if (done)
                                    done (saved);
@@ -735,7 +745,7 @@ void MainComponent::saveProjectAs (std::function<void (bool)> done)
 void MainComponent::projectEdited (int track)
 {
     tools_.refresh();
-    // 트랙 목록이 바뀌었는가 (수, 또는 같은 이름이 다른 자리로). 이름만 바뀐 것은 아니다
+    // 트랙 목록이 바뀌었는지 판단합니다. 트랙 수가 바뀌었거나 같은 이름이 다른 위치로 이동했으면 바뀐 것이고 이름만 바뀐 것은 해당하지 않습니다.
     {
         std::vector<std::string> names;
         for (const auto& t : project_.composition().tracks)
@@ -746,7 +756,7 @@ void MainComponent::projectEdited (int track)
         trackNames_ = names;
         if (structural)
         {
-            // 번호로 묶인 창과 누른 음은 옛 목록의 것이다
+            // 번호로 연결된 창과 누른 음은 이전 목록의 것입니다.
             instrumentWindows_.clear();
             pendingInstrumentWindows_.erase (std::remove_if (pendingInstrumentWindows_.begin(), pendingInstrumentWindows_.end(),
                                                              [&names] (size_t t) { return t >= names.size(); }),
@@ -758,8 +768,8 @@ void MainComponent::projectEdited (int track)
             arrangement_.tracksChanged();
         }
     }
-    applyInputMonitor();            // 트랙을 지우거나 오디오 트랙이 아니게 되면 끈다
-    arrangement_.refreshLayout();   // 폴더
+    applyInputMonitor();            // 트랙을 삭제하거나 오디오 트랙이 아니게 되면 입력 모니터링을 끕니다.
+    arrangement_.refreshLayout();   // 폴더를 다시 배치합니다.
     if (track < 0)
         refreshVideo();
     timeline_.setLengthBeats (project_.lengthBeats());
@@ -768,7 +778,7 @@ void MainComponent::projectEdited (int track)
         setLooping (false);
     if (track < 0)
     {
-        // 곡 안의 악기 정의가 바뀌었을 수 있다 (편집 검사에 쓰는 레지스트리)
+        // 편집 검사에 사용하는 레지스트리의 곡 안 악기 정의가 바뀌었을 수도 있습니다.
         mr::RenderOptions ro;
         mr::Diagnostics d;
         registry_.emplace (mr::buildRegistry (project_.composition(), ro, d));
@@ -782,7 +792,7 @@ void MainComponent::projectEdited (int track)
             rebuildPlayer();
         else
         {
-            // 바뀐 부분만 바꿔 끼운다. 템포, 박자, 트랙과 버스의 목록, 악기, 트랙 효과의 지연이 바뀌었으면 다시 만든다.
+            // 변경된 부분만 교체합니다. 템포, 박자, 트랙과 버스의 목록, 악기, 트랙 효과의 레이턴시가 바뀌었으면 다시 생성합니다.
             try
             {
                 const auto pluginChanges = tracksWithChangedPluginSettings (current->composition(), project_.composition());
@@ -790,8 +800,8 @@ void MainComponent::projectEdited (int track)
                     rebuildPlayer();
                 else
                 {
-                    applyTransportToPlayer (*current);   // 반복 구간이 바뀌었을 수 있다
-                    for (const size_t t : pluginChanges)   // 실행 취소로 넣은 상태를 창이 새 기준으로 삼는다
+                    applyTransportToPlayer (*current);   // 반복 구간이 바뀌었을 수도 있습니다.
+                    for (const size_t t : pluginChanges)   // 실행 취소로 되돌린 상태를 창이 새 기준으로 사용합니다.
                         if (auto it = instrumentWindows_.find (t); it != instrumentWindows_.end())
                             if (auto* plugin = it->second->pluginPanel())
                                 plugin->resync();
@@ -799,7 +809,7 @@ void MainComponent::projectEdited (int track)
             }
             catch (const std::exception& e)
             {
-                setStatus (juce::String::fromUTF8 ("편집을 재생에 반영하지 못해 다시 준비합니다: ") + juce::String::fromUTF8 (e.what()), true);
+                setStatus (juce::String::fromUTF8 ("편집을 재생에 반영하지 못해 재생을 다시 준비합니다: ") + juce::String::fromUTF8 (e.what()), true);
                 rebuildPlayer();
             }
         }
@@ -816,7 +826,7 @@ juce::String MainComponent::checkTrack (size_t index, const mr::TrackSpec& spec)
     if (! registry_)
         return {};
     std::string name = spec.instrument;
-    if (audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 악기로 검사한다 (악기를 바꾼 편집은 새 이름으로)
+    if (audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 악기로 검사하고 악기를 변경한 편집은 새 이름으로 검사합니다.
         if (auto p = audio_->player(); p != nullptr && index < p->trackCount() && p->trackInfo (index).instrument == spec.instrument)
             name = p->trackInfo (index).resolved;
     const auto* def = registry_->find (name);
@@ -826,7 +836,7 @@ juce::String MainComponent::checkTrack (size_t index, const mr::TrackSpec& spec)
     mr::checkTrackAgainstInstrument (spec, *def, d);
     if (d.ok())
         return {};
-    return juce::String::fromUTF8 ("이 악기에서 쓸 수 없습니다: ") + juce::String::fromUTF8 (d.errors.front().message.c_str());
+    return juce::String::fromUTF8 ("이 악기에서 사용할 수 없습니다: ") + juce::String::fromUTF8 (d.errors.front().message.c_str());
 }
 
 void MainComponent::previewOnPlayer (const mr::Composition& composition)
@@ -837,7 +847,7 @@ void MainComponent::previewOnPlayer (const mr::Composition& composition)
     {
         try
         {
-            player->apply (composition);   // 다시 만들어야 하는 변경이면 손을 뗄 때 다시 만든다
+            player->apply (composition);   // 다시 생성해야 하는 변경이면 손을 뗄 때 다시 생성합니다.
         }
         catch (const std::exception&)
         {
@@ -853,7 +863,7 @@ void MainComponent::toggleTrackFlag (size_t index, bool solo)
     auto& flag = solo ? m.solo : m.mute;
     flag = ! flag;
     juce::String error;
-    const auto name = juce::String::fromUTF8 (solo ? (flag ? "솔로" : "솔로 풀기") : (flag ? "뮤트" : "뮤트 풀기"))
+    const auto name = juce::String::fromUTF8 (solo ? (flag ? "솔로" : "솔로 해제") : (flag ? "뮤트" : "뮤트 해제"))
                       + ": " + project_.channelName (ChannelRef::track (index));
     if (! project_.editChannel (ChannelRef::track (index), mr::withMixer (project_.channelJson (ChannelRef::track (index)), m), name, error))
         setStatus (error.replaceCharacter ('\n', ' '), true);
@@ -888,8 +898,8 @@ bool MainComponent::openInstrumentWindow (size_t track)
     {
         const auto name = player != nullptr && track < player->trackCount() ? player->trackInfo (track).resolved
                                                                               : project_.composition().tracks[track].instrument;
-        setStatus (project_.channelName (ChannelRef::track (track)) + juce::String::fromUTF8 (" 의 악기(") + juce::String::fromUTF8 (name.c_str())
-                   + juce::String::fromUTF8 (")는 샘플 악기라서 패널이 없습니다. 오른쪽 클릭 메뉴로 악기를 바꿀 수 있습니다."));
+        setStatus (project_.channelName (ChannelRef::track (track)) + juce::String::fromUTF8 ("의 악기(") + juce::String::fromUTF8 (name.c_str())
+                   + juce::String::fromUTF8 (")는 샘플 악기라서 패널이 없습니다. 우클릭 메뉴로 악기를 변경합니다."));
         return false;
     }
     window->onClose = [safe = juce::Component::SafePointer<MainComponent> (this), track]
@@ -902,7 +912,7 @@ bool MainComponent::openInstrumentWindow (size_t track)
                 panel->captureNow();
             it->second->setVisible (false);
         }
-        // 창 자신의 단추 처리 안이라 다음 메시지에서 지운다
+        // 창 자신의 버튼 처리 안이므로 다음 메시지에서 삭제합니다.
         juce::MessageManager::callAsync ([safe, track]
         {
             if (safe != nullptr)
@@ -911,8 +921,8 @@ bool MainComponent::openInstrumentWindow (size_t track)
     };
     const bool isPlugin = window->pluginPanel() != nullptr;
     instrumentWindows_[track] = std::move (window);
-    setStatus (juce::String::fromUTF8 (isPlugin ? "악기 창을 열었습니다. 바꾼 소리는 0.5초 뒤 곡에 들어가고 ⌘Z 로 되돌립니다."
-                                                : "신스 패널을 열었습니다. 손잡이를 돌리는 동안 바로 들리고, 손을 떼면 곡에 들어갑니다."));
+    setStatus (juce::String::fromUTF8 (isPlugin ? "악기 창을 열었습니다. 변경한 소리는 0.5초 뒤 곡에 기록되고 ⌘Z로 되돌립니다."
+                                                : "신스 패널을 열었습니다. 노브를 돌리는 동안 바로 들리고 손을 떼면 곡에 기록됩니다."));
     return true;
 }
 
@@ -921,7 +931,7 @@ std::unique_ptr<SynthPanel> MainComponent::makeSynthPanel (size_t track)
     if (! registry_ || ! project_.loaded() || track >= project_.trackCount())
         return nullptr;
     std::string name = project_.composition().tracks[track].instrument;
-    if (audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 악기
+    if (audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 악기를 사용합니다.
         if (auto p = audio_->player(); p != nullptr && track < p->trackCount() && p->trackInfo (track).instrument == name)
             name = p->trackInfo (track).resolved;
     const auto* def = registry_->find (name);
@@ -990,7 +1000,7 @@ void MainComponent::checkEffectWindows()
         auto* panel = it->second->pluginPanel();
         const auto current = p != nullptr ? p->effectPlugin (it->first.first, it->first.second) : nullptr;
         if (panel == nullptr || current.get() != &panel->plugin())
-            it = effectWindows_.erase (it);   // 사슬이 바뀌었다 (다른 플러그인이 소리를 낸다)
+            it = effectWindows_.erase (it);   // 체인이 바뀌어 다른 플러그인이 소리를 냅니다.
         else
             ++it;
     }
@@ -1008,7 +1018,7 @@ std::vector<size_t> MainComponent::closeInstrumentWindows (bool capture, bool pl
         auto* plugin = it->second->pluginPanel();
         if (pluginsOnly && plugin == nullptr)
         {
-            ++it;   // 신스 패널은 재생기와 상관없다
+            ++it;   // 신스 패널은 실시간 재생기와 상관이 없습니다.
             continue;
         }
         if (capture && plugin != nullptr && it->second->isVisible())
@@ -1032,7 +1042,7 @@ void MainComponent::flushInstrumentWindows()
 
 void MainComponent::checkSynthWindows()
 {
-    // 실행 취소로 악기가 바뀌면 맞지 않는 신스 패널은 닫는다
+    // 실행 취소로 악기가 바뀌면 맞지 않는 신스 패널을 닫습니다.
     for (auto it = instrumentWindows_.begin(); it != instrumentWindows_.end();)
     {
         auto* synth = it->second->synthPanel();
@@ -1049,13 +1059,13 @@ void MainComponent::checkSynthWindows()
 
 void MainComponent::addInstrumentMenus (juce::PopupMenu& m, std::vector<InstrumentChoice>& choices, int base, const std::string& current) const
 {
-    // 레지스트리의 악기 (형식별), 그다음 찾은 플러그인 가운데 레지스트리에 없는 악기
+    // 레지스트리의 악기를 형식별로 추가하고 그다음 찾은 플러그인 가운데 레지스트리에 없는 악기를 추가합니다.
     juce::PopupMenu synths, samples, plugins, found;
     std::set<juce::String> knownPlugins;
     for (const auto& [name, def] : registry_->all())
     {
         if (def.type == "audio")
-            continue;   // 오디오 트랙은 따로 만든다
+            continue;   // 오디오 트랙은 따로 생성합니다.
         const int id = base + (int) choices.size();
         choices.push_back ({ name, {} });
         auto text = juce::String::fromUTF8 (name.c_str());
@@ -1080,7 +1090,7 @@ void MainComponent::addInstrumentMenus (juce::PopupMenu& m, std::vector<Instrume
                 continue;
             const auto pluginName = e.getProperty ("name", "").toString();
             const auto format = e.getProperty ("format", "").toString();
-            // 곡 안의 정의 이름: 플러그인 이름을 소문자와 붙임표로
+            // 곡 안의 악기 정의 이름은 플러그인 이름을 소문자와 붙임표로 변환한 이름입니다.
             auto slug = pluginName.toLowerCase().retainCharacters ("abcdefghijklmnopqrstuvwxyz0123456789 -").trim().replaceCharacter (' ', '-');
             if (slug.isEmpty())
                 slug = "plugin";
@@ -1161,14 +1171,14 @@ void MainComponent::showTrackMenu (size_t track)
     auto choices = std::make_shared<std::vector<InstrumentChoice>>();
     juce::PopupMenu m;
     m.addSectionHeader (project_.channelName (ChannelRef::track (track)) + ": " + juce::String::fromUTF8 (spec.instrument.c_str()));
-    m.addItem (juce::String::fromUTF8 ("이름 바꾸기"), canEdit, false, [this, track] { arrangement_.beginRename (track); });
+    m.addItem (juce::String::fromUTF8 ("이름 변경"), canEdit, false, [this, track] { arrangement_.beginRename (track); });
     m.addItem (juce::String::fromUTF8 ("복제"), canEdit, false, [this, track] { duplicateTrack (track); });
-    m.addItem (juce::String::fromUTF8 ("지우기"), canEdit && count > 1, false, [this, track] { deleteTrack (track); });
-    m.addItem (juce::String::fromUTF8 ("오디오로 굳히기"), canEdit && bounceJob_ == nullptr, false, [this, track] { bounceTrack (track); });
+    m.addItem (juce::String::fromUTF8 ("삭제"), canEdit && count > 1, false, [this, track] { deleteTrack (track); });
+    m.addItem (juce::String::fromUTF8 ("바운스"), canEdit && bounceJob_ == nullptr, false, [this, track] { bounceTrack (track); });
     m.addItem (juce::String::fromUTF8 ("트랙 템플릿으로 저장..."), trackTemplateFolder != juce::File(), false, [this, track]
     {
         templateDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("트랙 템플릿 저장"),
-                                                               juce::String::fromUTF8 ("이 트랙의 악기와 소리, 효과, 믹서, 센드를 템플릿으로 저장합니다 (음표와 클립, 곡선은 넣지 않습니다)."),
+                                                               juce::String::fromUTF8 ("이 트랙의 악기와 소리, 효과, 믹서, 센드를 템플릿으로 저장합니다. 음표와 클립, 오토메이션은 저장하지 않습니다."),
                                                                juce::MessageBoxIconType::NoIcon, this);
         templateDialog_->addTextEditor ("name", project_.channelName (ChannelRef::track (track)));
         templateDialog_->addButton (juce::String::fromUTF8 ("저장"), 1, juce::KeyPress (juce::KeyPress::returnKey));
@@ -1192,18 +1202,18 @@ void MainComponent::showTrackMenu (size_t track)
     m.addSeparator();
     if ((int) track != timeline_.selectedTrack() && spec.instrument != "audio")
     {
-        // 고른 트랙의 피아노 롤에 이 트랙을 함께 (흐리게 보기, 함께 고치기)
+        // 선택한 트랙의 피아노 롤에 이 트랙을 흐리게 함께 표시하거나 함께 편집합니다.
         using Companion = PianoRollPanel::Companion;
         const auto mode = pianoRoll_.companion (track);
         juce::PopupMenu together;
         together.addItem (juce::String::fromUTF8 ("흐리게 함께 보기"), true, mode == Companion::shown,
                           [this, track, mode] { pianoRoll_.setCompanion (track, mode == Companion::shown ? Companion::none : Companion::shown); });
-        together.addItem (juce::String::fromUTF8 ("함께 고치기"), true, mode == Companion::edited,
+        together.addItem (juce::String::fromUTF8 ("함께 편집"), true, mode == Companion::edited,
                           [this, track, mode] { pianoRoll_.setCompanion (track, mode == Companion::edited ? Companion::none : Companion::edited); });
         m.addSubMenu (juce::String::fromUTF8 ("피아노 롤에 함께"), together);
     }
-    m.addItem (juce::String::fromUTF8 ("위로 옮기기"), canEdit && track > 0, false, [this, track] { moveTrack (track, track - 1); });
-    m.addItem (juce::String::fromUTF8 ("아래로 옮기기"), canEdit && track + 1 < count, false, [this, track] { moveTrack (track, track + 1); });
+    m.addItem (juce::String::fromUTF8 ("위로 이동"), canEdit && track > 0, false, [this, track] { moveTrack (track, track - 1); });
+    m.addItem (juce::String::fromUTF8 ("아래로 이동"), canEdit && track + 1 < count, false, [this, track] { moveTrack (track, track + 1); });
     juce::PopupMenu colours;
     colours.addItem (juce::String::fromUTF8 ("기본 (순서에 따른 색)"), true, spec.colour.empty(), [this, track] { setTrackColour (track, {}); });
     colours.addSeparator();
@@ -1216,7 +1226,7 @@ void MainComponent::showTrackMenu (size_t track)
         colours.addItem (std::move (item));
     }
     m.addSubMenu (juce::String::fromUTF8 ("색"), colours);
-    // 출력: 마스터나 버스 (서브그룹). 고른 구간에 이 트랙이 들면 그 트랙들 모두
+    // 출력은 마스터나 서브그룹 버스입니다. 선택한 범위에 이 트랙이 들어 있으면 범위의 트랙 모두에 적용합니다.
     std::vector<size_t> targets { track };
     if (const auto r = arrangement_.range(); r && r->firstTrack <= track && track <= r->lastTrack)
     {
@@ -1244,7 +1254,7 @@ void MainComponent::showTrackMenu (size_t track)
                          [this, targets, fresh] { setTrackFolder (targets, fresh); });
     }
     for (const auto& name : names)
-        folders.addItem (juce::String::fromUTF8 (name.c_str()) + juce::String::fromUTF8 (" 에 넣기"), canEdit, spec.folder == name, [this, targets, name] { setTrackFolder (targets, name); });
+        folders.addItem (juce::String::fromUTF8 (name.c_str()) + juce::String::fromUTF8 ("에 추가"), canEdit, spec.folder == name, [this, targets, name] { setTrackFolder (targets, name); });
     if (! spec.folder.empty())
     {
         folders.addSeparator();
@@ -1259,7 +1269,7 @@ void MainComponent::showTrackMenu (size_t track)
     juce::PopupMenu instruments;
     addInstrumentMenus (instruments, *choices, 1000, spec.instrument);
     if (spec.instrument != "audio")
-        m.addSubMenu (juce::String::fromUTF8 ("악기 바꾸기"), instruments);
+        m.addSubMenu (juce::String::fromUTF8 ("악기 변경"), instruments);
     else
         m.addItem (juce::String::fromUTF8 ("오디오 파일 가져오기..."), canEdit, false, [this] { showImportAudioDialog(); });
     m.addSeparator();
@@ -1327,7 +1337,7 @@ bool MainComponent::editTracks (const juce::var& root, const juce::String& name,
 {
     if (recording_)
     {
-        setStatus (juce::String::fromUTF8 ("녹음하는 동안에는 트랙 목록을 바꾸지 않습니다."), true);
+        setStatus (juce::String::fromUTF8 ("녹음하는 동안에는 트랙 목록을 변경하지 않습니다."), true);
         return false;
     }
     closeInstrumentWindows (true);
@@ -1420,7 +1430,7 @@ bool MainComponent::routeFolderToBus (const std::string& folder)
     const auto tracks = folderTracks (folder);
     if (tracks.empty())
         return false;
-    // 같은 이름의 버스가 없으면 효과 없는 버스를 더하고, 트랙의 출력과 함께 편집 하나로
+    // 같은 이름의 버스가 없으면 효과 없는 버스를 추가하고 트랙의 출력과 함께 편집 하나로 기록합니다.
     std::vector<Project::Change> changes;
     const auto& buses = project_.composition().buses;
     if (std::none_of (buses.begin(), buses.end(), [&folder] (const mr::BusSpec& b) { return b.name == folder; }))
@@ -1474,11 +1484,11 @@ void MainComponent::showFolderMenu (const std::string& folder)
                         + juce::String::fromUTF8 ("트랙)"));
     const bool collapsed = arrangement_.folderCollapsed (folder);
     m.addItem (collapsed ? juce::String::fromUTF8 ("펴기") : juce::String::fromUTF8 ("접기"), [this, folder, collapsed] { arrangement_.setFolderCollapsed (folder, ! collapsed); });
-    m.addItem (juce::String::fromUTF8 ("이름 바꾸기..."), [this, folder]
+    m.addItem (juce::String::fromUTF8 ("이름 변경..."), [this, folder]
     {
         folderDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("폴더 이름"), juce::String(), juce::MessageBoxIconType::NoIcon, this);
         folderDialog_->addTextEditor ("name", juce::String::fromUTF8 (folder.c_str()));
-        folderDialog_->addButton (juce::String::fromUTF8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+        folderDialog_->addButton (juce::String::fromUTF8 ("변경"), 1, juce::KeyPress (juce::KeyPress::returnKey));
         folderDialog_->addButton (juce::String::fromUTF8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
         folderDialog_->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), folder] (int result)
         {
@@ -1505,24 +1515,24 @@ void MainComponent::showFolderMenu (const std::string& folder)
             changes.push_back ({ (int) t, {}, json });
         }
         juce::String error;
-        project_.edit (changes, allMuted ? juce::String::fromUTF8 ("폴더 뮤트 풀기") : juce::String::fromUTF8 ("폴더 뮤트"), error);
+        project_.edit (changes, allMuted ? juce::String::fromUTF8 ("폴더 뮤트 해제") : juce::String::fromUTF8 ("폴더 뮤트"), error);
     });
     m.addItem (routed ? juce::String::fromUTF8 ("버스로 묶음 (") + juce::String::fromUTF8 (folder.c_str()) + ")" : juce::String::fromUTF8 ("같은 이름의 버스로 묶기 (폴더의 페이더와 효과)"),
                ! routed, routed, [this, folder] { routeFolderToBus (folder); });
     if (routed)
-        m.addItem (juce::String::fromUTF8 ("버스 묶음 풀기 (마스터로)"), [this, tracks] { setTrackOutput (tracks, {}); });
+        m.addItem (juce::String::fromUTF8 ("버스 묶음 해제 (마스터로)"), [this, tracks] { setTrackOutput (tracks, {}); });
     m.addSeparator();
-    m.addItem (juce::String::fromUTF8 ("폴더 풀기 (트랙은 그대로)"), [this, tracks] { setTrackFolder (tracks, {}); });
+    m.addItem (juce::String::fromUTF8 ("폴더 해제 (트랙은 그대로)"), [this, tracks] { setTrackFolder (tracks, {}); });
     m.showMenuAsync (juce::PopupMenu::Options());
 }
 
 void MainComponent::showTrackDelayDialog (std::vector<size_t> tracks, double current)
 {
     delayDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("트랙 지연"),
-                                                         juce::String::fromUTF8 ("음과 컨트롤러를 옮길 ms (음수면 당긴다, -1000~1000). 소리가 늦게 올라오는 악기를 박에 맞춥니다."),
+                                                         juce::String::fromUTF8 ("음표와 컨트롤러를 이동할 ms입니다. 음수이면 앞당기고 범위는 -1000~1000입니다. 소리가 늦게 올라오는 악기를 박에 맞춥니다."),
                                                          juce::MessageBoxIconType::NoIcon, this);
     delayDialog_->addTextEditor ("ms", juce::String (current, 0));
-    delayDialog_->addButton (juce::String::fromUTF8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    delayDialog_->addButton (juce::String::fromUTF8 ("변경"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     delayDialog_->addButton (juce::String::fromUTF8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     delayDialog_->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), tracks] (int result)
     {
@@ -1554,7 +1564,7 @@ bool MainComponent::setTrackDelay (const std::vector<size_t>& tracks, double ms)
     if (changes.empty() || ! project_.edit (changes, juce::String::fromUTF8 ("트랙 지연 ") + juce::String (ms, 0) + " ms", error))
     {
         if (error.isNotEmpty())
-            setStatus (juce::String::fromUTF8 ("트랙 지연을 바꾸지 못했습니다: ") + error, true);
+            setStatus (juce::String::fromUTF8 ("트랙 지연 변경 실패: ") + error, true);
         return false;
     }
     setStatus (juce::String::fromUTF8 ("트랙 지연: ") + juce::String (ms, 0) + " ms (" + juce::String ((int) changes.size()) + juce::String::fromUTF8 ("트랙)"));
@@ -1566,8 +1576,8 @@ void MainComponent::setMidiLearn (bool on)
     if (on)
         showMixer (true);
     mixer_.setLearnMode (on);
-    setStatus (on ? juce::String::fromUTF8 ("MIDI 배우기: 믹서의 페이더, 밸런스, 뮤트, 솔로, VCA, 열린 효과의 매개변수를 누르고 컨트롤러를 움직이면 묶습니다. 오른쪽 클릭은 묶음 지우기")
-                  : juce::String::fromUTF8 ("MIDI 배우기를 마쳤습니다 (") + juce::String ((int) learn_->bindings().size()) + juce::String::fromUTF8 ("개 묶음)."));
+    setStatus (on ? juce::String::fromUTF8 ("MIDI 배우기: 믹서의 페이더, 밸런스, 뮤트, 솔로, VCA, 열린 효과의 파라미터를 누르고 컨트롤러를 움직이면 연결합니다. 우클릭하면 연결을 삭제합니다.")
+                  : juce::String::fromUTF8 ("MIDI 배우기 종료 (") + juce::String ((int) learn_->bindings().size()) + juce::String::fromUTF8 ("개 연결)"));
     commandsChanged();
 }
 
@@ -1575,8 +1585,8 @@ void MainComponent::setAutomationWrite (bool on)
 {
     automationWrite_ = on;
     mixer_.setWriteMode (on);
-    setStatus (on ? juce::String::fromUTF8 ("곡선 쓰기를 켰습니다. 재생하며 믹서의 페이더와 밸런스를 움직이면 그 움직임이 곡선으로 적히고, 손을 떼면 원래 곡선으로 돌아갑니다.")
-                  : juce::String::fromUTF8 ("곡선 쓰기를 껐습니다."));
+    setStatus (on ? juce::String::fromUTF8 ("오토메이션 기록을 켰습니다. 재생하며 믹서의 페이더와 밸런스를 움직이면 그 움직임이 오토메이션으로 기록됩니다. 손을 떼면 원래 오토메이션으로 돌아갑니다.")
+                  : juce::String::fromUTF8 ("오토메이션 기록을 껐습니다."));
     commandsChanged();
 }
 
@@ -1599,7 +1609,7 @@ void MainComponent::applyInputMonitor()
     if (auto p = player())
         p->setInputMonitor (index);
     arrangement_.setInputMonitorTrack (index);
-    applyRenderAhead();   // 입력은 오디오 스레드가 바로 들려준다
+    applyRenderAhead();   // 입력은 오디오 스레드가 바로 들려줍니다.
 }
 
 void MainComponent::applyRenderAhead (bool waitForAudioThread)
@@ -1609,7 +1619,7 @@ void MainComponent::applyRenderAhead (bool waitForAudioThread)
         return;
     const bool on = renderAhead_ && ! recording_ && inputMonitorTrack() < 0;
     p->setRenderAhead (on);
-    // 녹음을 시작할 때: 뒤 스레드가 손을 뗀 뒤에 카운트인을 시작한다 (그 전에 만든 블록은 버려진다)
+    // 녹음을 시작할 때는 백그라운드 스레드가 재생 버퍼를 놓은 뒤에 카운트인을 시작합니다. 그 전에 생성한 블록은 버립니다.
     for (int waited = 0; waitForAudioThread && ! on && p->renderAhead() && waited < 200; ++waited)
         juce::Thread::sleep (1);
 }
@@ -1634,13 +1644,13 @@ bool MainComponent::setInputMonitoring (size_t track, bool on)
     }
     if (audio_ != nullptr && audio_->enableInput() <= 0)
     {
-        setStatus (juce::String::fromUTF8 ("오디오 입력이 없습니다. 설정 > 오디오 장치(⌘,)에서 입력 장치와 채널을 고릅니다."), true);
+        setStatus (juce::String::fromUTF8 ("오디오 입력이 없습니다. 설정 > 오디오 장치(⌘,)에서 입력 장치와 채널을 선택합니다."), true);
         return false;
     }
     monitorTrackName_ = spec.name;
     applyInputMonitor();
     setStatus (juce::String::fromUTF8 ("입력 모니터링: ") + juce::String::fromUTF8 (spec.name.c_str())
-               + juce::String::fromUTF8 (" (입력이 이 트랙의 효과, 페이더, 센드를 지납니다. 재생기의 지연만큼 늦게 들립니다)"));
+               + juce::String::fromUTF8 (" (입력이 이 트랙의 효과, 페이더, 센드를 지납니다. 실시간 재생기의 레이턴시만큼 늦게 들립니다)"));
     commandsChanged();
     return true;
 }
@@ -1654,7 +1664,7 @@ bool MainComponent::bounceTrack (size_t track)
     bounceTrackName_ = name;
     bounceJob_ = std::make_unique<BounceJob> (project_.composition(), track, output, [this] (const BounceOutcome& outcome)
     {
-        // 작업은 자기 콜백 안에서 지우지 않는다
+        // 작업은 자신의 콜백 안에서 삭제하지 않습니다.
         juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<MainComponent> (this), trackName = bounceTrackName_, outcome]
         {
             if (safe == nullptr)
@@ -1665,7 +1675,7 @@ bool MainComponent::bounceTrack (size_t track)
         });
     });
     bounceJob_->start();
-    setStatus (juce::String::fromUTF8 ("오디오로 굳히는 중: ") + juce::String::fromUTF8 (name.c_str()));
+    setStatus (juce::String::fromUTF8 ("바운스 중: ") + juce::String::fromUTF8 (name.c_str()));
     commandsChanged();
     return true;
 }
@@ -1675,29 +1685,29 @@ bool MainComponent::finishBounce (const std::string& trackName, const BounceOutc
     const auto shown = juce::String::fromUTF8 (trackName.c_str());
     if (! outcome.ok)
     {
-        setStatus (outcome.cancelled ? juce::String::fromUTF8 ("굳히기를 멈췄습니다.")
-                                     : juce::String::fromUTF8 ("굳히지 못했습니다: ") + outcome.error.replaceCharacter ('\n', ' '),
+        setStatus (outcome.cancelled ? juce::String::fromUTF8 ("바운스 중단")
+                                     : juce::String::fromUTF8 ("바운스 실패: ") + outcome.error.replaceCharacter ('\n', ' '),
                    ! outcome.cancelled);
         return false;
     }
     if (outcome.result.silent)
     {
-        setStatus (shown + juce::String::fromUTF8 (": 소리가 없어 굳히지 않았습니다."), true);
+        setStatus (shown + juce::String::fromUTF8 (": 소리가 없어 바운스하지 않았습니다."), true);
         return false;
     }
     const auto root = withBounce (project_.documentRoot(), trackName, outcome.result, project_.file().getParentDirectory());
     if (root.isVoid())
     {
-        setStatus (shown + juce::String::fromUTF8 (": 트랙이 없어져 굳힌 파일을 넣지 못했습니다 (") + outcome.result.file.getFileName() + ")", true);
+        setStatus (shown + juce::String::fromUTF8 (": 트랙이 없어져 바운스한 파일을 삽입하지 못했습니다 (") + outcome.result.file.getFileName() + ")", true);
         return false;
     }
     int index = 0;
     for (size_t i = 0; i < project_.trackCount(); ++i)
         if (project_.composition().tracks[i].name == trackName)
             index = (int) i + 1;
-    if (! editTracks (root, juce::String::fromUTF8 ("오디오로 굳히기: ") + shown, index))
+    if (! editTracks (root, juce::String::fromUTF8 ("바운스: ") + shown, index))
         return false;
-    setStatus (juce::String::fromUTF8 ("오디오로 굳혔습니다: ") + shown + " (" + outcome.result.file.getFileName() + ", "
+    setStatus (juce::String::fromUTF8 ("바운스 완료: ") + shown + " (" + outcome.result.file.getFileName() + ", "
                + describeBeats (outcome.result.startBeat, project_.meters()) + juce::String::fromUTF8 ("부터 ")
                + juce::String (outcome.result.lengthSeconds, 1) + juce::String::fromUTF8 ("초). 원래 트랙은 뮤트했습니다."));
     return true;
@@ -1715,7 +1725,7 @@ bool MainComponent::addTrack (const std::string& instrument, const juce::var& de
     const auto* def = registry_ ? registry_->find (instrument) : nullptr;
     const bool plugin = definition.getDynamicObject() != nullptr || (def != nullptr && (def->type == "vst3" || def->type == "au"));
     const auto newName = juce::String (root["tracks"][(int) index]["name"].toString());
-    if (! editTracks (root, juce::String::fromUTF8 ("트랙 더하기: ") + newName, (int) index))
+    if (! editTracks (root, juce::String::fromUTF8 ("트랙 추가: ") + newName, (int) index))
         return false;
     if (plugin && withAudio_)
         pendingInstrumentWindows_.push_back (index);
@@ -1733,14 +1743,14 @@ bool MainComponent::saveTrackTemplate (size_t track, const juce::String& rawName
         error = juce::String::fromUTF8 ("이름이 비어 있습니다.");
         return false;
     }
-    flushInstrumentWindows();   // 플러그인 악기의 지금 소리
+    flushInstrumentWindows();   // 플러그인 악기의 현재 소리를 곡에 기록합니다.
     const auto templ = mr::trackTemplateOf (project_.documentRoot(), track, name.toStdString(), project_.file().getParentDirectory());
     if (! trackTemplateFolder.createDirectory() || ! trackTemplateFolder.getChildFile (file + ".json").replaceWithText (juce::JSON::toString (templ)))
     {
-        error = juce::String::fromUTF8 ("템플릿을 쓰지 못했습니다: ") + trackTemplateFolder.getChildFile (file + ".json").getFullPathName();
+        error = juce::String::fromUTF8 ("템플릿 저장 실패: ") + trackTemplateFolder.getChildFile (file + ".json").getFullPathName();
         return false;
     }
-    setStatus (juce::String::fromUTF8 ("트랙 템플릿을 저장했습니다: ") + name);
+    setStatus (juce::String::fromUTF8 ("트랙 템플릿 저장 완료: ") + name);
     return true;
 }
 
@@ -1784,10 +1794,10 @@ bool MainComponent::addTrackFromTemplate (const juce::var& templ, std::optional<
         return false;
     }
     const auto newName = juce::String (root["tracks"][(int) index]["name"].toString());
-    if (! editTracks (root, juce::String::fromUTF8 ("템플릿으로 트랙 더하기: ") + newName, (int) index))
+    if (! editTracks (root, juce::String::fromUTF8 ("템플릿으로 트랙 추가: ") + newName, (int) index))
         return false;
     if (dropped > 0)
-        setStatus (juce::String::fromUTF8 ("이 곡에 없는 버스나 키 트랙을 가리키던 설정 ") + juce::String (dropped) + juce::String::fromUTF8 ("개를 뺐습니다."));
+        setStatus (juce::String::fromUTF8 ("이 곡에 없는 버스나 키 트랙을 가리키던 설정 ") + juce::String (dropped) + juce::String::fromUTF8 ("개를 제거했습니다."));
     return true;
 }
 
@@ -1795,7 +1805,7 @@ bool MainComponent::duplicateTrack (size_t track)
 {
     if (! project_.loaded() || track >= project_.trackCount())
         return false;
-    flushInstrumentWindows();   // 플러그인의 지금 소리를 사본에도
+    flushInstrumentWindows();   // 플러그인의 현재 소리를 사본에도 기록합니다.
     return editTracks (mr::withTrackDuplicated (project_.documentRoot(), track),
                        juce::String::fromUTF8 ("트랙 복제: ") + project_.channelName (ChannelRef::track (track)), (int) track + 1);
 }
@@ -1806,12 +1816,12 @@ bool MainComponent::deleteTrack (size_t track)
         return false;
     int cleared = 0;
     auto root = mr::withTrackRemoved (project_.documentRoot(), track, &cleared);
-    auto name = juce::String::fromUTF8 ("트랙 지우기: ") + project_.channelName (ChannelRef::track (track));
+    auto name = juce::String::fromUTF8 ("트랙 삭제: ") + project_.channelName (ChannelRef::track (track));
     if (! editTracks (root, name, std::max (0, (int) track - (track + 1 >= project_.trackCount() ? 1 : 0))))
         return false;
     timeline_.setSelectedTrack (std::min ((int) track, (int) project_.trackCount() - 1));
     if (cleared > 0)
-        setStatus (name + juce::String::fromUTF8 (" (이 트랙을 키로 쓰던 사이드체인 ") + juce::String (cleared) + juce::String::fromUTF8 ("개를 풀었습니다)"));
+        setStatus (name + juce::String::fromUTF8 (" (이 트랙을 키로 사용하던 사이드체인 ") + juce::String (cleared) + juce::String::fromUTF8 ("개를 해제했습니다)"));
     return true;
 }
 
@@ -1838,7 +1848,7 @@ bool MainComponent::moveTrack (size_t from, size_t to)
     if (! project_.loaded() || from >= project_.trackCount() || to >= project_.trackCount() || from == to)
         return false;
     return editTracks (mr::withTrackMoved (project_.documentRoot(), from, to),
-                       juce::String::fromUTF8 ("트랙 옮기기: ") + project_.channelName (ChannelRef::track (from)), (int) to);
+                       juce::String::fromUTF8 ("트랙 이동: ") + project_.channelName (ChannelRef::track (from)), (int) to);
 }
 
 bool MainComponent::setTrackColour (size_t track, const juce::String& hex)
@@ -1872,7 +1882,7 @@ bool MainComponent::addAudioTrack (std::optional<size_t> at)
     track.getDynamicObject()->removeProperty ("notes");
     track.getDynamicObject()->setProperty ("clips", juce::Array<juce::var>());
     auto root = mr::withTrackInserted (project_.documentRoot(), index, track);
-    return editTracks (root, juce::String::fromUTF8 ("오디오 트랙 더하기"), (int) index);
+    return editTracks (root, juce::String::fromUTF8 ("오디오 트랙 추가"), (int) index);
 }
 
 bool MainComponent::importAudio (const juce::StringArray& files, std::optional<size_t> track, double beat, juce::String& error)
@@ -1898,7 +1908,7 @@ bool MainComponent::importAudio (const juce::StringArray& files, std::optional<s
             error = juce::String::fromUTF8 ("읽을 수 없는 오디오 파일입니다: ") + source.getFileName();
             return false;
         }
-        // 곡 폴더 밖의 파일은 audio/ 에 복사한다 (같은 이름의 다른 파일이 있으면 번호를 붙인다)
+        // 곡 폴더 밖의 파일은 audio/에 복사하고 같은 이름의 다른 파일이 있으면 번호를 붙입니다.
         juce::File target = source;
         if (! source.isAChildOf (folder))
         {
@@ -1909,7 +1919,7 @@ bool MainComponent::importAudio (const juce::StringArray& files, std::optional<s
                 target = dir.getChildFile (source.getFileNameWithoutExtension() + " " + juce::String (n) + source.getFileExtension());
             if (! target.existsAsFile() && ! source.copyFileTo (target))
             {
-                error = juce::String::fromUTF8 ("곡 폴더에 복사하지 못했습니다: ") + target.getFullPathName();
+                error = juce::String::fromUTF8 ("곡 폴더로 복사 실패: ") + target.getFullPathName();
                 return false;
             }
         }
@@ -1946,8 +1956,8 @@ bool MainComponent::importAudio (const juce::StringArray& files, std::optional<s
         timeline_.setSelectedTrack ((int) *firstNew);
     else if (track)
         timeline_.setSelectedTrack ((int) *track);
-    setStatus (juce::String::fromUTF8 ("오디오 파일 ") + juce::String (added) + juce::String::fromUTF8 ("개를 넣었습니다 (") + describeBeats (beat, project_.meters())
-               + juce::String::fromUTF8 ("). 클립을 끌어 옮기고, 양 끝을 끌어 자르고, 위 모서리를 끌어 페이드를 겁니다."));
+    setStatus (juce::String::fromUTF8 ("오디오 파일 ") + juce::String (added) + juce::String::fromUTF8 ("개를 삽입했습니다 (") + describeBeats (beat, project_.meters())
+               + juce::String::fromUTF8 ("). 클립은 드래그해 이동합니다. 양 끝을 드래그하면 자르고 위 모서리를 드래그하면 페이드를 적용합니다."));
     return true;
 }
 
@@ -1957,7 +1967,7 @@ std::optional<MainComponent::SampleTarget> MainComponent::prepareSampleTarget (c
     const auto samples = folder.getChildFile ("samples");
     samples.createDirectory();
     SampleTarget t;
-    // 곡 폴더 밖의 파일은 samples/ 에 복사한다 (같은 이름의 다른 파일이면 번호)
+    // 곡 폴더 밖의 파일은 samples/에 복사하고 같은 이름의 다른 파일이 있으면 번호를 붙입니다.
     t.sample = audio;
     if (! audio.isAChildOf (folder))
     {
@@ -1966,7 +1976,7 @@ std::optional<MainComponent::SampleTarget> MainComponent::prepareSampleTarget (c
             t.sample = samples.getChildFile (audio.getFileNameWithoutExtension() + " " + juce::String (n) + audio.getFileExtension());
         if (! t.sample.existsAsFile() && ! audio.copyFileTo (t.sample))
         {
-            error = juce::String::fromUTF8 ("곡 폴더에 복사하지 못했습니다: ") + t.sample.getFullPathName();
+            error = juce::String::fromUTF8 ("곡 폴더로 복사 실패: ") + t.sample.getFullPathName();
             return std::nullopt;
         }
     }
@@ -1974,7 +1984,7 @@ std::optional<MainComponent::SampleTarget> MainComponent::prepareSampleTarget (c
     if (stem.isEmpty())
         stem = "sample";
     stem += suffix;
-    // 악기 이름과 SFZ 파일 (겹치지 않게)
+    // 겹치지 않는 악기 이름과 SFZ 파일을 지정합니다.
     for (int n = 1;; ++n)
     {
         const auto number = n == 1 ? juce::String() : "-" + juce::String (n);
@@ -1988,7 +1998,7 @@ std::optional<MainComponent::SampleTarget> MainComponent::prepareSampleTarget (c
 
 juce::var MainComponent::withInlineInstrument (const juce::var& root, const SampleTarget& target, const juce::String& description) const
 {
-    // 곡 안의 악기 정의 ("instruments" 배열에 객체 하나). 지금 문서를 직접 고치지 않는다 (실행 취소가 이전 상태를 쥐고 있다)
+    // 곡 안의 악기 정의는 "instruments" 배열의 객체 하나입니다. 실행 취소가 이전 상태를 보관하므로 현재 문서를 직접 수정하지 않습니다.
     auto result = root.clone();
     auto instruments = result.getProperty ("instruments", juce::var());
     juce::Array<juce::var> list;
@@ -2035,12 +2045,12 @@ bool MainComponent::makeSamplerTrack (const juce::File& audio, double startSecon
                                           + (oneShot ? juce::String::fromUTF8 (" (원샷)") : juce::String::fromUTF8 (", 기준 건반 ") + juce::String (result.rootKey)));
     auto track = mr::newTrackJson (mr::uniqueTrackName (root, audio.getFileNameWithoutExtension().toStdString()), target->name);
     root = mr::withTrackInserted (root, at, track);
-    const auto title = juce::String::fromUTF8 ("오디오로 악기 만들기: ") + audio.getFileName();
+    const auto title = juce::String::fromUTF8 ("오디오로 악기 생성: ") + audio.getFileName();
     if (! editTracks (root, title, (int) at))
         return false;
-    setStatus (title + (result.pitch ? juce::String::fromUTF8 (" (잰 높이 ") + juce::String (result.pitch->frequency, 1) + " Hz, " + juce::String (result.tuneCents, 1)
-                                           + juce::String::fromUTF8 (" 센트 고침)")
-                                     : oneShot ? juce::String::fromUTF8 (" (원샷, 모든 건반이 같은 소리)") : juce::String::fromUTF8 (" (높이를 재지 못해 C4 를 기준으로)")));
+    setStatus (title + (result.pitch ? juce::String::fromUTF8 (" (측정한 음높이 ") + juce::String (result.pitch->frequency, 1) + " Hz, " + juce::String (result.tuneCents, 1)
+                                           + juce::String::fromUTF8 (" 센트 보정)")
+                                     : oneShot ? juce::String::fromUTF8 (" (원샷, 모든 건반이 같은 소리)") : juce::String::fromUTF8 (" (음높이를 측정하지 못해 C4를 기준으로)")));
     return true;
 }
 
@@ -2084,7 +2094,7 @@ bool MainComponent::sliceClip (ArrangementPanel::ClipRef ref, juce::String& erro
         error = juce::String::fromUTF8 (e.what());
         return false;
     }
-    // 조각마다 음 하나: 클립이 그 어택을 내는 곡의 박에서, 다음 조각 5 ms 앞까지 (늘인 클립이면 곡 템포를 따른 자리)
+    // 조각마다 음표 하나를 추가합니다. 음표는 클립이 그 어택을 내는 곡의 박에서 다음 조각 5 ms 앞까지이고 타임 스트레치한 클립이면 곡 템포를 따른 위치입니다.
     const auto& tempo = project_.tempo();
     auto beatOf = [&] (double s) { return tempo.beatAt (mr::clipSongSecondsAt (*clip, tempo, s)); };
     auto round5 = [] (double v) { return std::round (v * 100000.0) / 100000.0; };
@@ -2097,7 +2107,7 @@ bool MainComponent::sliceClip (ArrangementPanel::ClipRef ref, juce::String& erro
         n->setProperty ("pitch", firstKey + (int) i);
         n->setProperty ("startBeat", b0);
         n->setProperty ("durationBeat", round5 (std::max (0.001, b1 - b0)));
-        n->setProperty ("velocity", 127);   // 원래 크기 그대로
+        n->setProperty ("velocity", 127);   // 원래 음량을 그대로 유지합니다.
         n->setProperty ("humanize", false);
         notes.add (juce::var (n));
     }
@@ -2113,7 +2123,7 @@ bool MainComponent::sliceClip (ArrangementPanel::ClipRef ref, juce::String& erro
         return false;
     setStatus (title + " (" + juce::String ((int) onsets.size()) + juce::String::fromUTF8 ("조각, 건반 ") + juce::String (mr::noteName (firstKey)) + " ~ "
                + juce::String (mr::noteName (firstKey + (int) onsets.size() - 1)) + ")"
-               + (cut ? juce::String::fromUTF8 (". 64조각까지만 썼습니다") : juce::String()));
+               + (cut ? juce::String::fromUTF8 (". 64조각까지만 사용했습니다") : juce::String()));
     return true;
 }
 
@@ -2124,7 +2134,7 @@ bool MainComponent::detectClipTempo (ArrangementPanel::ClipRef ref, juce::String
         return false;
     if (! mr::clipStretchAvailable())
     {
-        error = juce::String::fromUTF8 ("이 빌드에서는 클립 늘이기를 쓸 수 없습니다.");
+        error = juce::String::fromUTF8 ("이 빌드에서는 타임 스트레치를 사용할 수 없습니다.");
         return false;
     }
     const auto folder = project_.file().getParentDirectory();
@@ -2140,17 +2150,17 @@ bool MainComponent::detectClipTempo (ArrangementPanel::ClipRef ref, juce::String
     }
     if (! tempo)
     {
-        error = juce::String::fromUTF8 ("이 클립에서 템포를 재지 못했습니다 (어택이 넷보다 적습니다).");
+        error = juce::String::fromUTF8 ("이 클립에서 템포를 측정하지 못했습니다. 어택이 넷보다 적습니다.");
         return false;
     }
     clip->sourceBpm = tempo->bpm;
     clip->stretch = 1.0;
-    clip->warp.clear();   // 잰 템포로 고르게 늘인다
+    clip->warp.clear();   // 측정한 템포로 고르게 타임 스트레치합니다.
     if (! editClip (ref, *clip))
         return false;
     setStatus (juce::String::fromUTF8 ("클립의 템포: ") + juce::String (tempo->bpm, 2) + " BPM" + juce::String::fromUTF8 (" (확신 ")
                + juce::String (juce::roundToInt (tempo->confidence * 100.0)) + juce::String::fromUTF8 ("%, 첫 박이 클립 시작에서 ")
-               + juce::String (tempo->firstBeatSeconds - clip->offsetSeconds, 3) + juce::String::fromUTF8 ("초). 이제 곡의 템포를 따라 늘고 줄어듭니다."));
+               + juce::String (tempo->firstBeatSeconds - clip->offsetSeconds, 3) + juce::String::fromUTF8 ("초). 이제 곡의 템포를 따라 길이가 변합니다."));
     return true;
 }
 
@@ -2185,7 +2195,7 @@ bool MainComponent::followClipTempo (ArrangementPanel::ClipRef ref, juce::String
         hi = std::max (hi, 60.0 / (beats[i] - beats[i - 1]));
     }
     setStatus (juce::String::fromUTF8 ("박 ") + juce::String ((int) beats.size()) + juce::String::fromUTF8 ("개에 템포를 맞췄습니다 (")
-               + juce::String (lo, 1) + "~" + juce::String (hi, 1) + juce::String::fromUTF8 (" BPM). 클립은 늘이지 않고 첫 박이 마디 머리에 놓입니다."));
+               + juce::String (lo, 1) + "~" + juce::String (hi, 1) + juce::String::fromUTF8 (" BPM). 클립은 타임 스트레치하지 않고 첫 박이 마디 머리에 놓입니다."));
     return true;
 }
 
@@ -2209,10 +2219,10 @@ bool MainComponent::saveGrooveFromClip (ArrangementPanel::ClipRef ref, const juc
     }
     if (onsets.size() < 4)
     {
-        error = juce::String::fromUTF8 ("어택이 넷보다 적어 그루브를 만들지 못했습니다.");
+        error = juce::String::fromUTF8 ("어택이 넷보다 적어 그루브를 생성하지 못했습니다.");
         return false;
     }
-    // 어택의 곡의 박 (클립이 늘었으면 늘인 자리), 클립이 시작하는 마디부터 한 마디
+    // 어택마다 곡의 박을 계산하고 타임 스트레치한 클립이면 늘인 위치를 사용합니다. 그루브는 클립이 시작하는 마디의 길이로 한 마디입니다.
     std::vector<double> beats;
     for (const double s : onsets)
         beats.push_back (project_.beatAtSeconds (mr::clipSongSecondsAt (*clip, project_.tempo(), s)));
@@ -2228,7 +2238,7 @@ bool MainComponent::quantizeClipAudio (ArrangementPanel::ClipRef ref, double gri
         return false;
     if (! mr::clipStretchAvailable())
     {
-        error = juce::String::fromUTF8 ("이 빌드에서는 클립 늘이기를 쓸 수 없습니다.");
+        error = juce::String::fromUTF8 ("이 빌드에서는 타임 스트레치를 사용할 수 없습니다.");
         return false;
     }
     const auto folder = project_.file().getParentDirectory();
@@ -2250,15 +2260,15 @@ bool MainComponent::quantizeClipAudio (ArrangementPanel::ClipRef ref, double gri
     auto warp = mr::quantizedWarp (*clip, project_.tempo(), length, onsets, options);
     if (warp.empty())
     {
-        error = juce::String::fromUTF8 ("격자로 옮길 어택이 없습니다 (어택 ") + juce::String ((int) onsets.size()) + juce::String::fromUTF8 ("개).");
+        error = juce::String::fromUTF8 ("격자로 이동할 어택이 없습니다 (어택 ") + juce::String ((int) onsets.size()) + juce::String::fromUTF8 ("개).");
         return false;
     }
     clip->warp = std::move (warp);
-    clip->stretch = 1.0;   // 마커가 지금의 늘이기를 담는다
+    clip->stretch = 1.0;   // 워프 마커가 현재의 타임 스트레치를 담습니다.
     if (! editClip (ref, *clip))
         return false;
     setStatus (juce::String::fromUTF8 ("어택 ") + juce::String ((int) onsets.size()) + juce::String::fromUTF8 ("개 가운데 ")
-               + juce::String ((int) clip->warp.size() - 2) + juce::String::fromUTF8 ("개를 격자에 맞췄습니다 (워프 마커, 세기 ")
+               + juce::String ((int) clip->warp.size() - 2) + juce::String::fromUTF8 ("개를 퀀타이즈했습니다 (워프 마커, 강도 ")
                + juce::String (juce::roundToInt (strength * 100.0)) + "%).");
     return true;
 }
@@ -2282,10 +2292,10 @@ bool MainComponent::transcribeClip (ArrangementPanel::ClipRef ref, juce::String&
     }
     if (notes.empty())
     {
-        error = juce::String::fromUTF8 ("이 클립에서 높이가 분명한 소리를 찾지 못했습니다.");
+        error = juce::String::fromUTF8 ("이 클립에서 음높이가 분명한 소리를 찾지 못했습니다.");
         return false;
     }
-    // 파일의 초에서 곡의 박으로 (늘인 클립도), 음높이를 바꾼 클립은 들리는 높이로
+    // 파일의 초를 곡의 박으로 변환하고 타임 스트레치한 클립도 변환합니다. 음높이를 변경한 클립은 들리는 음높이를 사용합니다.
     const auto& tempo = project_.tempo();
     const auto list = mr::transcribedNotesJson (notes, [&] (double s) { return tempo.beatAt (mr::clipSongSecondsAt (*clip, tempo, s)); },
                                                 (int) std::lround (clip->pitchSemitones));
@@ -2306,8 +2316,8 @@ bool MainComponent::transcribeClip (ArrangementPanel::ClipRef ref, juce::String&
     const auto title = juce::String::fromUTF8 ("멜로디를 음표로: ") + source.getFileName();
     if (! editTracks (root, title, (int) at))
         return false;
-    setStatus (title + " (" + juce::String (list.size()) + juce::String::fromUTF8 ("음, ") + juce::String (mr::noteName (low)) + " ~ "
-               + juce::String (mr::noteName (high)) + juce::String::fromUTF8 ("). 박에 맞추려면 피아노 롤의 양자화를 씁니다."));
+    setStatus (title + " (" + juce::String (list.size()) + juce::String::fromUTF8 ("음표, ") + juce::String (mr::noteName (low)) + " ~ "
+               + juce::String (mr::noteName (high)) + juce::String::fromUTF8 ("). 박에 맞추려면 피아노 롤의 퀀타이즈를 사용합니다."));
     return true;
 }
 
@@ -2315,7 +2325,7 @@ void MainComponent::showSamplerDialog()
 {
     if (! project_.loaded())
         return;
-    chooser_ = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("악기로 만들 오디오 파일"), project_.file().getParentDirectory(),
+    chooser_ = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("악기를 생성할 오디오 파일"), project_.file().getParentDirectory(),
                                                     "*.wav;*.aif;*.aiff;*.flac;*.ogg;*.mp3");
     chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                            [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& fc)
@@ -2360,7 +2370,7 @@ bool MainComponent::editClip (ArrangementPanel::ClipRef ref, const mr::AudioClip
     const auto json = project_.trackJson (ref.track);
     const auto after = copy ? mr::withClipAdded (json, edited) : mr::withClip (json, ref.clip, edited);
     juce::String error;
-    if (! project_.editTrack (ref.track, after, juce::String::fromUTF8 (copy ? "클립 복사" : "클립 고치기"), error))
+    if (! project_.editTrack (ref.track, after, juce::String::fromUTF8 (copy ? "클립 복사" : "클립 편집"), error))
     {
         setStatus (error.replaceCharacter ('\n', ' '), true);
         return false;
@@ -2374,7 +2384,7 @@ bool MainComponent::deleteClip (ArrangementPanel::ClipRef ref)
     if (! clipAt (ref))
         return false;
     juce::String error;
-    if (! project_.editTrack (ref.track, mr::withClipRemoved (project_.trackJson (ref.track), ref.clip), juce::String::fromUTF8 ("클립 지우기"), error))
+    if (! project_.editTrack (ref.track, mr::withClipRemoved (project_.trackJson (ref.track), ref.clip), juce::String::fromUTF8 ("클립 삭제"), error))
         return false;
     arrangement_.setSelectedClip (std::nullopt);
     return true;
@@ -2408,7 +2418,7 @@ bool MainComponent::useTake (ArrangementPanel::ClipRef ref)
     const auto& tempo = project_.tempo();
     auto spanOf = [&] (const mr::AudioClip& c) { return std::make_pair (tempo.secondsAt (c.startBeat), mr::clipEndSeconds (c, tempo, folder)); };
     auto [s0, s1] = spanOf (*chosen);
-    // 고른 구간이 이 클립과 겹치면 그 구간만
+    // 선택한 범위가 이 클립과 겹치면 그 범위만 처리합니다.
     if (const auto r = arrangement_.range(); r && r->firstTrack <= ref.track && ref.track <= r->lastTrack)
     {
         const double r0 = tempo.secondsAt (r->start), r1 = tempo.secondsAt (r->end);
@@ -2419,7 +2429,7 @@ bool MainComponent::useTake (ArrangementPanel::ClipRef ref)
         }
     }
     auto tidy = [] (double v) { return std::round (v * 1.0e6) / 1.0e6; };
-    // 클립의 [a, b) 초 부분 (늘이기를 따라 파일의 자리를 센다)
+    // 클립의 [a, b) 초 부분입니다. 파일의 위치는 타임 스트레치를 반영해 계산합니다.
     auto part = [&] (const mr::AudioClip& c, double a, double b)
     {
         auto p = c;
@@ -2450,7 +2460,7 @@ bool MainComponent::useTake (ArrangementPanel::ClipRef ref)
         const auto [c0, c1] = spanOf (c);
         if (c1 <= s0 + 1.0e-6 || c0 >= s1 - 1.0e-6)
         {
-            out.add (original.isVoid() ? mr::clipJson (c) : original);   // 겹치지 않는다
+            out.add (original.isVoid() ? mr::clipJson (c) : original);   // 겹치지 않습니다.
             continue;
         }
         const bool wanted = k == ref.clip;
@@ -2462,7 +2472,7 @@ bool MainComponent::useTake (ArrangementPanel::ClipRef ref)
             out.add (mr::clipJson (whole, original));
             continue;
         }
-        // 경계에서 나눈다: 앞, 안, 뒤
+        // 경계에서 앞, 안, 뒤로 분할합니다.
         if (c0 < s0)
             out.add (mr::clipJson (part (c, c0, s0), original));
         auto inside = part (c, std::max (c0, s0), std::min (c1, s1));
@@ -2474,16 +2484,16 @@ bool MainComponent::useTake (ArrangementPanel::ClipRef ref)
     }
     if (changed == 0)
     {
-        setStatus (juce::String::fromUTF8 ("이미 이 테이크가 들립니다."));
+        setStatus (juce::String::fromUTF8 ("이미 이 테이크를 재생하고 있습니다."));
         return false;
     }
     auto json = project_.trackJson (ref.track);
     json.getDynamicObject()->setProperty ("clips", out);
-    // 편집이 템포 지도를 새로 만들므로 문구는 먼저 만든다
-    const auto done = juce::String::fromUTF8 ("테이크 고르기: ") + describeBeats (tempo.beatAt (s0), project_.meters()) + " ~ "
+    // 편집이 템포 맵을 새로 생성하므로 문구를 먼저 작성합니다.
+    const auto done = juce::String::fromUTF8 ("테이크 선택: ") + describeBeats (tempo.beatAt (s0), project_.meters()) + " ~ "
                       + describeBeats (tempo.beatAt (s1), project_.meters());
     juce::String error;
-    if (! project_.editTrack (ref.track, json, juce::String::fromUTF8 ("테이크 고르기"), error))
+    if (! project_.editTrack (ref.track, json, juce::String::fromUTF8 ("테이크 선택"), error))
     {
         setStatus (error.replaceCharacter ('\n', ' '), true);
         return false;
@@ -2502,11 +2512,11 @@ bool MainComponent::splitClip (ArrangementPanel::ClipRef ref, double beat)
     const double atSec = project_.secondsAtBeat (beat);
     if (atSec <= startSec + 0.001 || atSec >= endSec - 0.001)
     {
-        setStatus (juce::String::fromUTF8 ("재생 위치가 클립 안에 있어야 나눕니다."), true);
+        setStatus (juce::String::fromUTF8 ("재생 위치가 클립 안에 있어야 분할합니다."), true);
         return false;
     }
     auto tidy = [] (double v) { return std::round (v * 1.0e6) / 1.0e6; };
-    // 나누는 자리의 파일 시각 (늘인 클립은 늘이기를 따라). 설정이 켜져 있으면 가까운 영점 교차로
+    // 분할 위치의 파일 시각을 계산하고 타임 스트레치한 클립은 늘인 길이를 반영합니다. 설정이 켜져 있으면 가까운 영점 교차로 이동합니다.
     double atSource = mr::clipSourceAt (*clip, project_.tempo(), atSec);
     if (arrangement_.zeroCrossingCuts)
     {
@@ -2531,7 +2541,7 @@ bool MainComponent::splitClip (ArrangementPanel::ClipRef ref, double beat)
     auto json = mr::withClip (project_.trackJson (ref.track), ref.clip, head);
     json = mr::withClipAdded (json, tail);
     juce::String error;
-    if (! project_.editTrack (ref.track, json, juce::String::fromUTF8 ("클립 나누기"), error))
+    if (! project_.editTrack (ref.track, json, juce::String::fromUTF8 ("클립 분할"), error))
         return false;
     arrangement_.setSelectedClip (ArrangementPanel::ClipRef { ref.track, project_.composition().tracks[ref.track].clips.size() - 1 });
     return true;
@@ -2554,7 +2564,7 @@ bool MainComponent::normalizeClip (ArrangementPanel::ClipRef ref)
     const auto peaks = mr::clipPeaks (mr::clipFile (*clip, project_.file().getParentDirectory()), clip->reverse);
     if (peaks == nullptr || peaks->maximum.empty())
         return false;
-    // 클립이 트는 부분의 봉우리
+    // 클립이 재생하는 부분의 파형 피크를 계산합니다.
     const double length = clip->lengthSeconds ? *clip->lengthSeconds : 1.0e9;
     const auto b0 = (size_t) (clip->offsetSeconds * peaks->sampleRate / peaks->bucketFrames);
     const auto b1 = (size_t) std::min ((double) peaks->maximum.size(), std::ceil ((clip->offsetSeconds + length) * peaks->sampleRate / peaks->bucketFrames));
@@ -2603,7 +2613,7 @@ std::optional<ArrangementPanel::ClipRef> MainComponent::nextClip (ArrangementPan
     const auto& clips = project_.composition().tracks[ref.track].clips;
     if (ref.clip >= clips.size() || clips[ref.clip].muted)
         return std::nullopt;
-    // 시작 순서로 바로 뒤의 들리는 클립 (같은 시작이면 번호 순서)
+    // 시작 순서로 바로 뒤에 들리는 클립을 찾고 시작이 같으면 번호 순서를 따릅니다.
     std::optional<size_t> best;
     for (size_t k = 0; k < clips.size(); ++k)
     {
@@ -2631,7 +2641,7 @@ bool MainComponent::crossfadeClip (ArrangementPanel::ClipRef ref)
     const auto pair = mr::crossfadedClips (*a, *b, project_.tempo(), project_.file().getParentDirectory(), 0.02);
     if (! pair)
     {
-        setStatus (juce::String::fromUTF8 ("뒤 클립과 겹치거나 맞붙어 있어야 크로스페이드를 넣습니다."), true);
+        setStatus (juce::String::fromUTF8 ("뒤 클립과 겹치거나 맞붙어 있어야 크로스페이드를 적용합니다."), true);
         return false;
     }
     auto json = mr::withClip (project_.trackJson (ref.track), ref.clip, pair->first);
@@ -2667,17 +2677,17 @@ juce::String restoreSummary (const mr::dsp::RestoreReport& r, const mr::ClipRest
         parts.add (juce::String::fromUTF8 ("클릭 ") + juce::String (r.clicks) + juce::String::fromUTF8 ("개를 메웠습니다"));
     if (asked.humHz != 0.0)
         parts.add (r.humHz > 0.0 ? juce::String (r.humHz, 2) + juce::String::fromUTF8 (" Hz 험과 배음 ") + juce::String ((int) r.humNotches.size())
-                                       + juce::String::fromUTF8 ("개를 지웠습니다")
+                                       + juce::String::fromUTF8 ("개를 제거했습니다")
                                  : juce::String::fromUTF8 ("험을 찾지 못했습니다"));
     if (asked.noiseDb > 0.0)
     {
         if (r.denoised)
-            parts.add (juce::String::fromUTF8 ("잡음(") + juce::String (r.noiseFloorDb, 1) + juce::String::fromUTF8 (" dBFS)을 최대 ")
+            parts.add (juce::String::fromUTF8 ("노이즈(") + juce::String (r.noiseFloorDb, 1) + juce::String::fromUTF8 (" dBFS)를 최대 ")
                        + juce::String (asked.noiseDb, 0) + juce::String::fromUTF8 (" dB 줄였습니다"));
         else
-            parts.add (juce::String::fromUTF8 ("조용한 구간이 없어 잡음을 재지 못했습니다. 잡음만 들리는 곳을 구간으로 고르고 '고른 구간을 잡음 지문으로'를 쓰십시오"));
+            parts.add (juce::String::fromUTF8 ("조용한 부분이 없어 노이즈를 측정하지 못했습니다. 노이즈만 들리는 부분을 범위로 선택하고 '선택한 범위를 노이즈 프로필로'를 사용합니다"));
     }
-    return juce::String::fromUTF8 ("잡음 줄이기: ") + parts.joinIntoString (", ") + ".";
+    return juce::String::fromUTF8 ("노이즈 제거: ") + parts.joinIntoString (", ") + ".";
 }
 
 } // namespace
@@ -2696,11 +2706,11 @@ bool MainComponent::setClipRestore (ArrangementPanel::ClipRef ref, std::optional
         return false;
     if (! restore)
     {
-        setStatus (juce::String::fromUTF8 ("잡음 줄이기를 껐습니다."));
+        setStatus (juce::String::fromUTF8 ("노이즈 제거를 껐습니다."));
         return true;
     }
-    setStatus (juce::String::fromUTF8 ("잡음 줄이기를 계산합니다..."));
-    // 재생기도 같은 소리를 쓰도록 재생 샘플레이트로 만든다 (캐시를 함께 쓴다)
+    setStatus (juce::String::fromUTF8 ("노이즈 제거 계산 중..."));
+    // 실시간 재생기도 같은 소리를 사용하도록 재생 샘플레이트로 생성하고 캐시를 함께 사용합니다.
     const double rate = audio_ != nullptr ? audio_->sampleRate() : 48000.0;
     juce::Component::SafePointer<MainComponent> safe (this);
     juce::Thread::launch ([safe, c = *clip, folder = project_.file().getParentDirectory(), rate]
@@ -2723,14 +2733,14 @@ bool MainComponent::setClipNoiseProfileFromRange (ArrangementPanel::ClipRef ref)
     const auto& range = arrangement_.range();
     if (! clip || ! range || ref.track < range->firstTrack || ref.track > range->lastTrack)
         return false;
-    // 구간의 곡의 초를 클립의 파일의 초로 (늘인 클립도), 클립의 소리 안으로 줄인다
+    // 범위의 곡의 초를 클립의 파일의 초로 변환하고 클립의 소리 안으로 줄입니다. 타임 스트레치한 클립도 변환합니다.
     const auto& tempo = project_.tempo();
     const auto folder = project_.file().getParentDirectory();
     const double clipStart = tempo.secondsAt (clip->startBeat), clipEnd = mr::clipEndSeconds (*clip, tempo, folder);
     const double from = std::max (tempo.secondsAt (range->start), clipStart), to = std::min (tempo.secondsAt (range->end), clipEnd);
     if (to - from < 0.05)
     {
-        setStatus (juce::String::fromUTF8 ("고른 구간이 이 클립과 0.05초 넘게 겹치지 않습니다."), true);
+        setStatus (juce::String::fromUTF8 ("선택한 범위가 이 클립과 0.05초 넘게 겹치지 않습니다."), true);
         return false;
     }
     const double a = mr::clipSourceAt (*clip, tempo, from), b = mr::clipSourceAt (*clip, tempo, to);
@@ -2746,7 +2756,7 @@ void MainComponent::setClipGainEditing (bool on)
 {
     arrangement_.setGainCurveEditing (on);
     commandsChanged();
-    setStatus (on ? juce::String::fromUTF8 ("클립 게인 곡선 편집을 켰습니다. 클립 몸통을 누르면 점을 더하고, 점을 끌어 옮기고, ⌥ 를 누른 채 누르면 지웁니다.")
+    setStatus (on ? juce::String::fromUTF8 ("클립 게인 곡선 편집을 켰습니다. 클립 몸통을 클릭하면 포인트를 추가합니다. 포인트는 드래그해 이동하고 ⌥를 누른 채 클릭하면 삭제합니다.")
                   : juce::String::fromUTF8 ("클립 게인 곡선 편집을 껐습니다."));
 }
 
@@ -2771,15 +2781,15 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
     gain.addItem (juce::String::fromUTF8 ("1 dB 올리기"), [this, ref, g = clip->gainDb] { setClipGain (ref, g + 1.0); });
     gain.addItem (juce::String::fromUTF8 ("1 dB 내리기"), [this, ref, g = clip->gainDb] { setClipGain (ref, g - 1.0); });
     m.addSubMenu (juce::String::fromUTF8 ("게인 (") + juce::String (clip->gainDb, 1) + " dB)", gain);
-    m.addItem (juce::String::fromUTF8 ("정규화 (봉우리 -1 dBFS)"), [this, ref] { normalizeClip (ref); });
+    m.addItem (juce::String::fromUTF8 ("정규화 (피크 -1 dBFS)"), [this, ref] { normalizeClip (ref); });
     m.addItem (juce::String::fromUTF8 ("뮤트"), true, clip->muted, [this, ref, muted = clip->muted] { setClipMuted (ref, ! muted); });
     {
-        // 이 클립의 소리(파일의 그 구간, 뒤집은 클립은 거꾸로 돌린 사본)로 악기 만들기
+        // 이 클립의 소리로 악기를 생성합니다. 소리는 파일의 그 부분이고 뒤집은 클립이면 거꾸로 돌린 사본입니다.
         const auto source = mr::clipSourceFile (*clip, project_.file().getParentDirectory());
         const double start = clip->offsetSeconds;
         const auto length = mr::clipLengthSeconds (*clip, project_.file().getParentDirectory());
         juce::PopupMenu sampler;
-        sampler.addItem (juce::String::fromUTF8 ("건반에 펼치기 (높이를 재서)"), [this, source, start, length]
+        sampler.addItem (juce::String::fromUTF8 ("건반에 펼치기 (음높이 측정)"), [this, source, start, length]
         {
             juce::String error;
             if (! makeSamplerTrack (source, start, length, false, error) && error.isNotEmpty())
@@ -2791,7 +2801,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
             if (! makeSamplerTrack (source, start, length, true, error) && error.isNotEmpty())
                 setStatus (error, true);
         });
-        m.addSubMenu (juce::String::fromUTF8 ("이 클립으로 악기 만들기"), sampler);
+        m.addSubMenu (juce::String::fromUTF8 ("이 클립으로 악기 생성"), sampler);
     }
     m.addItem (juce::String::fromUTF8 ("어택으로 조각내기 (새 악기와 트랙)"), [this, ref]
     {
@@ -2805,14 +2815,14 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
         if (! followClipTempo (ref, error) && error.isNotEmpty())
             setStatus (error, true);
     });
-    m.addItem (juce::String::fromUTF8 ("템포 재기 (곡 템포를 따르게)"), mr::clipStretchAvailable(), false, [this, ref]
+    m.addItem (juce::String::fromUTF8 ("템포 측정 (곡 템포를 따르게)"), mr::clipStretchAvailable(), false, [this, ref]
     {
         juce::String error;
         if (! detectClipTempo (ref, error) && error.isNotEmpty())
             setStatus (error, true);
     });
     {
-        // 오디오 퀀타이즈: 격자마다 세기
+        // 오디오 퀀타이즈는 격자마다 강도를 선택합니다.
         juce::PopupMenu quantize;
         const std::pair<double, const char*> grids[] = { { 1.0, "1/4" }, { 0.5, "1/8" }, { 0.25, "1/16" }, { 1.0 / 3.0, "1/8 셋잇단" }, { 1.0 / 6.0, "1/16 셋잇단" } };
         for (const auto& [grid, name] : grids)
@@ -2842,7 +2852,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
             byGroove.addSubMenu (grooveName (g), strengths);
         }
         quantize.addSubMenu (juce::String::fromUTF8 ("그루브로"), byGroove);
-        m.addSubMenu (juce::String::fromUTF8 ("어택을 격자에 맞추기 (워프 마커)"), quantize, mr::clipStretchAvailable());
+        m.addSubMenu (juce::String::fromUTF8 ("어택 퀀타이즈 (워프 마커)"), quantize, mr::clipStretchAvailable());
         m.addItem (juce::String::fromUTF8 ("어택으로 그루브 저장..."), pianoRoll_.grooveFolder != juce::File(), false, [this, ref]
         {
             grooveDialog_ = std::make_unique<juce::AlertWindow> (juce::String::fromUTF8 ("그루브 저장"),
@@ -2862,29 +2872,29 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
                     if (result != 1)
                         return;
                     if (safe->saveGrooveFromClip (ref, name, error))
-                        safe->setStatus (juce::String::fromUTF8 ("그루브를 저장했습니다: ") + name);
+                        safe->setStatus (juce::String::fromUTF8 ("그루브 저장 완료: ") + name);
                     else if (error.isNotEmpty())
                         safe->setStatus (error, true);
                 }));
         });
         juce::PopupMenu mode;
-        mode.addItem (juce::String::fromUTF8 ("늘이기 (마커 사이를 늘이고 줄인다, 음높이 그대로)"), true, ! clip->warpSlices, [this, ref, c = *clip]
+        mode.addItem (juce::String::fromUTF8 ("스트레치 (마커 사이의 길이 변경, 음높이 유지)"), true, ! clip->warpSlices, [this, ref, c = *clip]
         {
             auto edited = c;
             edited.warpSlices = false;
             editClip (ref, edited);
         });
-        mode.addItem (juce::String::fromUTF8 ("자르기 (마커마다 잘라 그 자리에서 튼다, 타악기의 어택 그대로)"), true, clip->warpSlices, [this, ref, c = *clip]
+        mode.addItem (juce::String::fromUTF8 ("슬라이스 (마커마다 잘라 제자리에서 재생, 타악기의 어택 유지)"), true, clip->warpSlices, [this, ref, c = *clip]
         {
             auto edited = c;
             edited.warpSlices = true;
-            edited.pitchSemitones = 0.0;   // 조각은 파일의 높이로 튼다
+            edited.pitchSemitones = 0.0;   // 조각은 파일의 음높이로 재생합니다.
             edited.pitchCorrection.reset();
             edited.pitchEdits.clear();
             editClip (ref, edited);
         });
-        m.addSubMenu (juce::String::fromUTF8 ("워프 방식 (") + juce::String::fromUTF8 (clip->warpSlices ? "자르기" : "늘이기") + ")", mode);
-        m.addItem (juce::String::fromUTF8 ("워프 마커 지우기 (") + juce::String ((int) clip->warp.size()) + juce::String::fromUTF8 ("개)"), ! clip->warp.empty(), false,
+        m.addSubMenu (juce::String::fromUTF8 ("워프 방식 (") + juce::String::fromUTF8 (clip->warpSlices ? "슬라이스" : "스트레치") + ")", mode);
+        m.addItem (juce::String::fromUTF8 ("워프 마커 삭제 (") + juce::String ((int) clip->warp.size()) + juce::String::fromUTF8 ("개)"), ! clip->warp.empty(), false,
                    [this, ref, c = *clip]
                    {
                        auto plain = c;
@@ -2898,7 +2908,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
         if (! transcribeClip (ref, error) && error.isNotEmpty())
             setStatus (error, true);
     });
-    // 테이크: 이 클립과 겹치는 클립들 (겹쳐 녹음한 반복)
+    // 테이크는 이 클립과 겹치는 클립들이고 반복 녹음으로 겹친 클립입니다.
     {
         const auto folder = project_.file().getParentDirectory();
         const auto& tempo = project_.tempo();
@@ -2919,9 +2929,9 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
             takes.addItem (label, true, ! clips[k].muted, [this, track = ref.track, k] { useTake (ArrangementPanel::ClipRef { track, k }); });
         }
         if (number > 1)
-            m.addSubMenu (juce::String::fromUTF8 ("테이크 (고르면 그 자리에서 들린다, 고른 구간이 있으면 그 구간만)"), takes);
+            m.addSubMenu (juce::String::fromUTF8 ("테이크 (선택하면 그 위치에서 재생, 선택한 범위가 있으면 그 범위만)"), takes);
     }
-    // 늘이기와 음높이
+    // 타임 스트레치와 피치 시프트 메뉴입니다.
     {
         const bool can = mr::clipStretchAvailable();
         auto withClip = [this, ref, c = *clip] (std::function<void (mr::AudioClip&)> change)
@@ -2941,7 +2951,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
                           + juce::String::fromUTF8 (" 반음)"), pitch, can && ! clip->warpSlices);
         juce::PopupMenu stretch;
         const double bpmHere = project_.tempo().bpmAt (clip->startBeat);
-        stretch.addItem (juce::String::fromUTF8 ("곡의 템포 따르기 (파일의 템포를 지금 곡의 ") + juce::String (bpmHere, 1) + " BPM)", can && ! clip->sourceBpm, false,
+        stretch.addItem (juce::String::fromUTF8 ("곡의 템포 따르기 (파일의 템포를 현재 곡의 ") + juce::String (bpmHere, 1) + " BPM)", can && ! clip->sourceBpm, false,
                          withClip ([bpmHere] (mr::AudioClip& c) { c.sourceBpm = bpmHere; c.stretch = 1.0; }));
         if (clip->sourceBpm)
             stretch.addItem (juce::String::fromUTF8 ("템포 따르기 끄기 (파일의 템포 ") + juce::String (*clip->sourceBpm, 1) + " BPM)", true, true,
@@ -2951,11 +2961,11 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
             stretch.addItem (juce::String::fromUTF8 ("길이 ") + juce::String (k, 2).trimCharactersAtEnd ("0").trimCharactersAtEnd (".") + juce::String::fromUTF8 ("배"),
                              can && ! clip->sourceBpm && clip->warp.empty(), ! clip->sourceBpm && clip->warp.empty() && std::abs (clip->stretch - k) < 1.0e-9,
                              withClip ([k] (mr::AudioClip& c) { c.stretch = k; }));
-        m.addSubMenu (juce::String::fromUTF8 ("늘이기") + (! clip->warp.empty() ? juce::String::fromUTF8 (" (워프 마커)")
-                                                       : clip->sourceBpm ? juce::String::fromUTF8 (" (곡의 템포를 따른다)")
+        m.addSubMenu (juce::String::fromUTF8 ("타임 스트레치") + (! clip->warp.empty() ? juce::String::fromUTF8 (" (워프 마커)")
+                                                       : clip->sourceBpm ? juce::String::fromUTF8 (" (곡의 템포 따르기)")
                                                        : clip->stretch != 1.0 ? " (" + juce::String (clip->stretch, 2) + juce::String::fromUTF8 ("배)") : juce::String()),
                       stretch, can);
-        // 음높이 교정: 가까운 반음이나 곡의 조의 음으로, 따라가는 빠르기와 세기
+        // 피치 보정은 가까운 반음이나 곡의 조의 음으로 보정하고 따라가는 빠르기와 강도를 지정합니다.
         {
             const auto& pc = clip->pitchCorrection;
             const auto& song = project_.composition();
@@ -2983,8 +2993,8 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
                     c.warpSlices = false;
                 });
             };
-            const std::pair<const char*, double> speeds[] = { { "빠르게 (0 ms, 비브라토도 편다)", 0.0 }, { "보통 (30 ms)", 30.0 },
-                                                              { "자연스럽게 (80 ms, 비브라토와 꾸밈이 남는다)", 80.0 } };
+            const std::pair<const char*, double> speeds[] = { { "빠르게 (0 ms, 비브라토도 평평하게)", 0.0 }, { "보통 (30 ms)", 30.0 },
+                                                              { "자연스럽게 (80 ms, 비브라토와 꾸밈 유지)", 80.0 } };
             juce::PopupMenu tune, chromatic, inKey, strength;
             tune.addItem (juce::String::fromUTF8 ("끄기"), pc.has_value(), ! pc.has_value(), withClip ([] (mr::AudioClip& c) { c.pitchCorrection.reset(); }));
             for (const auto& [name, ms] : speeds)
@@ -2994,29 +3004,29 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
             }
             tune.addSubMenu (juce::String::fromUTF8 ("가까운 반음으로"), chromatic);
             tune.addSubMenu (juce::String::fromUTF8 (knowsKey ? (keyText + (estimated ? " 음으로 (음표로 추정한 조)" : " 음으로 (곡의 조)")).c_str()
-                                                              : "곡의 조 음으로 (조가 정해지지 않았습니다)"),
+                                                              : "곡의 조 음으로 (조가 지정되지 않았습니다)"),
                              inKey, knowsKey);
             for (const double k : { 1.0, 0.75, 0.5, 0.25 })
                 strength.addItem (juce::String (juce::roundToInt (k * 100.0)) + "%", pc.has_value(), pc && std::abs (pc->strength - k) < 1.0e-9,
                                   withClip ([k] (mr::AudioClip& c) { if (c.pitchCorrection) c.pitchCorrection->strength = k; }));
-            tune.addSubMenu (juce::String::fromUTF8 ("세기"), strength, pc.has_value());
-            tune.addItem (juce::String::fromUTF8 ("포먼트 지키기 (목소리의 음색)"), pc.has_value(), pc && pc->formant,
+            tune.addSubMenu (juce::String::fromUTF8 ("강도"), strength, pc.has_value());
+            tune.addItem (juce::String::fromUTF8 ("포먼트 유지 (목소리의 음색)"), pc.has_value(), pc && pc->formant,
                           withClip ([] (mr::AudioClip& c) { if (c.pitchCorrection) c.pitchCorrection->formant = ! c.pitchCorrection->formant; }));
-            juce::String label = juce::String::fromUTF8 ("음높이 교정");
+            juce::String label = juce::String::fromUTF8 ("피치 보정");
             if (pc)
                 label << " (" << (pc->key.empty() && pc->scale.empty() ? juce::String::fromUTF8 ("반음") : juce::String::fromUTF8 ((pc->key.empty() ? pc->root + " " + pc->scale : pc->key).c_str()))
                       << ", " << juce::String (juce::roundToInt (pc->speedMs)) << " ms, " << juce::String (juce::roundToInt (pc->strength * 100.0)) << "%)";
             m.addSubMenu (label, tune, can && ! clip->warpSlices);
         }
         if (! can)
-            m.addItem (juce::String::fromUTF8 ("이 빌드에는 늘이기와 음높이 바꾸기가 없습니다 (./build.sh 로 Signalsmith Stretch 를 받습니다)"), false, false, nullptr);
+            m.addItem (juce::String::fromUTF8 ("이 빌드에는 타임 스트레치와 피치 시프트가 없습니다 (./build.sh로 Signalsmith Stretch를 내려받습니다)"), false, false, nullptr);
     }
     m.addSeparator();
-    m.addItem (juce::String::fromUTF8 ("재생 위치에서 나누기"), [this, ref] { splitClip (ref, timeline_.playheadBeat()); });
+    m.addItem (juce::String::fromUTF8 ("재생 위치에서 분할"), [this, ref] { splitClip (ref, timeline_.playheadBeat()); });
     m.addItem (juce::String::fromUTF8 ("바로 뒤에 복제"), [this, ref] { duplicateClip (ref); });
     m.addItem (juce::String::fromUTF8 ("거꾸로 재생"), true, clip->reverse, [this, ref] { reverseClip (ref); });
     {
-        // 잡음 줄이기: 넓은 대역 잡음, 전기 험, 클릭
+        // 노이즈 제거는 넓은 대역의 노이즈, 전기 험, 클릭을 줄입니다.
         const auto now = clip->restore.value_or (mr::ClipRestore {});
         juce::PopupMenu restore;
         auto with = [this, ref, now] (std::function<void (mr::ClipRestore&)> change)
@@ -3032,22 +3042,22 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
         for (const double db : { 0.0, 6.0, 12.0, 18.0, 24.0 })
             amount.addItem (db == 0.0 ? juce::String::fromUTF8 ("끄기") : juce::String (db, 0) + " dB", true, std::abs (now.noiseDb - db) < 1.0e-9,
                             with ([db] (mr::ClipRestore& r) { r.noiseDb = db; }));
-        restore.addSubMenu (juce::String::fromUTF8 ("잡음을 줄이는 양"), amount);
-        restore.addItem (juce::String::fromUTF8 ("잡음 지문: 자동 (가장 조용한 곳)"), now.noiseDb > 0.0, ! now.profileSeconds,
+        restore.addSubMenu (juce::String::fromUTF8 ("노이즈를 줄이는 양"), amount);
+        restore.addItem (juce::String::fromUTF8 ("노이즈 프로필: 자동 (가장 조용한 부분)"), now.noiseDb > 0.0, ! now.profileSeconds,
                          with ([] (mr::ClipRestore& r) { r.profileSeconds.reset(); r.profileLengthSeconds = 0.0; }));
         const auto& range = arrangement_.range();
-        restore.addItem (juce::String::fromUTF8 ("고른 구간을 잡음 지문으로"), range && ref.track >= range->firstTrack && ref.track <= range->lastTrack,
+        restore.addItem (juce::String::fromUTF8 ("선택한 범위를 노이즈 프로필로"), range && ref.track >= range->firstTrack && ref.track <= range->lastTrack,
                          now.profileSeconds.has_value(), [this, ref] { setClipNoiseProfileFromRange (ref); });
         restore.addSeparator();
         juce::PopupMenu hum;
-        const std::pair<double, const char*> hums[] = { { 0.0, "끄기" }, { 50.0, "50 Hz" }, { 60.0, "60 Hz" }, { -1.0, "자동 (50 Hz 와 60 Hz 가운데 찾기)" } };
+        const std::pair<double, const char*> hums[] = { { 0.0, "끄기" }, { 50.0, "50 Hz" }, { 60.0, "60 Hz" }, { -1.0, "자동 (50 Hz와 60 Hz 가운데 찾기)" } };
         for (const auto& [hz, name] : hums)
             hum.addItem (juce::String::fromUTF8 (name), true, now.humHz == hz, with ([hz = hz] (mr::ClipRestore& r) { r.humHz = hz; }));
-        restore.addSubMenu (juce::String::fromUTF8 ("험 지우기"), hum);
+        restore.addSubMenu (juce::String::fromUTF8 ("험 제거"), hum);
         restore.addItem (juce::String::fromUTF8 ("클릭 메우기"), true, now.declick, with ([] (mr::ClipRestore& r) { r.declick = ! r.declick; }));
         restore.addSeparator();
         restore.addItem (juce::String::fromUTF8 ("모두 끄기"), clip->restore.has_value(), false, [this, ref] { setClipRestore (ref, std::nullopt); });
-        juce::String label = juce::String::fromUTF8 ("잡음 줄이기");
+        juce::String label = juce::String::fromUTF8 ("노이즈 제거");
         if (clip->restore)
         {
             juce::StringArray on;
@@ -3063,7 +3073,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
     }
     m.addSeparator();
     {
-        // 페이드의 모양 (들어오기, 나가기)
+        // 페이드인과 페이드아웃의 모양입니다.
         const std::pair<mr::FadeShape, const char*> shapes[] = { { mr::FadeShape::sine, "S자 (기본, 맞선 두 페이드의 크기 합이 1)" },
                                                                  { mr::FadeShape::linear, "직선" },
                                                                  { mr::FadeShape::equalPower, "등전력 (맞선 두 페이드의 힘 합이 1)" },
@@ -3077,7 +3087,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
         m.addSubMenu (juce::String::fromUTF8 ("페이드인 모양"), inShape);
         m.addSubMenu (juce::String::fromUTF8 ("페이드아웃 모양"), outShape);
     }
-    m.addItem (juce::String::fromUTF8 ("페이드 지우기"), clip->fadeInSeconds > 0.0 || clip->fadeOutSeconds > 0.0, false, [this, ref, c = *clip]
+    m.addItem (juce::String::fromUTF8 ("페이드 삭제"), clip->fadeInSeconds > 0.0 || clip->fadeOutSeconds > 0.0, false, [this, ref, c = *clip]
     {
         auto plain = c;
         plain.fadeInSeconds = plain.fadeOutSeconds = 0.0;
@@ -3091,10 +3101,10 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
         m.addItem (juce::String::fromUTF8 ("뒤 클립과 크로스페이드"), can, false, [this, ref] { crossfadeClip (ref); });
     }
     m.addItem (juce::String::fromUTF8 ("게인 곡선 편집"), true, arrangement_.gainCurveEditing(), [this] { setClipGainEditing (! arrangement_.gainCurveEditing()); });
-    m.addItem (juce::String::fromUTF8 ("게인 곡선 지우기"), ! clip->gainCurve.empty(), false, [this, ref] { clearClipGainCurve (ref); });
+    m.addItem (juce::String::fromUTF8 ("게인 곡선 삭제"), ! clip->gainCurve.empty(), false, [this, ref] { clearClipGainCurve (ref); });
     m.addSeparator();
-    m.addItem (juce::String::fromUTF8 ("Finder 에서 보기"), [file = mr::clipFile (*clip, project_.file().getParentDirectory())] { file.revealToUser(); });
-    m.addItem (juce::String::fromUTF8 ("지우기"), [this, ref] { deleteClip (ref); });
+    m.addItem (juce::String::fromUTF8 ("Finder에서 보기"), [file = mr::clipFile (*clip, project_.file().getParentDirectory())] { file.revealToUser(); });
+    m.addItem (juce::String::fromUTF8 ("삭제"), [this, ref] { deleteClip (ref); });
     m.showMenuAsync (juce::PopupMenu::Options());
 }
 
@@ -3102,7 +3112,7 @@ void MainComponent::showClipMenu (ArrangementPanel::ClipRef ref)
 
 juce::String MainComponent::describeBeats (double beat, const mr::MeterMap& meters)
 {
-    // 마디.박 (1부터)
+    // 마디.박 형식이고 1부터 셉니다.
     const int bar = meters.barAt (beat);
     const double inBar = beat - meters.barStart (bar);
     if (std::abs (inBar) < 1.0e-6)
@@ -3139,9 +3149,9 @@ bool MainComponent::setMeterAt (double beat, std::optional<std::pair<int, int>> 
         std::stable_sort (list.begin(), list.end(), [] (const juce::var& a, const juce::var& b)
                           { return (double) a.getProperty ("beat", 0.0) < (double) b.getProperty ("beat", 0.0); });
     }
-    const auto name = meter ? juce::String::fromUTF8 ("박자 바꾸기: ") + describeBeats (at, meters) + juce::String::fromUTF8 ("부터 ")
+    const auto name = meter ? juce::String::fromUTF8 ("박자 변경: ") + describeBeats (at, meters) + juce::String::fromUTF8 ("부터 ")
                                   + juce::String (meter->first) + "/" + juce::String (meter->second)
-                            : juce::String::fromUTF8 ("박자 바꾸기 지우기: ") + describeBeats (at, meters);
+                            : juce::String::fromUTF8 ("박자 변경 삭제: ") + describeBeats (at, meters);
     if (! project_.edit ({ Project::Change { -1, "meterChanges", list.isEmpty() ? juce::var() : juce::var (list) } }, name, error))
     {
         setStatus (error.replaceCharacter ('\n', ' '), true);
@@ -3163,8 +3173,8 @@ void MainComponent::setStepInput (bool on)
     {
         const double grid = std::max (1.0e-3, pianoRoll_.grid());
         moveStepCursor (std::round (timeline_.playheadBeat() / grid) * grid);
-        setStatus (juce::String::fromUTF8 ("스텝 입력을 켰습니다. 멈춘 동안 친 음이 ") + describeBeats (stepCursor_, project_.meters())
-                   + juce::String::fromUTF8 ("부터 격자 길이로 들어갑니다. → 쉼표, ← 물러서기, 백스페이스 마지막 칸 지우기"));
+        setStatus (juce::String::fromUTF8 ("스텝 입력을 켰습니다. 정지한 동안 친 음이 ") + describeBeats (stepCursor_, project_.meters())
+                   + juce::String::fromUTF8 ("부터 격자 길이로 삽입됩니다. → 쉼표, ← 한 칸 물러서기, 백스페이스 마지막 칸 삭제"));
     }
     else
         setStatus (juce::String::fromUTF8 ("스텝 입력을 껐습니다."));
@@ -3173,7 +3183,7 @@ void MainComponent::setStepInput (bool on)
 
 double MainComponent::stepCursor() const
 {
-    // 사람이 재생 위치를 옮겼으면 그 자리 (격자에 맞춰)
+    // 사람이 재생 위치를 이동했으면 그 위치를 격자에 맞춰 사용합니다.
     if (std::abs (timeline_.playheadBeat() - stepShown_) > 1.0e-6)
     {
         const double grid = std::max (1.0e-3, pianoRoll_.grid());
@@ -3197,11 +3207,11 @@ void MainComponent::stepNote (int pitch, int velocity, bool on)
     if (t < 0 || project_.composition().tracks[(size_t) t].instrument == "audio")
     {
         if (on)
-            setStatus (juce::String::fromUTF8 ("스텝 입력은 음표 트랙에 넣습니다. 트랙을 고르십시오."), true);
+            setStatus (juce::String::fromUTF8 ("스텝 입력은 음표 트랙에 삽입합니다. 트랙을 선택하십시오."), true);
         return;
     }
     if (auto p = player(); p != nullptr && p->isPlaying())
-        return;   // 재생 중에는 연주만 한다
+        return;   // 재생 중에는 연주만 합니다.
     if (on)
     {
         if (stepHeld_.empty() && stepChord_.empty())
@@ -3214,7 +3224,7 @@ void MainComponent::stepNote (int pitch, int velocity, bool on)
     stepHeld_.erase (pitch);
     if (! stepHeld_.empty() || stepChord_.empty())
         return;
-    // 모두 뗐다: 이번 칸의 음을 넣는다
+    // 모든 건반을 떼면 이번 칸의 음을 삽입합니다.
     const double length = std::max (1.0e-3, pianoRoll_.grid());
     std::vector<mr::Note> added;
     Step step { (size_t) t, stepCursor_, length, {} };
@@ -3272,7 +3282,7 @@ bool MainComponent::stepDelete()
     steps_.pop_back();
     if (! step.pitches.empty() && step.track < project_.trackCount())
     {
-        // 그 칸에 넣은 음 (같은 자리, 높이, 길이)을 지운다
+        // 그 칸에 삽입한 음(같은 위치, 음높이, 길이)을 삭제합니다.
         const auto notes = project_.editNotes (step.track);
         mr::NoteSelection remove;
         for (size_t i = 0; i < notes.size(); ++i)
@@ -3285,7 +3295,7 @@ bool MainComponent::stepDelete()
         juce::String error;
         if (! remove.empty())
             project_.editTrack (step.track, mr::withNotes (project_.trackJson (step.track), mr::deleteNotes (notes, remove).notes),
-                                juce::String::fromUTF8 ("스텝 입력 지우기: ") + describeBeats (step.beat, project_.meters()), error);
+                                juce::String::fromUTF8 ("스텝 입력 삭제: ") + describeBeats (step.beat, project_.meters()), error);
     }
     moveStepCursor (step.beat);
     setStatus (juce::String::fromUTF8 ("스텝 입력: ") + describeBeats (stepCursor_, project_.meters()));
@@ -3298,13 +3308,13 @@ juce::PopupMenu MainComponent::historyMenu()
     if (! project_.loaded())
         return m;
     auto& undo = project_.undoManager();
-    const auto past = undo.getUndoDescriptions();     // 가장 최근 것부터
-    const auto future = undo.getRedoDescriptions();   // 바로 다음 것부터
+    const auto past = undo.getUndoDescriptions();     // 가장 최근 편집부터 있습니다.
+    const auto future = undo.getRedoDescriptions();   // 바로 다음 편집부터 있습니다.
     constexpr int shown = 60;
     juce::Component::SafePointer<MainComponent> safe (this);
     auto jump = [safe] (int steps) { return [safe, steps] { if (safe != nullptr) safe->jumpHistory (steps); }; };
     if (past.size() > shown)
-        m.addItem (juce::String::fromUTF8 ("앞의 기록 ") + juce::String (past.size() - shown) + juce::String::fromUTF8 ("개는 줄였습니다"), false, false, nullptr);
+        m.addItem (juce::String::fromUTF8 ("앞의 기록 ") + juce::String (past.size() - shown) + juce::String::fromUTF8 ("개 생략"), false, false, nullptr);
     m.addItem (juce::String::fromUTF8 ("처음 상태 (불러오거나 기록을 비운 때)"), past.size() <= shown, past.isEmpty(), jump (-past.size()));
     for (int i = std::min (shown, past.size()) - 1; i >= 0; --i)
         m.addItem (past[i], true, i == 0, jump (-i));
@@ -3352,7 +3362,7 @@ bool MainComponent::addMarker (double beat, const juce::String& name, bool renam
         text = juce::String::fromUTF8 ("마커 ") + juce::String ((int) project_.markers().size() + 1);
     size_t index = 0;
     const auto markers = mr::withMarkerAdded (project_.documentRoot(), beat, text.toStdString(), &index);
-    if (! editMarkers (markers, juce::String::fromUTF8 ("마커 더하기: ") + text))
+    if (! editMarkers (markers, juce::String::fromUTF8 ("마커 추가: ") + text))
         return false;
     if (rename)
         arrangement_.beginMarkerRename (index);
@@ -3364,7 +3374,7 @@ bool MainComponent::moveMarker (size_t marker, double beat)
     if (! project_.loaded() || marker >= project_.markers().size())
         return false;
     const auto name = juce::String::fromUTF8 (project_.markers()[marker].name.c_str());
-    return editMarkers (mr::withMarkerMoved (project_.documentRoot(), marker, beat), juce::String::fromUTF8 ("마커 옮기기: ") + name);
+    return editMarkers (mr::withMarkerMoved (project_.documentRoot(), marker, beat), juce::String::fromUTF8 ("마커 이동: ") + name);
 }
 
 bool MainComponent::renameMarker (size_t marker, const juce::String& name)
@@ -3382,7 +3392,7 @@ bool MainComponent::deleteMarker (size_t marker)
     if (! project_.loaded() || marker >= project_.markers().size())
         return false;
     const auto name = juce::String::fromUTF8 (project_.markers()[marker].name.c_str());
-    return editMarkers (mr::withMarkerRemoved (project_.documentRoot(), marker), juce::String::fromUTF8 ("마커 지우기: ") + name);
+    return editMarkers (mr::withMarkerRemoved (project_.documentRoot(), marker), juce::String::fromUTF8 ("마커 삭제: ") + name);
 }
 
 namespace
@@ -3402,11 +3412,11 @@ bool MainComponent::moveSection (size_t section, size_t before)
     const auto root = mr::withSectionMoved (project_.documentRoot(), section, before, &reason, folder);
     if (root.isVoid())
     {
-        setStatus (juce::String::fromUTF8 ("구간을 옮기지 못했습니다: ") + juce::String::fromUTF8 (reason.c_str()), true);
+        setStatus (juce::String::fromUTF8 ("구간 이동 실패: ") + juce::String::fromUTF8 (reason.c_str()), true);
         return false;
     }
     juce::String error;
-    const auto name = juce::String::fromUTF8 ("구간 옮기기: ") + sectionName (sections[section]);
+    const auto name = juce::String::fromUTF8 ("구간 이동: ") + sectionName (sections[section]);
     if (! project_.editRoot (root, name, error))
     {
         if (error.isNotEmpty())
@@ -3430,7 +3440,7 @@ bool MainComponent::duplicateSection (size_t section)
     const auto root = mr::withSectionDuplicated (project_.documentRoot(), section, &reason, folder);
     if (root.isVoid())
     {
-        setStatus (juce::String::fromUTF8 ("구간을 복제하지 못했습니다: ") + juce::String::fromUTF8 (reason.c_str()), true);
+        setStatus (juce::String::fromUTF8 ("구간 복제 실패: ") + juce::String::fromUTF8 (reason.c_str()), true);
         return false;
     }
     juce::String error;
@@ -3458,11 +3468,11 @@ bool MainComponent::deleteSection (size_t section)
     const auto root = mr::withSectionDeleted (project_.documentRoot(), section, &reason, folder);
     if (root.isVoid())
     {
-        setStatus (juce::String::fromUTF8 ("구간을 지우지 못했습니다: ") + juce::String::fromUTF8 (reason.c_str()), true);
+        setStatus (juce::String::fromUTF8 ("구간 삭제 실패: ") + juce::String::fromUTF8 (reason.c_str()), true);
         return false;
     }
     juce::String error;
-    const auto name = juce::String::fromUTF8 ("구간 지우기: ") + sectionName (sections[section]);
+    const auto name = juce::String::fromUTF8 ("구간 삭제: ") + sectionName (sections[section]);
     if (! project_.editRoot (root, name, error))
     {
         if (error.isNotEmpty())
@@ -3488,15 +3498,15 @@ void MainComponent::showSectionMenu (size_t section)
         if (auto p = player(); p != nullptr && ! p->isPlaying())
             togglePlay();
     });
-    m.addItem (juce::String::fromUTF8 ("모든 트랙의 이 구간 고르기"), project_.trackCount() > 0, false, [this, sec]
+    m.addItem (juce::String::fromUTF8 ("모든 트랙의 이 구간 선택"), project_.trackCount() > 0, false, [this, sec]
     {
         arrangement_.setRange (ArrangementPanel::Range { 0, project_.trackCount() - 1, sec.start, sec.end });
     });
     m.addSeparator();
     m.addItem (juce::String::fromUTF8 ("바로 뒤에 복제"), ! recording_, false, [this, section] { duplicateSection (section); });
-    m.addItem (juce::String::fromUTF8 ("앞으로 옮기기"), ! recording_ && section > 0, false, [this, section] { moveSection (section, section - 1); });
-    m.addItem (juce::String::fromUTF8 ("뒤로 옮기기"), ! recording_ && section + 1 < sections.size(), false, [this, section] { moveSection (section, section + 2); });
-    m.addItem (juce::String::fromUTF8 ("지우기 (뒤를 당긴다)"), ! recording_ && sections.size() > 1, false, [this, section] { deleteSection (section); });
+    m.addItem (juce::String::fromUTF8 ("앞으로 이동"), ! recording_ && section > 0, false, [this, section] { moveSection (section, section - 1); });
+    m.addItem (juce::String::fromUTF8 ("뒤로 이동"), ! recording_ && section + 1 < sections.size(), false, [this, section] { moveSection (section, section + 2); });
+    m.addItem (juce::String::fromUTF8 ("삭제 (뒤의 구간을 앞으로)"), ! recording_ && sections.size() > 1, false, [this, section] { deleteSection (section); });
     m.showMenuAsync (juce::PopupMenu::Options());
 }
 
@@ -3511,7 +3521,7 @@ bool MainComponent::goToMarker (int direction)
         if (direction > 0 && m.beat > now + 1.0e-6 && ! target)
             target = m.beat;
         if (direction < 0 && m.beat < now - 1.0e-6)
-            target = m.beat;   // 앞의 마지막
+            target = m.beat;   // 앞쪽 마커 가운데 마지막 마커입니다.
     }
     if (! target)
         return false;
@@ -3528,8 +3538,8 @@ void MainComponent::showMarkerMenu (int marker, double beat)
     {
         const auto index = (size_t) marker;
         m.addSectionHeader (juce::String::fromUTF8 (project_.markers()[index].name.c_str()));
-        m.addItem (juce::String::fromUTF8 ("이름 바꾸기"), [this, index] { arrangement_.beginMarkerRename (index); });
-        m.addItem (juce::String::fromUTF8 ("여기로 옮기기 (재생 위치)"), [this, index] { moveMarker (index, timeline_.playheadBeat()); });
+        m.addItem (juce::String::fromUTF8 ("이름 변경"), [this, index] { arrangement_.beginMarkerRename (index); });
+        m.addItem (juce::String::fromUTF8 ("여기로 이동 (재생 위치)"), [this, index] { moveMarker (index, timeline_.playheadBeat()); });
         m.addItem (juce::String::fromUTF8 ("여기서 재생"), [this, beat]
         {
             seekToBeat (beat);
@@ -3537,18 +3547,18 @@ void MainComponent::showMarkerMenu (int marker, double beat)
                 togglePlay();
         });
         m.addSeparator();
-        m.addItem (juce::String::fromUTF8 ("지우기"), [this, index] { deleteMarker (index); });
+        m.addItem (juce::String::fromUTF8 ("삭제"), [this, index] { deleteMarker (index); });
     }
     else
     {
         const auto& bar = project_.meters();
         const double at = bar.roundToBar (std::max (0.0, beat));
-        m.addItem (juce::String::fromUTF8 ("마커 더하기 (") + describeBeats (at, bar) + ")", [this, at] { addMarker (at, {}, true); });
+        m.addItem (juce::String::fromUTF8 ("마커 추가 (") + describeBeats (at, bar) + ")", [this, at] { addMarker (at, {}, true); });
     }
     m.showMenuAsync (juce::PopupMenu::Options());
 }
 
-// ---- 구간 ----
+// ---- 범위 ----
 
 bool MainComponent::copyRange (bool cut)
 {
@@ -3560,11 +3570,11 @@ bool MainComponent::copyRange (bool cut)
     const auto count = juce::String ((int) rangeClip_->noteCount());
     if (! cut)
     {
-        setStatus (juce::String::fromUTF8 ("구간을 복사했습니다 (음표 ") + count + juce::String::fromUTF8 ("개)"));
+        setStatus (juce::String::fromUTF8 ("범위 복사 완료 (음표 ") + count + juce::String::fromUTF8 ("개)"));
         return true;
     }
     return editRange (mr::withRangeCleared (project_.documentRoot(), r->tracks(), r->start, r->end, project_.file().getParentDirectory()),
-                      juce::String::fromUTF8 ("구간 잘라내기 (음표 ") + count + juce::String::fromUTF8 ("개)"), r);
+                      juce::String::fromUTF8 ("범위 잘라내기 (음표 ") + count + juce::String::fromUTF8 ("개)"), r);
 }
 
 bool MainComponent::pasteRange()
@@ -3575,7 +3585,7 @@ bool MainComponent::pasteRange()
     const double snap = arrangement_.rangeSnap();
     const double at = r ? r->start : std::max (0.0, std::floor (timeline_.playheadBeat() / snap + 1.0e-9) * snap);
     const size_t first = r ? r->firstTrack : (size_t) std::max (0, timeline_.selectedTrack());
-    return pasteClipAt (*rangeClip_, first, at, juce::String::fromUTF8 ("구간 붙이기"));
+    return pasteClipAt (*rangeClip_, first, at, juce::String::fromUTF8 ("범위 붙여넣기"));
 }
 
 bool MainComponent::pasteClipAt (const mr::ArrangeClip& clip, size_t firstTrack, double at, const juce::String& name)
@@ -3594,7 +3604,7 @@ bool MainComponent::duplicateRange()
     if (! project_.loaded() || ! r)
         return false;
     const auto clip = mr::copyRange (project_.documentRoot(), r->tracks(), r->start, r->end, project_.file().getParentDirectory());
-    return pasteClipAt (clip, r->firstTrack, r->end, juce::String::fromUTF8 ("구간 복제"));
+    return pasteClipAt (clip, r->firstTrack, r->end, juce::String::fromUTF8 ("범위 복제"));
 }
 
 bool MainComponent::clearRange()
@@ -3602,7 +3612,7 @@ bool MainComponent::clearRange()
     const auto r = arrangement_.range();
     if (! project_.loaded() || ! r)
         return false;
-    return editRange (mr::withRangeCleared (project_.documentRoot(), r->tracks(), r->start, r->end, project_.file().getParentDirectory()), juce::String::fromUTF8 ("구간 내용 지우기"), r);
+    return editRange (mr::withRangeCleared (project_.documentRoot(), r->tracks(), r->start, r->end, project_.file().getParentDirectory()), juce::String::fromUTF8 ("범위 내용 삭제"), r);
 }
 
 bool MainComponent::insertTime (double at, double length)
@@ -3610,8 +3620,8 @@ bool MainComponent::insertTime (double at, double length)
     if (! project_.loaded() || length <= 0.0 || recording_)
         return false;
     const auto& meters = project_.meters();
-    const double bar = meters.barBeatsAt (at > 0.0 ? at - 1.0e-6 : 0.0);   // 넣는 마디는 넣는 자리 앞의 박자
-    const auto name = juce::String::fromUTF8 ("시간 넣기: ") + describeBeats (at, meters) + juce::String::fromUTF8 ("에 ")
+    const double bar = meters.barBeatsAt (at > 0.0 ? at - 1.0e-6 : 0.0);   // 삽입하는 마디의 길이는 삽입 위치 앞의 박자를 따릅니다.
+    const auto name = juce::String::fromUTF8 ("시간 삽입: ") + describeBeats (at, meters) + juce::String::fromUTF8 ("에 ")
                       + juce::String (length / bar, std::abs (length / bar - std::round (length / bar)) < 1.0e-9 ? 0 : 2) + juce::String::fromUTF8 ("마디");
     ArrangementPanel::Range inserted { 0, project_.trackCount() - 1, at, at + length };
     return editRange (mr::withTimeInserted (project_.documentRoot(), at, length, project_.file().getParentDirectory()), name, inserted);
@@ -3622,7 +3632,7 @@ bool MainComponent::deleteTime (double from, double to)
     if (! project_.loaded() || to <= from || recording_)
         return false;
     const auto& bar = project_.meters();
-    const auto name = juce::String::fromUTF8 ("시간 지우기: ") + describeBeats (from, bar) + " ~ " + describeBeats (to, bar);
+    const auto name = juce::String::fromUTF8 ("시간 삭제: ") + describeBeats (from, bar) + " ~ " + describeBeats (to, bar);
     if (! editRange (mr::withTimeDeleted (project_.documentRoot(), from, to, project_.file().getParentDirectory()), name, std::nullopt))
         return false;
     return true;
@@ -3633,7 +3643,7 @@ bool MainComponent::editRange (const juce::var& root, const juce::String& name, 
     juce::String error;
     if (! project_.editRoot (root, name, error))
     {
-        setStatus (error.isNotEmpty() ? error.replaceCharacter ('\n', ' ') : juce::String::fromUTF8 ("바뀐 것이 없습니다"), error.isNotEmpty());
+        setStatus (error.isNotEmpty() ? error.replaceCharacter ('\n', ' ') : juce::String::fromUTF8 ("변경 사항 없음"), error.isNotEmpty());
         return false;
     }
     arrangement_.setRange (select);
@@ -3651,19 +3661,19 @@ bool MainComponent::changeInstrument (size_t track, const std::string& name, con
     changes.push_back ({ (int) track, {}, mr::withInstrument (project_.trackJson (track), name) });
     if (definition.getDynamicObject() != nullptr)
         changes.push_back ({ -1, "instruments", mr::withInlineInstrument (project_.property ("instruments"), name, definition) });
-    // 플러그인을 고르면 새 재생기가 준비된 뒤 창을 연다
+    // 플러그인을 선택하면 새 실시간 재생기가 준비된 뒤 창을 엽니다.
     const auto* def = registry_ ? registry_->find (name) : nullptr;
     const bool plugin = definition.getDynamicObject() != nullptr || (def != nullptr && (def->type == "vst3" || def->type == "au"));
     closeInstrumentWindows (true);
     juce::String error;
-    if (! project_.edit (changes, juce::String::fromUTF8 ("악기 바꾸기: ") + project_.channelName (ChannelRef::track (track)), error))
+    if (! project_.edit (changes, juce::String::fromUTF8 ("악기 변경: ") + project_.channelName (ChannelRef::track (track)), error))
     {
         setStatus (error.replaceCharacter ('\n', ' '), true);
         return false;
     }
     if (plugin && withAudio_)
         pendingInstrumentWindows_.push_back (track);
-    setStatus (juce::String::fromUTF8 ("악기를 바꿨습니다: ") + juce::String::fromUTF8 (name.c_str()));
+    setStatus (juce::String::fromUTF8 ("악기 변경 완료: ") + juce::String::fromUTF8 (name.c_str()));
     return true;
 }
 
@@ -3689,7 +3699,7 @@ std::map<int, juce::String> MainComponent::keyNamesOf (size_t track) const
         return out;
     const auto& name = project_.composition().tracks[track].instrument;
     const auto* def = registry_->find (name);
-    if (def != nullptr && def->keyNames.empty() && audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 이름
+    if (def != nullptr && def->keyNames.empty() && audio_ != nullptr)   // 대체 악기로 연주하고 있으면 그 악기의 이름을 사용합니다.
         if (auto p = audio_->player(); p != nullptr && track < p->trackCount() && p->trackInfo (track).instrument == name)
             def = registry_->find (p->trackInfo (track).resolved);
     if (def != nullptr)
@@ -3704,7 +3714,7 @@ void MainComponent::scanPlugins()
         return;
     const auto exe = juce::File::getSpecialLocation (juce::File::currentExecutableFile);
     juce::StringArray args { exe.getFullPathName(), "--scan-plugins", mr::defaultPluginCache().getFullPathName() };
-    // 레지스트리가 쓰는 플러그인 폴더 (build.sh --plugins 가 받는 곳)도 찾는다
+    // build.sh --plugins가 내려받는 플러그인 폴더에서도 찾습니다. 레지스트리가 이 폴더를 사용합니다.
     const auto bundled = mr::resolveRegistryPath ("${MUSIC_RENDER_PLUGINS:-../../external/plugins}", mr::defaultRegistryFile().getParentDirectory());
     if (bundled.isDirectory())
         args.add (bundled.getFullPathName());
@@ -3712,10 +3722,10 @@ void MainComponent::scanPlugins()
     if (! scanner_->start (args, juce::ChildProcess::wantStdOut))
     {
         scanner_.reset();
-        setStatus (juce::String::fromUTF8 ("플러그인 찾기를 시작하지 못했습니다."), true);
+        setStatus (juce::String::fromUTF8 ("플러그인 찾기 시작 실패"), true);
         return;
     }
-    setStatus (juce::String::fromUTF8 ("플러그인을 찾고 있습니다 (VST3, AU). 따로 실행하므로 계속 작업할 수 있습니다."));
+    setStatus (juce::String::fromUTF8 ("플러그인 찾는 중 (VST3, AU). 별도 프로세스에서 실행하므로 계속 작업할 수 있습니다."));
 }
 
 void MainComponent::showScore (bool show)
@@ -3752,11 +3762,11 @@ bool MainComponent::exportMusicXml (const juce::File& file, bool selectedOnly, j
         const auto score = mr::buildScore (project_.composition(), o);
         if (score.parts.empty())
         {
-            error = juce::String::fromUTF8 ("악보로 옮길 음표가 없습니다.");
+            error = juce::String::fromUTF8 ("악보로 변환할 음표가 없습니다.");
             return false;
         }
         mr::writeMusicXml (score, file);
-        setStatus (juce::String::fromUTF8 ("MusicXML 을 썼습니다: ") + file.getFileName() + " (" + juce::String ((int) score.parts.size())
+        setStatus (juce::String::fromUTF8 ("MusicXML 저장 완료: ") + file.getFileName() + " (" + juce::String ((int) score.parts.size())
                    + juce::String::fromUTF8 ("파트, ") + juce::String ((int) score.parts.front().measures.size()) + juce::String::fromUTF8 ("마디, ")
                    + juce::String (mr::keyName (score.key)) + (score.keyEstimated ? juce::String::fromUTF8 (" 추정") : juce::String()) + ")");
         return true;
@@ -3796,14 +3806,14 @@ bool MainComponent::exportScorePdf (const juce::File& file, bool allTracks, juce
         return false;
     if (! ScorePanel::hasMusicFont())
     {
-        error = juce::String::fromUTF8 ("악보 글꼴(Bravura)이 없어 PDF 를 쓸 수 없습니다. ./build.sh 가 external/bravura 에 받은 뒤 다시 빌드합니다.");
+        error = juce::String::fromUTF8 ("악보 글꼴(Bravura)이 없어 PDF를 저장할 수 없습니다. ./build.sh가 external/bravura에 내려받은 뒤 다시 빌드합니다.");
         return false;
     }
     const auto& c = project_.composition();
     std::vector<int> tracks;
     if (allTracks)
     {
-        // scorePart 로 묶인 트랙은 한 파트라서 묶음의 첫 트랙만 넣는다
+        // scorePart로 묶인 트랙은 한 파트이므로 묶음의 첫 트랙만 추가합니다.
         std::set<std::string> groups;
         for (size_t t = 0; t < c.tracks.size(); ++t)
             if (c.tracks[t].instrument != "audio" && ! c.tracks[t].notes.empty() && (c.tracks[t].scorePart.empty() || groups.insert (c.tracks[t].scorePart).second))
@@ -3813,7 +3823,7 @@ bool MainComponent::exportScorePdf (const juce::File& file, bool allTracks, juce
         tracks.push_back (timeline_.selectedTrack());
     if (tracks.empty())
     {
-        error = allTracks ? juce::String::fromUTF8 ("악보로 옮길 음표가 있는 트랙이 없습니다.") : juce::String::fromUTF8 ("트랙을 고르면 그 트랙의 악보를 PDF 로 씁니다.");
+        error = allTracks ? juce::String::fromUTF8 ("악보로 변환할 음표가 있는 트랙이 없습니다.") : juce::String::fromUTF8 ("트랙을 선택하면 그 트랙의 악보를 PDF로 저장합니다.");
         return false;
     }
     ScorePanel::PrintSetup setup;
@@ -3828,7 +3838,7 @@ bool MainComponent::exportScorePdf (const juce::File& file, bool allTracks, juce
         }
     if (pages.empty())
     {
-        error = juce::String::fromUTF8 ("악보로 옮길 음표가 없습니다.");
+        error = juce::String::fromUTF8 ("악보로 변환할 음표가 없습니다.");
         return false;
     }
     mr::PdfInfo info;
@@ -3842,7 +3852,7 @@ bool MainComponent::exportScorePdf (const juce::File& file, bool allTracks, juce
     }
     if (pageCount != nullptr)
         *pageCount = (int) pages.size();
-    setStatus (juce::String::fromUTF8 ("악보 PDF 를 썼습니다: ") + file.getFileName() + " (" + juce::String ((int) tracks.size()) + juce::String::fromUTF8 ("트랙, ")
+    setStatus (juce::String::fromUTF8 ("악보 PDF 저장 완료: ") + file.getFileName() + " (" + juce::String ((int) tracks.size()) + juce::String::fromUTF8 ("트랙, ")
                + juce::String ((int) pages.size()) + juce::String::fromUTF8 ("쪽)"));
     return true;
 }
@@ -3857,7 +3867,7 @@ void MainComponent::showMixer (bool show)
         scoreShown_ = false;
         score_.setVisible (false);
     }
-    // 믹서는 아래 칸이 넉넉해야 한다 (페이더)
+    // 믹서는 페이더 때문에 아래 패널의 높이가 넉넉해야 합니다.
     layout_.setItemLayout (2, show ? 300 : 160, -1.0, show ? -0.55 : -0.42);
     layout_.setItemLayout (0, 120, -1.0, show ? -0.45 : -0.58);
     resized();
@@ -3875,7 +3885,7 @@ void MainComponent::primeMeters (double seconds)
         mr::PlayerOptions options;
         options.threads = 0;
         mr::RealtimePlayer player (project_.composition(), options);
-        // 8초 앞에서 시작한다 (위치를 옮기면 그 앞에서 시작한 음은 다시 울리지 않는다). 마지막 0.5초의 미터를 읽는다.
+        // 8초 앞에서 시작합니다. 위치를 이동하면 그 앞에서 시작한 음은 다시 울리지 않기 때문입니다. 마지막 0.5초의 미터를 읽습니다.
         const double start = std::max (0.0, seconds - 8.0);
         player.seekSeconds (start);
         player.play();
@@ -3946,14 +3956,14 @@ void MainComponent::showTempoDialog()
     const bool single = c.tempo.size() == 1 && ! c.tempo[0].ramp;
     tempoDialog_ = std::make_unique<juce::AlertWindow> (
         juce::String::fromUTF8 ("템포와 박자"),
-        single ? juce::String::fromUTF8 ("곡 전체의 템포와 박자를 바꿉니다.")
-               : juce::String::fromUTF8 ("템포가 바뀌는 곡이라 박자만 바꿀 수 있습니다."),
+        single ? juce::String::fromUTF8 ("곡 전체의 템포와 박자를 변경합니다.")
+               : juce::String::fromUTF8 ("템포가 바뀌는 곡이라 박자만 변경할 수 있습니다."),
         juce::MessageBoxIconType::NoIcon, this);
     if (single)
         tempoDialog_->addTextEditor ("bpm", juce::String (c.tempo[0].bpm, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd ("."),
                                      juce::String::fromUTF8 ("템포 (BPM)"));
     tempoDialog_->addTextEditor ("signature", juce::String (c.beatsPerBar) + "/" + juce::String (c.beatUnit), juce::String::fromUTF8 ("박자"));
-    tempoDialog_->addButton (juce::String::fromUTF8 ("바꾸기"), 1, juce::KeyPress (juce::KeyPress::returnKey));
+    tempoDialog_->addButton (juce::String::fromUTF8 ("변경"), 1, juce::KeyPress (juce::KeyPress::returnKey));
     tempoDialog_->addButton (juce::String::fromUTF8 ("취소"), 0, juce::KeyPress (juce::KeyPress::escapeKey));
     tempoDialog_->enterModalState (true, juce::ModalCallbackFunction::create (
         [safe = juce::Component::SafePointer<MainComponent> (this), single] (int result)
@@ -3972,7 +3982,7 @@ void MainComponent::showTempoDialog()
                 const double bpm = bpmText.getDoubleValue();
                 if (bpm < 1.0 || bpm > 999.0)
                 {
-                    safe->setStatus (juce::String::fromUTF8 ("템포는 1 에서 999 BPM 사이여야 합니다."), true);
+                    safe->setStatus (juce::String::fromUTF8 ("템포는 1에서 999 BPM 사이여야 합니다."), true);
                     return;
                 }
                 tempo = mr::tempoJson ({ mr::TempoPoint { 0.0, bpm, false } });
@@ -3982,7 +3992,7 @@ void MainComponent::showTempoDialog()
             juce::String error;
             if (! signature.contains ("/") || ! safe->project_.editTempo (tempo, mr::timeSignatureJson (beats, unit),
                                                                           juce::String::fromUTF8 ("템포와 박자"), error))
-                safe->setStatus (juce::String::fromUTF8 ("박자는 4/4 처럼 씁니다. 아래 수는 1, 2, 4, 8, 16, 32 가운데 하나입니다."), true);
+                safe->setStatus (juce::String::fromUTF8 ("박자는 4/4처럼 적습니다. 아래 수는 1, 2, 4, 8, 16, 32 가운데 하나입니다."), true);
         }), false);
 }
 
@@ -3999,7 +4009,7 @@ void MainComponent::showOpenDialog()
     }
     auto start = project_.loaded() ? project_.file().getParentDirectory()
                                    : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
-    chooser_ = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("프로젝트 열기"), start, "*.json");
+    chooser_ = std::make_unique<juce::FileChooser> (juce::String::fromUTF8 ("곡 열기"), start, "*.json");
     chooser_->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
                            [safe = juce::Component::SafePointer<MainComponent> (this)] (const juce::FileChooser& fc)
                            {
@@ -4024,10 +4034,10 @@ void MainComponent::rebuildPlayer()
     mr::PlayerOptions options;
     options.sampleRate = audio_->sampleRate();
     options.blockSize = 512;
-    options.aheadSeconds = 0.2;   // 재생 버퍼: 한 블록이 오래 걸려도 (플러그인 악기, 메모리 부족) 끊기지 않는다
-    options.prepareClipsInBackground = true;   // 오디오 클립의 늘이기와 높이 편집을 고칠 때 화면이 멈추지 않는다
+    options.aheadSeconds = 0.2;   // 재생 버퍼가 있으면 플러그인 악기나 메모리 부족으로 한 블록이 오래 걸려도 소리가 끊기지 않습니다.
+    options.prepareClipsInBackground = true;   // 오디오 클립의 타임 스트레치와 피치 편집을 수정할 때 화면이 멈추지 않습니다.
 
-    // 플러그인 악기는 메시지 스레드에서 만든다. 아니면 뒤에서 만든다.
+    // 플러그인 악기가 있으면 메시지 스레드에서 생성하고 없으면 백그라운드 스레드에서 생성합니다.
     bool needsMessageThread = false;
     {
         mr::RenderOptions ro;
@@ -4036,7 +4046,7 @@ void MainComponent::rebuildPlayer()
         for (const auto& t : project_.composition().tracks)
             if (const auto* def = registry.find (t.instrument))
                 needsMessageThread |= def->type == "vst3" || def->type == "au";
-        // 플러그인 효과도 메시지 스레드에서 만든다
+        // 플러그인 효과도 메시지 스레드에서 생성합니다.
         auto hasPluginEffect = [] (const std::vector<mr::EffectSpec>& effects)
         {
             return std::any_of (effects.begin(), effects.end(), [] (const mr::EffectSpec& e) { return e.type == "plugin"; });
@@ -4053,7 +4063,7 @@ void MainComponent::rebuildPlayer()
     transport_.setTransportEnabled (audio_->player() != nullptr);
     if (needsMessageThread)
     {
-        setStatus (juce::String::fromUTF8 ("플러그인 악기를 준비하고 있습니다"));
+        setStatus (juce::String::fromUTF8 ("플러그인 악기 준비 중"));
         std::shared_ptr<mr::RealtimePlayer> player;
         juce::String error;
         try
@@ -4076,26 +4086,26 @@ void MainComponent::playerReady (std::shared_ptr<mr::RealtimePlayer> player, con
                                  double resumeSeconds, bool resumePlaying)
 {
     if (generation != generation_)
-        return;   // 그 사이에 다시 불러왔다
+        return;   // 그 사이에 곡을 다시 불러왔습니다.
     if (player == nullptr)
     {
-        setStatus (juce::String::fromUTF8 ("재생을 준비하지 못했습니다: ") + error.upToFirstOccurrenceOf ("\n", false, false), true);
+        setStatus (juce::String::fromUTF8 ("재생 준비 실패: ") + error.upToFirstOccurrenceOf ("\n", false, false), true);
         return;
     }
-    // 옛 플러그인의 창을 닫는다 (바뀐 소리는 곡에 쓰고). 그 사이에 바뀐 곡은 새 재생기에도 넣는다.
+    // 이전 플러그인의 창을 닫고 변경된 소리는 곡에 기록합니다. 그 사이에 바뀐 곡은 새 실시간 재생기에도 반영합니다.
     for (const size_t t : closeInstrumentWindows (true, true))
         pendingInstrumentWindows_.push_back (t);
     try
     {
         if (! player->apply (project_.composition()))
         {
-            rebuildPlayer();   // 열 창은 다음 재생기에서 연다
+            rebuildPlayer();   // 열 창은 다음 실시간 재생기에서 엽니다.
             return;
         }
     }
     catch (const std::exception& e)
     {
-        setStatus (juce::String::fromUTF8 ("재생을 준비하지 못했습니다: ") + juce::String::fromUTF8 (e.what()), true);
+        setStatus (juce::String::fromUTF8 ("재생 준비 실패: ") + juce::String::fromUTF8 (e.what()), true);
         return;
     }
     player->setMonitorGainDb (monitorGainDb_);
@@ -4126,14 +4136,14 @@ void MainComponent::playerReady (std::shared_ptr<mr::RealtimePlayer> player, con
     const auto warnings = player->warnings().size();
     if (audio_->sampleRate() < 32000.0)
     {
-        // 블루투스 헤드폰은 어느 앱이든 그 마이크를 열면 통화용 (16 kHz 남짓) 으로 바뀐다
+        // 어느 앱이든 블루투스 헤드폰의 마이크를 열면 헤드폰이 16 kHz 남짓의 통화용 소리로 바뀝니다.
         setStatus (juce::String::fromUTF8 ("출력 장치가 ") + juce::String (audio_->sampleRate() / 1000.0, 1)
-                       + juce::String::fromUTF8 (" kHz 로 열렸습니다. 블루투스 헤드폰의 마이크를 쓰는 앱이 있으면 통화용 소리가 됩니다 (8 kHz 위가 잘립니다). "
-                                                 "그 앱을 닫거나 설정 > 오디오 장치(⌘,)에서 다른 출력을 고릅니다."),
+                       + juce::String::fromUTF8 (" kHz로 열렸습니다. 블루투스 헤드폰의 마이크를 사용하는 앱이 있으면 통화용 소리가 됩니다 (8 kHz 위가 잘립니다). "
+                                                 "그 앱을 닫거나 설정 > 오디오 장치(⌘,)에서 다른 출력을 선택합니다."),
                    true);
         return;
     }
-    setStatus (juce::String::fromUTF8 ("재생 준비가 끝났습니다. ") + juce::String (audio_->sampleRate() / 1000.0, 1) + " kHz"
+    setStatus (juce::String::fromUTF8 ("재생 준비 완료: ") + juce::String (audio_->sampleRate() / 1000.0, 1) + " kHz"
                + (warnings > 0 ? juce::String::fromUTF8 (", 경고 ") + juce::String ((int) warnings) + juce::String::fromUTF8 ("건") : juce::String()));
 }
 
@@ -4163,9 +4173,9 @@ void MainComponent::setTyping (bool on)
     pianoRoll_.setTypedNotes (typing_.held());
     showTypingState();
     commandsChanged();
-    setStatus (! on ? juce::String::fromUTF8 ("자판 연주를 껐습니다. Q 는 격자 맞추기, X 는 믹서입니다.")
-               : typing_.hasRows() ? juce::String::fromUTF8 ("자판 연주를 켰습니다. 드럼 보기에서는 Z 줄부터 자판 하나가 줄 하나를 연주합니다 (건반 이름 곁의 글자).")
-                                   : juce::String::fromUTF8 ("자판 연주를 켰습니다. 고른 트랙을 Z 줄과 Q 줄(흰건반), 그 위 줄(검은건반)로 연주합니다. ⌥↑ ⌥↓ 옥타브"));
+    setStatus (! on ? juce::String::fromUTF8 ("컴퓨터 키보드 연주를 껐습니다. Q는 퀀타이즈, X는 믹서입니다.")
+               : typing_.hasRows() ? juce::String::fromUTF8 ("컴퓨터 키보드 연주를 켰습니다. 드럼 보기에서는 Z 줄부터 글자 하나가 줄 하나를 연주합니다 (건반 이름 옆의 글자).")
+                                   : juce::String::fromUTF8 ("컴퓨터 키보드 연주를 켰습니다. 선택한 트랙을 Z 줄과 Q 줄(흰건반), 그 위 줄(검은건반)로 연주합니다. ⌥↑ ⌥↓ 옥타브"));
 }
 
 void MainComponent::showTypingState()
@@ -4192,7 +4202,7 @@ bool MainComponent::playBeats (double fromBeat, double toBeat)
     rangeReturnBeat_ = fromBeat;
     timeline_.setPlayheadBeat (fromBeat);
     const auto bar = [this] (double beat) { return juce::String (project_.meters().barAt (beat) + 1); };
-    setStatus (juce::String::fromUTF8 ("구간 재생: ") + bar (fromBeat) + juce::String::fromUTF8 ("마디에서 ")
+    setStatus (juce::String::fromUTF8 ("범위 재생: ") + bar (fromBeat) + juce::String::fromUTF8 ("마디에서 ")
                + bar (std::max (fromBeat, toBeat - 1.0e-6)) + juce::String::fromUTF8 ("마디까지"));
     return true;
 }
@@ -4212,7 +4222,7 @@ void MainComponent::togglePlay()
     {
         if (looping_)
             if (const auto loop = project_.loopRange(); loop && (timeline_.playheadBeat() < loop->first || timeline_.playheadBeat() >= loop->second))
-                seekToBeat (loop->first);   // 반복이 켜져 있으면 구간 안에서 시작한다
+                seekToBeat (loop->first);   // 반복 재생이 켜져 있으면 반복 구간 안에서 시작합니다.
         player->play();
     }
 }
@@ -4264,7 +4274,7 @@ void MainComponent::liveMidi (const juce::MidiMessage& m, int64_t positionSample
             p->auditionNoteOn ((size_t) selected, pitch, velocity);
         }
         else if (selected < 0)
-            setStatus (juce::String::fromUTF8 ("트랙을 고르면 MIDI 입력으로 그 트랙을 연주합니다."));
+            setStatus (juce::String::fromUTF8 ("트랙을 선택하면 MIDI 입력으로 그 트랙을 연주합니다."));
         if (capture)
             recorder_.noteOn (beat, pitch, velocity);
         stepNote (pitch, velocity, true);
@@ -4287,7 +4297,7 @@ void MainComponent::liveMidi (const juce::MidiMessage& m, int64_t positionSample
     else if (m.isController())
     {
         if (learn_ != nullptr && learn_->handle (m))
-            return;   // 믹서에 묶인 컨트롤러 (배우는 중이면 묶는다)
+            return;   // 믹서에 연결된 컨트롤러이고 MIDI 배우기 중이면 연결합니다.
         if (haveTrack)
             p->auditionController ((size_t) selected, m.getControllerNumber(), m.getControllerValue());
         if (capture)
@@ -4318,7 +4328,7 @@ bool MainComponent::startRecording()
     const int t = timeline_.selectedTrack();
     if (t < 0 || (size_t) t >= project_.trackCount())
     {
-        setStatus (juce::String::fromUTF8 ("녹음할 트랙을 고르십시오."), true);
+        setStatus (juce::String::fromUTF8 ("녹음할 트랙을 선택하십시오."), true);
         return false;
     }
     if (recording_)
@@ -4327,7 +4337,7 @@ bool MainComponent::startRecording()
         return startAudioRecording ((size_t) t);
     recordTrack_ = (size_t) t;
     recording_ = true;
-    applyRenderAhead (true);   // 녹음하는 동안은 연주가 바로 들리게 재생 버퍼를 쓰지 않는다
+    applyRenderAhead (true);   // 녹음하는 동안은 연주가 바로 들리도록 재생 버퍼를 사용하지 않습니다.
     mr::RecordOptions o;
     if (recordQuantize_)
         o.quantizeGrid = pianoRoll_.grid();
@@ -4342,7 +4352,7 @@ bool MainComponent::startRecording()
     if (p->isPlaying())
     {
         recorder_.start (o, currentBeat());
-        setStatus (juce::String::fromUTF8 ("녹음 중: 「") + name + juce::String::fromUTF8 ("」 (⌥R 로 끝냅니다)"));
+        setStatus (juce::String::fromUTF8 ("녹음 중: 「") + name + juce::String::fromUTF8 ("」 (⌥R로 끝냅니다)"));
     }
     else
     {
@@ -4351,8 +4361,8 @@ bool MainComponent::startRecording()
         recorder_.start (o, timeline_.playheadBeat());
         p->playWithCountIn (countInBars_);
         setStatus (countInBars_ > 0 ? juce::String::fromUTF8 ("카운트인 ") + juce::String (countInBars_) + juce::String::fromUTF8 ("마디 뒤 「") + name
-                                          + juce::String::fromUTF8 ("」 에 녹음합니다.")
-                                    : juce::String::fromUTF8 ("녹음 중: 「") + name + juce::String::fromUTF8 ("」 (⌥R 로 끝냅니다)"));
+                                          + juce::String::fromUTF8 ("」에 녹음합니다.")
+                                    : juce::String::fromUTF8 ("녹음 중: 「") + name + juce::String::fromUTF8 ("」 (⌥R로 끝냅니다)"));
     }
     recording_ = true;
     transport_.setRecording (true);
@@ -4371,20 +4381,20 @@ bool MainComponent::startAudioRecording (size_t track)
     const int inputs = audio_->enableInput();
     if (inputs <= 0)
     {
-        setStatus (juce::String::fromUTF8 ("오디오 입력이 없습니다. 설정 > 오디오 장치(⌘,)에서 입력 장치와 채널을 고릅니다."), true);
+        setStatus (juce::String::fromUTF8 ("오디오 입력이 없습니다. 설정 > 오디오 장치(⌘,)에서 입력 장치와 채널을 선택합니다."), true);
         return false;
     }
     const auto name = juce::String::fromUTF8 (project_.composition().tracks[track].name.c_str());
     const auto file = nextTakeFile (project_, track);
     std::string error;
-    // 반복 재생 중이면 반복마다의 테이크를 한 파일에 (끝나면 반복마다 클립, 마지막만 들린다)
+    // 반복 재생 중이면 반복마다의 테이크를 한 파일에 기록합니다. 끝나면 반복마다 클립을 생성하고 마지막 클립만 들립니다.
     if (! audioRecorder_.start (file, p->sampleRate(), std::min (2, inputs), error, looping_))
     {
-        setStatus (juce::String::fromUTF8 ("녹음 파일을 열지 못했습니다: ") + juce::String::fromUTF8 (error.c_str()), true);
+        setStatus (juce::String::fromUTF8 ("녹음 파일 열기 실패: ") + juce::String::fromUTF8 (error.c_str()), true);
         return false;
     }
     recording_ = true;
-    applyRenderAhead (true);   // 입력은 재생과 같은 콜백에서 받는다 (재생 버퍼를 쓰지 않는다)
+    applyRenderAhead (true);   // 입력은 재생과 같은 콜백에서 수신하므로 재생 버퍼를 사용하지 않습니다.
     audio_->setRecorder (&audioRecorder_);
     recordTrack_ = track;
     audioRecording_ = true;
@@ -4398,7 +4408,7 @@ bool MainComponent::startAudioRecording (size_t track)
         p->playWithCountIn (countInBars_);
     }
     setStatus (juce::String::fromUTF8 ("오디오 녹음: 「") + name + juce::String::fromUTF8 ("」, 입력 ") + juce::String (std::min (2, inputs))
-               + juce::String::fromUTF8 ("채널 (⌥R 로 끝냅니다. 반복으로 되돌아가면 한 바퀴에서 끝납니다)"));
+               + juce::String::fromUTF8 ("채널 (⌥R로 끝냅니다. 반복 재생으로 되돌아가면 한 바퀴에서 끝납니다)"));
     return true;
 }
 
@@ -4420,7 +4430,7 @@ bool MainComponent::applyAudioTake (Project& project, size_t track, const mr::Au
 {
     if (! project.loaded() || track >= project.trackCount() || take.sampleRate <= 0.0)
         return false;
-    // 반복마다 클립 하나 (같은 파일의 다른 자리). 반복 녹음이면 마지막 반복만 들리고 앞의 것은 테이크로 남는다 (클립 뮤트)
+    // 반복마다 같은 파일의 다른 위치를 가리키는 클립 하나를 생성합니다. 반복 녹음이면 마지막 반복만 들리고 앞의 반복은 뮤트한 클립으로 남아 테이크가 됩니다.
     auto passes = take.passes;
     if (passes.empty())
         passes.push_back ({ 0, take.startPosition, take.samples });
@@ -4430,7 +4440,7 @@ bool MainComponent::applyAudioTake (Project& project, size_t track, const mr::Au
     for (size_t i = 0; i < passes.size(); ++i)
     {
         const auto& pass = passes[i];
-        // 반복의 첫 샘플은 (출력 지연 + 장치의 왕복 지연) 만큼 앞의 곡 위치에서 연주한 소리다
+        // 반복의 첫 샘플은 출력 레이턴시와 장치의 왕복 레이턴시를 합한 만큼 앞의 곡 위치에서 연주한 소리입니다.
         double startSec = (double) (pass.startPosition - latencySamples) / take.sampleRate;
         double skip = 0.0;
         if (startSec < 0.0)
@@ -4464,7 +4474,7 @@ bool MainComponent::stopAudioRecording (bool keep)
     auto p = player();
     const int latency = (p != nullptr ? p->outputLatencySamples() : 0) + (audio_ != nullptr ? audio_->roundTripLatency() : 0);
     if (audio_ != nullptr)
-        audio_->setRecorder (nullptr);   // 콜백에서 뗀 뒤에 닫는다
+        audio_->setRecorder (nullptr);   // 콜백에서 분리한 뒤에 닫습니다.
     const auto take = audioRecorder_.stop();
     recording_ = false;
     audioRecording_ = false;
@@ -4485,13 +4495,13 @@ bool MainComponent::stopAudioRecording (bool keep)
     juce::String error;
     if (! applyAudioTake (project_, recordTrack_, *take, latency, error))
     {
-        setStatus (juce::String::fromUTF8 ("녹음을 넣지 못했습니다: ") + error.replaceCharacter ('\n', ' '), true);
+        setStatus (juce::String::fromUTF8 ("녹음 삽입 실패: ") + error.replaceCharacter ('\n', ' '), true);
         return false;
     }
     arrangement_.setSelectedClip (ArrangementPanel::ClipRef { recordTrack_, project_.composition().tracks[recordTrack_].clips.size() - 1 });
     setStatus (juce::String::fromUTF8 ("오디오 녹음: ") + juce::String ((double) take->samples / take->sampleRate, 1) + juce::String::fromUTF8 ("초를 「")
-               + juce::String::fromUTF8 (project_.composition().tracks[recordTrack_].name.c_str()) + juce::String::fromUTF8 ("」 에 넣었습니다 (")
-               + take->file.getFileName() + juce::String::fromUTF8 (", 지연 ") + juce::String (1000.0 * latency / take->sampleRate, 1) + " ms)");
+               + juce::String::fromUTF8 (project_.composition().tracks[recordTrack_].name.c_str()) + juce::String::fromUTF8 ("」에 삽입했습니다 (")
+               + take->file.getFileName() + juce::String::fromUTF8 (", 레이턴시 ") + juce::String (1000.0 * latency / take->sampleRate, 1) + " ms)");
     return true;
 }
 
@@ -4511,21 +4521,21 @@ bool MainComponent::stopRecording (bool keep)
         return false;
     if (take.notes.empty() && take.lanes.empty())
     {
-        setStatus (juce::String::fromUTF8 ("녹음한 음이 없습니다."));
+        setStatus (juce::String::fromUTF8 ("녹음한 음표가 없습니다."));
         return false;
     }
     mr::NoteSelection selected;
     juce::String error;
     if (! applyTake (project_, recordTrack_, take, selected, error))
     {
-        setStatus (juce::String::fromUTF8 ("녹음한 음을 넣지 못했습니다: ") + error.replaceCharacter ('\n', ' '), true);
+        setStatus (juce::String::fromUTF8 ("녹음한 음표 삽입 실패: ") + error.replaceCharacter ('\n', ' '), true);
         return false;
     }
     if (timeline_.selectedTrack() == (int) recordTrack_)
         pianoRoll_.setSelection (selected);
     setStatus (juce::String::fromUTF8 ("녹음: 음표 ") + juce::String ((int) take.notes.size()) + juce::String::fromUTF8 ("개를 「")
-               + juce::String::fromUTF8 (project_.composition().tracks[recordTrack_].name.c_str()) + juce::String::fromUTF8 ("」 에 넣었습니다.")
-               + (take.lanes.empty() ? juce::String() : juce::String::fromUTF8 (" 컨트롤러 곡선 ") + juce::String ((int) take.lanes.size()) + juce::String::fromUTF8 ("개.")));
+               + juce::String::fromUTF8 (project_.composition().tracks[recordTrack_].name.c_str()) + juce::String::fromUTF8 ("」에 삽입했습니다.")
+               + (take.lanes.empty() ? juce::String() : juce::String::fromUTF8 (" 컨트롤러 오토메이션 ") + juce::String ((int) take.lanes.size()) + juce::String::fromUTF8 ("개.")));
     return true;
 }
 
@@ -4561,7 +4571,7 @@ bool MainComponent::setLooping (bool on)
 {
     if (on && ! project_.loopRange())
     {
-        setStatus (juce::String::fromUTF8 ("반복 구간이 없습니다. 눈금자를 ⌥ 로 끌거나 편집 메뉴에서 고른 음표 구간을 반복 구간으로 정하십시오."), true);
+        setStatus (juce::String::fromUTF8 ("반복 구간이 없습니다. 눈금자를 ⌥ 드래그하거나 편집 메뉴에서 선택한 음표 범위를 반복 구간으로 지정하십시오."), true);
         looping_ = false;
     }
     else
@@ -4600,7 +4610,7 @@ bool MainComponent::editLoop (const std::optional<std::pair<double, double>>& ra
                    + bar (std::max (range->first, range->second - 1.0e-6)) + juce::String::fromUTF8 ("마디까지"));
     }
     else
-        setStatus (juce::String::fromUTF8 ("반복 구간을 지웠습니다."));
+        setStatus (juce::String::fromUTF8 ("반복 구간 삭제"));
     return true;
 }
 
@@ -4609,7 +4619,7 @@ juce::PopupMenu MainComponent::midiInputMenu()
     juce::PopupMenu m;
     if (midi_ == nullptr)
     {
-        m.addItem (juce::String::fromUTF8 ("오디오가 없어 MIDI 입력을 쓰지 않습니다"), false, false, std::function<void()>());
+        m.addItem (juce::String::fromUTF8 ("오디오가 없어 MIDI 입력을 사용하지 않습니다"), false, false, std::function<void()>());
         return m;
     }
     midi_->refreshDevices();
@@ -4669,7 +4679,7 @@ void MainComponent::updateTransport()
     const int bar = meters.barAt (beat) + 1;
     const int beatInBar = (int) std::floor (meters.beatInBar (beat) + 1.0e-9) + 1;
     transport_.setPosition (bar, beatInBar, project_.secondsAtBeat (beat));
-    const auto& segment = meters.segmentAt (beat);   // 재생 위치의 박자
+    const auto& segment = meters.segmentAt (beat);   // 재생 위치의 박자입니다.
     transport_.setTempo (project_.tempo().bpmAt (beat), segment.beatsPerBar, segment.beatUnit);
 }
 
@@ -4683,13 +4693,13 @@ void MainComponent::timerCallback()
     ++ticks_;
     if (ticks_ % 15 == 0 && ! effectWindows_.empty())
         checkEffectWindows();
-    if (ticks_ % 300 == 0 && autosaveDir_ != juce::File() && project_.loaded())   // 10초마다 본다
+    if (ticks_ % 300 == 0 && autosaveDir_ != juce::File() && project_.loaded())   // 10초마다 확인합니다.
     {
         const double now = juce::Time::getMillisecondCounterHiRes();
         if (! project_.hasUnsavedEdits())
         {
             if (! lastAutosaved_.empty())
-                discardAutosave();   // 저장한 상태로 되돌렸다
+                discardAutosave();   // 저장한 상태로 되돌렸습니다.
         }
         else if (now - lastAutosaveMs_ >= autosaveSeconds * 1000.0)
             autosaveNow();
@@ -4698,7 +4708,7 @@ void MainComponent::timerCallback()
     if (loader_ != nullptr && loader_->isThreadRunning())
         setStatus (loader_->progressText());
     if (bounceJob_ != nullptr && ticks_ % 10 == 0)
-        setStatus (juce::String::fromUTF8 ("오디오로 굳히는 중: ") + juce::String::fromUTF8 (bounceTrackName_.c_str()) + " "
+        setStatus (juce::String::fromUTF8 ("바운스 중: ") + juce::String::fromUTF8 (bounceTrackName_.c_str()) + " "
                    + juce::String (juce::roundToInt (bounceJob_->progress() * 100.0f)) + "%");
     retired_.erase (std::remove_if (retired_.begin(), retired_.end(), [] (const auto& l) { return ! l->isThreadRunning(); }),
                     retired_.end());
@@ -4713,15 +4723,15 @@ void MainComponent::timerCallback()
         transport_.setPlaying (player->isPlaying());
         if (rangeReturnBeat_ && ! player->isPlaying())
         {
-            const double back = *rangeReturnBeat_;   // 구간 재생이 끝났거나 멈췄다: 처음 자리로
+            const double back = *rangeReturnBeat_;   // 범위 재생이 끝났거나 멈췄으면 처음 위치로 돌아갑니다.
             rangeReturnBeat_.reset();
             seekToBeat (back);
         }
 
         if (mixerShown_)
-            mixer_.showAutomationAt (beat);   // 곡선이 정하는 페이더와 밸런스
+            mixer_.showAutomationAt (beat);   // 오토메이션이 결정하는 페이더와 밸런스를 표시합니다.
 
-        // 재생 중에는 재생 위치가 보이도록 화면을 넘긴다
+        // 재생 중에는 재생 위치가 보이도록 화면을 넘깁니다.
         if (player->isPlaying())
         {
             const double visible = (arrangement_.getWidth() - ArrangementPanel::headerWidth - ArrangementPanel::scrollBarSize)
@@ -4732,7 +4742,7 @@ void MainComponent::timerCallback()
 
         player->collectRetired();
         updateMeters();
-        // 창이 뒤로 가거나 key-up 을 놓쳐도 자판으로 누른 음이 남지 않게 한다
+        // 창이 뒤로 가거나 key-up을 놓쳐도 컴퓨터 키보드로 누른 음이 남지 않게 합니다.
         if (! juce::Process::isForegroundProcess())
             typing_.releaseAll();
         else
@@ -4741,7 +4751,7 @@ void MainComponent::timerCallback()
         if (recording_ && audioRecording_)
         {
             if ((! player->isPlaying() && ! player->countingIn()) || audioRecorder_.ended())
-                stopRecording();   // 곡 끝, 멈춤, 탐색이나 반복으로 위치가 끊겼다
+                stopRecording();   // 곡 끝, 정지, 탐색이나 반복 재생으로 위치가 끊겼습니다.
             else if (const auto start = audioRecorder_.startPosition(); start >= 0)
             {
                 const double rate = player->sampleRate();
@@ -4753,7 +4763,7 @@ void MainComponent::timerCallback()
         else if (recording_)
         {
             if (! player->isPlaying() && ! player->countingIn())
-                stopRecording();   // 곡 끝에 닿았거나 밖에서 멈췄다
+                stopRecording();   // 곡 끝에 닿았거나 외부에서 정지했습니다.
             else if (timeline_.selectedTrack() == (int) recordTrack_)
                 pianoRoll_.setRecordingNotes (recorder_.notesSoFar (beat));
         }
@@ -4763,14 +4773,14 @@ void MainComponent::timerCallback()
 
     updateTransport();
     if (midi_ != nullptr && ticks_ % 60 == 0)
-        midi_->refreshDevices();   // 꽂은 장치를 연다
+        midi_->refreshDevices();   // 새로 연결한 장치를 엽니다.
 
     if (ticks_ % 15 == 0 && audio_ != nullptr)
         transport_.setCpu (audio_->cpuLoad());
 
     if (scanner_ != nullptr && ! scanner_->isRunning())
     {
-        // 플러그인이 표준 출력에 쓴 줄이 앞에 있을 수 있다: 마지막 JSON 줄을 읽는다
+        // 플러그인이 표준 출력에 기록한 줄이 앞에 있을 수 있으므로 마지막 JSON 줄을 읽습니다.
         const auto output = "\n" + scanner_->readAllProcessOutput();
         const auto result = juce::JSON::parse (output.fromLastOccurrenceOf ("\n{", true, false).trim());
         scanner_.reset();
@@ -4781,13 +4791,13 @@ void MainComponent::timerCallback()
             setStatus (juce::String::fromUTF8 ("플러그인을 찾지 못했습니다. 찾는 중에 멈춘 플러그인이 있을 수 있습니다."), true);
     }
 
-    // 파일이 바뀌면 다시 불러온다 (작곡 생성기가 JSON 을 다시 쓰는 흐름). 저장하지 않은 편집이 있으면 묻는다.
+    // 파일이 바뀌면 다시 불러옵니다. 생성 스크립트가 JSON을 다시 기록하는 흐름을 위한 동작이고 저장하지 않은 편집이 있으면 묻습니다.
     if (autoReload_ && ticks_ % 30 == 0 && project_.loaded() && ! askingAboutChange_)
     {
         const auto modified = project_.file().getLastModificationTime();
         if (modified != project_.modificationTime() && project_.file().existsAsFile())
         {
-            flushInstrumentWindows();   // 악기 창에서 바꾼 소리도 저장하지 않은 편집으로 센다
+            flushInstrumentWindows();   // 악기 창에서 변경한 소리도 저장하지 않은 편집으로 간주합니다.
             if (! project_.hasUnsavedEdits())
             {
                 setStatus (juce::String::fromUTF8 ("파일이 바뀌어 다시 불러옵니다"));
@@ -4798,7 +4808,7 @@ void MainComponent::timerCallback()
                 askingAboutChange_ = true;
                 juce::AlertWindow::showOkCancelBox (
                     juce::MessageBoxIconType::QuestionIcon, juce::String::fromUTF8 ("파일이 바뀌었습니다"),
-                    juce::String::fromUTF8 ("다른 프로그램이 이 파일을 다시 썼습니다. 다시 불러오면 저장하지 않은 편집이 사라집니다."),
+                    juce::String::fromUTF8 ("다른 프로그램이 이 파일을 다시 저장했습니다. 다시 불러오면 저장하지 않은 편집이 사라집니다."),
                     juce::String::fromUTF8 ("다시 불러오기"), juce::String::fromUTF8 ("편집 유지"), this,
                     juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<MainComponent> (this), modified] (int result)
                     {
@@ -4918,7 +4928,7 @@ std::unique_ptr<ExportDialog> MainComponent::makeExportDialog()
     dialog->onFinished = [safe = juce::Component::SafePointer<MainComponent> (this)] (const ExportResult& r)
     {
         if (safe != nullptr && r.ok)
-            safe->setStatus (juce::String::fromUTF8 ("내보냈습니다: ") + r.output.getFileName());
+            safe->setStatus (juce::String::fromUTF8 ("내보내기 완료: ") + r.output.getFileName());
     };
     return dialog;
 }
@@ -4946,7 +4956,7 @@ std::unique_ptr<NewSongDialog> MainComponent::makeNewSongDialog()
     mr::Diagnostics d;
     const auto folder = mr::defaultTemplateDirectory();
     auto templates = mr::listTemplates (folder, d);
-    // 기본 폴더: 지난번에 새 곡을 만든 곳, 아니면 지금 곡 폴더의 위 (곡마다 폴더를 두는 songs/), 아니면 문서 폴더
+    // 기본 폴더는 지난번에 새 곡을 생성한 폴더입니다. 없으면 곡마다 폴더를 두는 songs/처럼 현재 곡 폴더의 상위 폴더를 사용하고 그것도 없으면 문서 폴더를 사용합니다.
     auto directory = juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);
     if (project_.loaded())
         directory = project_.file().getParentDirectory().getParentDirectory();
@@ -4980,11 +4990,11 @@ bool MainComponent::createSong (const mr::SongTemplate& t, const juce::String& t
     }
     if (! openProject (file))
     {
-        error = juce::String::fromUTF8 ("만든 곡을 열지 못했습니다.");
+        error = juce::String::fromUTF8 ("생성한 곡을 열지 못했습니다.");
         return false;
     }
-    setStatus (juce::String::fromUTF8 ("새 곡을 만들었습니다 (") + juce::String::fromUTF8 (t.name.c_str())
-               + juce::String::fromUTF8 (" 템플릿). 피아노 롤의 빈 곳을 두 번 눌러 음표를 넣습니다."));
+    setStatus (juce::String::fromUTF8 ("새 곡 생성 완료 (") + juce::String::fromUTF8 (t.name.c_str())
+               + juce::String::fromUTF8 (" 템플릿). 피아노 롤의 빈 곳을 더블클릭하면 음표를 삽입합니다."));
     return true;
 }
 
@@ -5013,7 +5023,7 @@ bool MainComponent::importMidiAsSong (const juce::File& midi, const juce::File& 
         }
         if (! song.getParentDirectory().createDirectory() || ! song.replaceWithText (juce::String::fromUTF8 ((mr::writeJson (root) + "\n").c_str())))
         {
-            error = juce::String::fromUTF8 ("쓸 수 없습니다: ") + song.getFullPathName();
+            error = juce::String::fromUTF8 ("저장할 수 없습니다: ") + song.getFullPathName();
             return false;
         }
         if (! openProject (song))
@@ -5021,9 +5031,9 @@ bool MainComponent::importMidiAsSong (const juce::File& midi, const juce::File& 
             error = juce::String::fromUTF8 ("가져온 곡을 열지 못했습니다.");
             return false;
         }
-        setStatus (juce::String::fromUTF8 ("MIDI 를 가져왔습니다: 트랙 ") + juce::String (report.tracks) + juce::String::fromUTF8 ("개, 음표 ")
+        setStatus (juce::String::fromUTF8 ("MIDI 가져오기 완료: 트랙 ") + juce::String (report.tracks) + juce::String::fromUTF8 ("개, 음표 ")
                    + juce::String (report.notes) + juce::String::fromUTF8 ("개")
-                   + (report.warnings.empty() ? juce::String() : juce::String::fromUTF8 (" (박자 바꾸기는 첫 박자만 썼습니다)")));
+                   + (report.warnings.empty() ? juce::String() : juce::String::fromUTF8 (" (박자 변경은 첫 박자만 사용했습니다)")));
         return true;
     }
     catch (const std::exception& e)
@@ -5039,7 +5049,7 @@ bool MainComponent::importMidiTracks (const juce::File& midi, juce::String& erro
         return false;
     if (recording_)
     {
-        error = juce::String::fromUTF8 ("녹음하는 동안에는 트랙을 더하지 않습니다.");
+        error = juce::String::fromUTF8 ("녹음하는 동안에는 트랙을 추가하지 않습니다.");
         return false;
     }
     try
@@ -5051,7 +5061,7 @@ bool MainComponent::importMidiTracks (const juce::File& midi, juce::String& erro
         auto root = project_.documentRoot();
         const size_t first = project_.trackCount();
         for (const auto& t : *imported["tracks"].getArray())
-            root = mr::withTrackInserted (root, (size_t) root["tracks"].getArray()->size(), t);   // 맨 뒤에 (겹친 이름은 번호)
+            root = mr::withTrackInserted (root, (size_t) root["tracks"].getArray()->size(), t);   // 맨 뒤에 추가하고 겹친 이름에는 번호를 붙입니다.
         closeInstrumentWindows (true);
         juce::String editError;
         if (! project_.editRoot (root, juce::String::fromUTF8 ("MIDI 가져오기: ") + midi.getFileName(), editError))
@@ -5060,13 +5070,13 @@ bool MainComponent::importMidiTracks (const juce::File& midi, juce::String& erro
             return false;
         }
         timeline_.setSelectedTrack ((int) first);
-        // 가져온 템포가 지금 곡과 다르면 알린다 (음은 박 자리로 들어간다)
+        // 가져온 템포가 현재 곡과 다르면 알립니다. 음표는 박 위치에 삽입됩니다.
         const auto tempo = imported["tempo"];
         const double bpm = tempo.isArray() ? (double) tempo[0]["bpm"] : (double) tempo;
         const bool sameTempo = std::abs (project_.composition().tempo.front().bpm - bpm) < 0.01;
-        setStatus (juce::String::fromUTF8 ("MIDI 의 트랙 ") + juce::String (report.tracks) + juce::String::fromUTF8 ("개를 더했습니다 (음표 ")
+        setStatus (juce::String::fromUTF8 ("MIDI의 트랙 ") + juce::String (report.tracks) + juce::String::fromUTF8 ("개를 추가했습니다 (음표 ")
                    + juce::String (report.notes) + juce::String::fromUTF8 ("개)")
-                   + (sameTempo ? juce::String() : juce::String::fromUTF8 (". 음은 박 자리로 들어가고 템포는 이 곡의 것을 씁니다 (MIDI ") + juce::String (bpm, 1) + " BPM)"));
+                   + (sameTempo ? juce::String() : juce::String::fromUTF8 (". 음표는 박 위치에 삽입되고 템포는 이 곡의 템포를 사용합니다 (MIDI ") + juce::String (bpm, 1) + " BPM)"));
         return true;
     }
     catch (const std::exception& e)
@@ -5102,7 +5112,7 @@ void MainComponent::showImportMidiDialog()
                                                                               return;
                                                                           song = song.withFileExtension ("json");
                                                                           if (song.existsAsFile())
-                                                                              song.deleteFile();   // 덮어쓰기는 대화상자에서 물었다
+                                                                              song.deleteFile();   // 덮어쓰기는 대화상자에서 이미 물었습니다.
                                                                           juce::String error;
                                                                           if (! safe->importMidiAsSong (midi, song, error))
                                                                               safe->setStatus (error.replaceCharacter ('\n', ' '), true);
@@ -5211,11 +5221,11 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (loaded);
             break;
         case newFile:
-            info.setInfo (juce::String::fromUTF8 ("새 곡..."), juce::String::fromUTF8 ("템플릿에서 새 곡을 만듭니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("새 곡..."), juce::String::fromUTF8 ("템플릿에서 새 곡을 생성합니다"), file, 0);
             info.addDefaultKeypress ('n', juce::ModifierKeys::commandModifier);
             break;
         case exportFile:
-            info.setInfo (juce::String::fromUTF8 ("내보내기..."), juce::String::fromUTF8 ("곡을 WAV, FLAC, Ogg Vorbis, MP3 로 내보냅니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("내보내기..."), juce::String::fromUTF8 ("곡을 WAV, FLAC, Ogg Vorbis, MP3로 내보냅니다"), file, 0);
             info.addDefaultKeypress ('e', juce::ModifierKeys::commandModifier);
             info.setActive (loaded);
             break;
@@ -5232,44 +5242,44 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (undo.canRedo());
             break;
         case cutNotes:
-            info.setInfo (juce::String::fromUTF8 (ranged ? "구간 잘라내기" : "잘라내기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 (ranged ? "범위 잘라내기" : "잘라내기"), {}, edit, 0);
             info.addDefaultKeypress ('x', juce::ModifierKeys::commandModifier);
             info.setActive (selected || ranged);
             break;
         case copyNotes:
-            info.setInfo (juce::String::fromUTF8 (ranged ? "구간 복사" : "복사"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 (ranged ? "범위 복사" : "복사"), {}, edit, 0);
             info.addDefaultKeypress ('c', juce::ModifierKeys::commandModifier);
             info.setActive (selected || ranged);
             break;
         case pasteNotes:
-            info.setInfo (juce::String::fromUTF8 (clipboard_ == Clipboard::range ? (ranged ? "구간 붙이기 (고른 구간에)" : "구간 붙이기 (재생 위치에)")
-                                                                                 : "재생 위치에 붙이기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 (clipboard_ == Clipboard::range ? (ranged ? "범위 붙여넣기 (선택한 범위에)" : "범위 붙여넣기 (재생 위치에)")
+                                                                                 : "재생 위치에 붙여넣기"), {}, edit, 0);
             info.addDefaultKeypress ('v', juce::ModifierKeys::commandModifier);
             info.setActive (clipboard_ == Clipboard::range ? rangeClip_.has_value() : pianoRoll_.canPaste());
             break;
         case duplicateNotes:
-            info.setInfo (juce::String::fromUTF8 (clipped ? "클립을 바로 뒤에 복제" : ranged ? "구간을 바로 뒤에 복제" : "바로 뒤에 복제"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 (clipped ? "클립을 바로 뒤에 복제" : ranged ? "범위를 바로 뒤에 복제" : "바로 뒤에 복제"), {}, edit, 0);
             info.addDefaultKeypress ('d', juce::ModifierKeys::commandModifier);
             info.setActive (selected || ranged || clipped);
             break;
         case deleteNotes:
-            info.setInfo (juce::String::fromUTF8 (clipped ? "클립 지우기" : ranged ? "구간 내용 지우기" : stepInput_ && ! selected ? "스텝 입력: 마지막 칸 지우기" : "지우기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 (clipped ? "클립 삭제" : ranged ? "범위 내용 삭제" : stepInput_ && ! selected ? "스텝 입력: 마지막 칸 삭제" : "삭제"), {}, edit, 0);
             info.addDefaultKeypress (juce::KeyPress::backspaceKey, juce::ModifierKeys::noModifiers);
             info.addDefaultKeypress (juce::KeyPress::deleteKey, juce::ModifierKeys::noModifiers);
             info.setActive (selected || ranged || clipped || (stepInput_ && ! steps_.empty()));
             break;
         case selectAllNotes:
-            info.setInfo (juce::String::fromUTF8 ("모두 고르기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("모두 선택"), {}, edit, 0);
             info.addDefaultKeypress ('a', juce::ModifierKeys::commandModifier);
             info.setActive (loaded);
             break;
         case deselectNotes:
-            info.setInfo (juce::String::fromUTF8 ("고르기 풀기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("선택 해제"), {}, edit, 0);
             info.addDefaultKeypress (juce::KeyPress::escapeKey, juce::ModifierKeys::noModifiers);
             info.setActive (selected || ranged);
             break;
         case quantizeNotes:
-            info.setInfo (juce::String::fromUTF8 ("격자에 맞추기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("퀀타이즈"), {}, edit, 0);
             info.addDefaultKeypress ('q', juce::ModifierKeys::noModifiers);
             info.setActive (loaded);
             break;
@@ -5295,7 +5305,7 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             break;
         case stepInputCommand:
             info.setInfo (juce::String::fromUTF8 ("스텝 입력"),
-                          juce::String::fromUTF8 ("멈춘 동안 자판과 MIDI 건반으로 친 음을 재생 위치에 격자 길이로 넣고 한 칸 나아갑니다"), edit, 0);
+                          juce::String::fromUTF8 ("정지한 동안 컴퓨터 키보드와 MIDI 건반으로 친 음을 재생 위치에 격자 길이로 삽입하고 한 칸 나아갑니다"), edit, 0);
             info.addDefaultKeypress ('e', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             info.setTicked (stepInput_);
             info.setActive (loaded && ! recording_);
@@ -5305,7 +5315,7 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (loaded);
             break;
         case openFile:
-            info.setInfo (juce::String::fromUTF8 ("열기..."), juce::String::fromUTF8 ("프로젝트 파일을 엽니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("열기..."), juce::String::fromUTF8 ("곡 파일을 엽니다"), file, 0);
             info.addDefaultKeypress ('o', juce::ModifierKeys::commandModifier);
             break;
         case reloadFile:
@@ -5323,24 +5333,24 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (audio_ != nullptr && audio_->player() != nullptr);
             break;
         case playSelection:
-            info.setInfo (juce::String::fromUTF8 ("고른 음표 구간 재생"),
-                          juce::String::fromUTF8 ("고른 음표의 첫 시작부터 마지막 끝까지 모든 트랙으로 재생하고 처음 자리로 돌아옵니다"), play, 0);
+            info.setInfo (juce::String::fromUTF8 ("선택한 음표 범위 재생"),
+                          juce::String::fromUTF8 ("선택한 음표의 첫 시작부터 마지막 끝까지 모든 트랙으로 재생하고 처음 위치로 돌아옵니다"), play, 0);
             info.addDefaultKeypress (juce::KeyPress::spaceKey, juce::ModifierKeys::shiftModifier);
             info.setActive (audio_ != nullptr && audio_->player() != nullptr && pianoRoll_.hasSelection());
             break;
         case toggleTyping:
-            info.setInfo (juce::String::fromUTF8 ("자판으로 연주"),
-                          juce::String::fromUTF8 ("Z 줄과 Q 줄이 흰건반, 그 위 줄이 검은건반입니다. 켜 있으면 Q 와 X 는 단축키 대신 음을 냅니다"), play, 0);
+            info.setInfo (juce::String::fromUTF8 ("컴퓨터 키보드로 연주"),
+                          juce::String::fromUTF8 ("Z 줄과 Q 줄이 흰건반이고 그 위 줄이 검은건반입니다. 켜져 있으면 Q와 X는 단축키 대신 음을 냅니다"), play, 0);
             info.addDefaultKeypress ('k', juce::ModifierKeys::commandModifier);
             info.setTicked (typing_.isEnabled());
             break;
         case typingOctaveDown:
-            info.setInfo (juce::String::fromUTF8 ("자판 연주 한 옥타브 아래"), {}, play, 0);
+            info.setInfo (juce::String::fromUTF8 ("컴퓨터 키보드 연주 한 옥타브 아래"), {}, play, 0);
             info.addDefaultKeypress (juce::KeyPress::downKey, juce::ModifierKeys::altModifier);
             info.setActive (typing_.isEnabled() && ! typing_.hasRows() && typing_.base() > TypingKeyboard::lowestBase);
             break;
         case typingOctaveUp:
-            info.setInfo (juce::String::fromUTF8 ("자판 연주 한 옥타브 위"), {}, play, 0);
+            info.setInfo (juce::String::fromUTF8 ("컴퓨터 키보드 연주 한 옥타브 위"), {}, play, 0);
             info.addDefaultKeypress (juce::KeyPress::upKey, juce::ModifierKeys::altModifier);
             info.setActive (typing_.isEnabled() && ! typing_.hasRows() && typing_.base() < TypingKeyboard::highestBase);
             break;
@@ -5362,36 +5372,36 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.addDefaultKeypress ('0', juce::ModifierKeys::commandModifier);
             break;
         case toggleMixer:
-            info.setInfo (juce::String::fromUTF8 ("믹서"), juce::String::fromUTF8 ("아래 칸을 피아노 롤과 믹서로 바꿉니다"), view, 0);
+            info.setInfo (juce::String::fromUTF8 ("믹서"), juce::String::fromUTF8 ("아래 패널을 피아노 롤과 믹서로 전환합니다"), view, 0);
             info.addDefaultKeypress ('x', juce::ModifierKeys::noModifiers);
             info.setTicked (mixerShown_);
             break;
         case toggleScore:
-            info.setInfo (juce::String::fromUTF8 ("악보"), juce::String::fromUTF8 ("아래 칸을 피아노 롤과 고른 트랙의 악보로 바꿉니다"), view, 0);
+            info.setInfo (juce::String::fromUTF8 ("악보"), juce::String::fromUTF8 ("아래 패널을 피아노 롤과 선택한 트랙의 악보로 전환합니다"), view, 0);
             info.addDefaultKeypress ('s', juce::ModifierKeys::altModifier);
             info.setTicked (scoreShown_);
             info.setActive (loaded);
             break;
         case exportMusicXmlCommand:
-            info.setInfo (juce::String::fromUTF8 ("MusicXML 내보내기..."), juce::String::fromUTF8 ("악보 프로그램이 읽는 MusicXML 로 곡의 악보를 씁니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("MusicXML 내보내기..."), juce::String::fromUTF8 ("악보 프로그램이 읽는 MusicXML로 곡의 악보를 저장합니다"), file, 0);
             info.setActive (loaded);
             break;
         case exportScorePdfCommand:
-            info.setInfo (juce::String::fromUTF8 ("악보 PDF 내보내기 (고른 트랙)..."), juce::String::fromUTF8 ("고른 트랙의 악보를 A4 쪽으로 나눠 PDF 로 씁니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("악보 PDF 내보내기 (선택한 트랙)..."), juce::String::fromUTF8 ("선택한 트랙의 악보를 A4 쪽으로 나눠 PDF로 저장합니다"), file, 0);
             info.setActive (loaded && timeline_.selectedTrack() >= 0);
             break;
         case exportScorePdfAllCommand:
             info.setInfo (juce::String::fromUTF8 ("악보 PDF 내보내기 (모든 트랙)..."),
-                          juce::String::fromUTF8 ("음표가 있는 트랙마다 새 쪽에서 시작하는 파트보를 PDF 하나로 씁니다"), file, 0);
+                          juce::String::fromUTF8 ("음표가 있는 트랙마다 새 쪽에서 시작하는 파트보를 PDF 하나로 저장합니다"), file, 0);
             info.setActive (loaded);
             break;
         case printScoreCommand:
-            info.setInfo (juce::String::fromUTF8 ("악보 인쇄..."), juce::String::fromUTF8 ("고른 트랙의 악보를 인쇄합니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("악보 인쇄..."), juce::String::fromUTF8 ("선택한 트랙의 악보를 인쇄합니다"), file, 0);
             info.addDefaultKeypress ('p', juce::ModifierKeys::commandModifier);
             info.setActive (loaded && timeline_.selectedTrack() >= 0);
             break;
         case instrumentWindow:
-            info.setInfo (juce::String::fromUTF8 ("악기 창"), juce::String::fromUTF8 ("고른 트랙의 플러그인 악기 화면을 엽니다"),
+            info.setInfo (juce::String::fromUTF8 ("악기 창"), juce::String::fromUTF8 ("선택한 트랙의 플러그인 악기 창을 엽니다"),
                           juce::String::fromUTF8 ("트랙"), 0);
             info.addDefaultKeypress ('i', juce::ModifierKeys::commandModifier);
             info.setActive (loaded);
@@ -5400,7 +5410,7 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setInfo (juce::String::fromUTF8 ("플러그인 찾기 (VST3, AU)"), {}, juce::String::fromUTF8 ("트랙"), 0);
             info.setActive (scanner_ == nullptr);
             break;
-        case selectPrevTrack:   // 고른 음표가 있으면 반음 올린다
+        case selectPrevTrack:   // 선택한 음표가 있으면 반음 올립니다.
             info.setInfo (juce::String::fromUTF8 (selected ? "반음 위로" : "위 트랙"), {}, selected ? edit : view, 0);
             info.addDefaultKeypress (juce::KeyPress::upKey, juce::ModifierKeys::noModifiers);
             break;
@@ -5414,14 +5424,14 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             break;
         case renderAheadCommand:
             info.setInfo (juce::String::fromUTF8 ("재생 버퍼"),
-                          juce::String::fromUTF8 ("재생하는 동안 소리를 0.2초 앞서 만들어 두어, 플러그인 악기가 많거나 메모리가 모자라도 끊기지 않게 합니다. "
-                                                  "편집과 연주가 그만큼 늦게 들립니다. 녹음과 입력 모니터링 동안은 쓰지 않습니다"),
+                          juce::String::fromUTF8 ("재생하는 동안 소리를 0.2초 앞서 렌더링해 두므로 플러그인 악기가 많거나 메모리가 모자라도 끊기지 않습니다. "
+                                                  "편집과 연주는 그만큼 늦게 들립니다. 녹음과 입력 모니터링 동안은 사용하지 않습니다"),
                           juce::String::fromUTF8 ("설정"), 0);
             info.setTicked (renderAhead_);
             break;
         case recordToggle:
             info.setInfo (juce::String::fromUTF8 (recording_ ? "녹음 끝내기" : "녹음"),
-                          juce::String::fromUTF8 ("고른 트랙에 MIDI 입력과 자판 연주를 녹음합니다. 멈춰 있으면 카운트인 뒤 시작합니다"), play, 0);
+                          juce::String::fromUTF8 ("선택한 트랙에 MIDI 입력과 컴퓨터 키보드 연주를 녹음합니다. 정지해 있으면 카운트인 뒤 시작합니다"), play, 0);
             info.addDefaultKeypress ('r', juce::ModifierKeys::altModifier);
             info.setActive (audio_ != nullptr && audio_->player() != nullptr && loaded);
             info.setTicked (recording_);
@@ -5433,16 +5443,16 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setTicked (looping_);
             break;
         case metronomeToggle:
-            info.setInfo (juce::String::fromUTF8 ("메트로놈"), juce::String::fromUTF8 ("재생 중 박마다 소리를 냅니다 (내보내기에는 없습니다)"), play, 0);
+            info.setInfo (juce::String::fromUTF8 ("메트로놈"), juce::String::fromUTF8 ("재생 중 박마다 소리를 냅니다 (내보내기에는 포함되지 않습니다)"), play, 0);
             info.addDefaultKeypress ('m', juce::ModifierKeys::altModifier);
             info.setTicked (metronome_);
             break;
         case loopFromSelection:
-            info.setInfo (juce::String::fromUTF8 ("고른 음표 구간을 반복 구간으로"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("선택한 음표 범위를 반복 구간으로"), {}, edit, 0);
             info.setActive (selected);
             break;
         case clearLoop:
-            info.setInfo (juce::String::fromUTF8 ("반복 구간 지우기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("반복 구간 삭제"), {}, edit, 0);
             info.setActive (loaded && project_.loopRange().has_value());
             break;
         case playSeam:
@@ -5450,7 +5460,7 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (audio_ != nullptr && audio_->player() != nullptr && project_.loopRange().has_value());
             break;
         case addMarkerCommand:
-            info.setInfo (juce::String::fromUTF8 ("마커 더하기 (재생 위치의 마디)"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("마커 추가 (재생 위치의 마디)"), {}, edit, 0);
             info.addDefaultKeypress ('m', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             info.setActive (loaded);
             break;
@@ -5465,52 +5475,52 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (loaded && ! project_.markers().empty());
             break;
         case insertTimeCommand:
-            info.setInfo (juce::String::fromUTF8 ("고른 구간 길이만큼 시간 넣기"), juce::String::fromUTF8 ("구간 처음에 빈 시간을 넣고 뒤를 모두 밉니다"), edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("선택한 범위 길이만큼 시간 삽입"), juce::String::fromUTF8 ("범위 처음에 빈 시간을 삽입하고 뒤를 모두 밉니다"), edit, 0);
             info.setActive (ranged && ! recording_);
             break;
         case deleteTimeCommand:
-            info.setInfo (juce::String::fromUTF8 ("고른 구간의 시간 지우기"), juce::String::fromUTF8 ("모든 트랙에서 그 시간을 지우고 뒤를 당깁니다"), edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("선택한 범위의 시간 삭제"), juce::String::fromUTF8 ("모든 트랙에서 그 시간을 삭제하고 뒤를 당깁니다"), edit, 0);
             info.setActive (ranged && ! recording_);
             break;
         case importAudioCommand:
-            info.setInfo (juce::String::fromUTF8 ("오디오 가져오기..."), juce::String::fromUTF8 ("오디오 파일을 재생 위치의 마디에 클립으로 넣습니다 (트랙 보기에 끌어 놓아도 됩니다)"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("오디오 가져오기..."), juce::String::fromUTF8 ("오디오 파일을 재생 위치의 마디에 클립으로 삽입합니다. 트랙 보기에 끌어 놓아도 됩니다"), file, 0);
             info.addDefaultKeypress ('a', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             info.setActive (loaded && ! recording_);
             break;
         case attachVideoCommand:
-            info.setInfo (juce::String::fromUTF8 ("영상 붙이기..."),
-                          juce::String::fromUTF8 ("영상을 곡에 붙여 트랙 보기 위의 영상 레인과 영상 창으로 보며 씁니다 (창에 끌어 놓아도 됩니다)"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("영상 연결..."),
+                          juce::String::fromUTF8 ("영상을 곡에 연결해 트랙 보기 위의 영상 레인과 영상 창으로 보며 작곡합니다. 창에 끌어 놓아도 됩니다"), file, 0);
             info.setActive (loaded && ! recording_ && mr::media::videoSupported());
             break;
         case videoWindowCommand:
-            info.setInfo (juce::String::fromUTF8 ("영상 창"), juce::String::fromUTF8 ("재생 위치의 영상 프레임을 따로 띄운 창에 보입니다"), view, 0);
+            info.setInfo (juce::String::fromUTF8 ("영상 창"), juce::String::fromUTF8 ("재생 위치의 영상 프레임을 별도 창에 표시합니다"), view, 0);
             info.addDefaultKeypress ('v', juce::ModifierKeys::altModifier);
             info.setTicked (videoWindowShown());
             info.setActive (loaded && videoInfo_.has_value());
             break;
         case splitClipCommand:
-            info.setInfo (juce::String::fromUTF8 ("클립을 재생 위치에서 나누기"), {}, edit, 0);
+            info.setInfo (juce::String::fromUTF8 ("클립을 재생 위치에서 분할"), {}, edit, 0);
             info.addDefaultKeypress ('t', juce::ModifierKeys::commandModifier);
             info.setActive (loaded && arrangement_.selectedClip().has_value());
             break;
         case zeroCrossingCommand:
             info.setInfo (juce::String::fromUTF8 ("클립을 영점에서 자르기"),
-                          juce::String::fromUTF8 ("클립을 나누고 양 끝을 끌어 자르는 자리를 10 ms 안의 가까운 영점 교차로 옮깁니다"), edit, 0);
+                          juce::String::fromUTF8 ("클립을 분할하거나 양 끝을 드래그해 자르는 위치를 10 ms 안의 가까운 영점 교차로 이동합니다"), edit, 0);
             info.setTicked (arrangement_.zeroCrossingCuts);
             break;
         case clipGainCommand:
             info.setInfo (juce::String::fromUTF8 ("클립 게인 곡선 편집"),
-                          juce::String::fromUTF8 ("오디오 클립의 몸통을 눌러 게인 곡선의 점을 더하고 끕니다 (⌥ 누르기는 지운다)"), view, 0);
+                          juce::String::fromUTF8 ("오디오 클립의 몸통을 클릭해 게인 곡선의 포인트를 추가하고 드래그합니다. ⌥를 누른 채 클릭하면 삭제합니다"), view, 0);
             info.addDefaultKeypress ('g', juce::ModifierKeys::altModifier);
             info.setTicked (arrangement_.gainCurveEditing());
             info.setActive (loaded);
             break;
         case importMidiCommand:
-            info.setInfo (juce::String::fromUTF8 ("MIDI 가져오기..."), juce::String::fromUTF8 ("표준 MIDI 파일을 새 곡으로 가져옵니다. 열린 곡에 더하려면 트랙 보기에 끌어 놓습니다"), file, 0);
+            info.setInfo (juce::String::fromUTF8 ("MIDI 가져오기..."), juce::String::fromUTF8 ("표준 MIDI 파일을 새 곡으로 가져옵니다. 열린 곡에 추가하려면 트랙 보기에 끌어 놓습니다"), file, 0);
             info.addDefaultKeypress ('i', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             break;
         case newTrack:
-            info.setInfo (juce::String::fromUTF8 ("새 트랙..."), juce::String::fromUTF8 ("악기를 골라 고른 트랙 아래에 트랙을 더합니다"), trackMenu, 0);
+            info.setInfo (juce::String::fromUTF8 ("새 트랙..."), juce::String::fromUTF8 ("악기를 선택해 선택한 트랙 아래에 트랙을 추가합니다"), trackMenu, 0);
             info.addDefaultKeypress ('t', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             info.setActive (loaded && ! recording_);
             break;
@@ -5520,28 +5530,28 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
             info.setActive (loaded && ! recording_ && timeline_.selectedTrack() >= 0);
             break;
         case deleteTrackCommand:
-            info.setInfo (juce::String::fromUTF8 ("트랙 지우기"), {}, trackMenu, 0);
+            info.setInfo (juce::String::fromUTF8 ("트랙 삭제"), {}, trackMenu, 0);
             info.addDefaultKeypress (juce::KeyPress::backspaceKey, juce::ModifierKeys::commandModifier);
             info.setActive (loaded && ! recording_ && project_.trackCount() > 1);
             break;
         case renameTrackCommand:
-            info.setInfo (juce::String::fromUTF8 ("트랙 이름 바꾸기"), {}, trackMenu, 0);
+            info.setInfo (juce::String::fromUTF8 ("트랙 이름 변경"), {}, trackMenu, 0);
             info.setActive (loaded && ! recording_ && timeline_.selectedTrack() >= 0);
             break;
         case midiLearnCommand:
-            info.setInfo (juce::String::fromUTF8 ("MIDI 배우기"), juce::String::fromUTF8 ("하드웨어 컨트롤러를 믹서와 효과 매개변수에 묶습니다"), view, 0);
+            info.setInfo (juce::String::fromUTF8 ("MIDI 배우기"), juce::String::fromUTF8 ("하드웨어 컨트롤러를 믹서와 효과 파라미터에 연결합니다"), view, 0);
             info.addDefaultKeypress ('l', juce::ModifierKeys::commandModifier | juce::ModifierKeys::shiftModifier);
             info.setTicked (mixer_.learnMode());
             info.setActive (loaded);
             break;
         case samplerCommand:
-            info.setInfo (juce::String::fromUTF8 ("오디오로 악기 만들기..."),
-                          juce::String::fromUTF8 ("오디오 파일 하나를 건반에 펼친 악기로 만들어 새 트랙에 둡니다 (높이를 재서 맞춘다)"), trackMenu, 0);
+            info.setInfo (juce::String::fromUTF8 ("오디오로 악기 생성..."),
+                          juce::String::fromUTF8 ("오디오 파일 하나를 건반에 펼친 악기로 생성해 새 트랙에 둡니다. 음높이를 측정해 맞춥니다"), trackMenu, 0);
             info.setActive (loaded && ! recording_);
             break;
         case automationWriteCommand:
-            info.setInfo (juce::String::fromUTF8 ("곡선 쓰기"),
-                          juce::String::fromUTF8 ("재생하며 믹서의 페이더와 밸런스를 움직이면 곡선으로 적습니다"), view, 0);
+            info.setInfo (juce::String::fromUTF8 ("오토메이션 기록"),
+                          juce::String::fromUTF8 ("재생하며 믹서의 페이더와 밸런스를 움직이면 오토메이션으로 기록합니다"), view, 0);
             info.addDefaultKeypress ('a', juce::ModifierKeys::altModifier);
             info.setTicked (automationWrite_);
             info.setActive (loaded);
@@ -5550,15 +5560,15 @@ void MainComponent::getCommandInfo (juce::CommandID id, juce::ApplicationCommand
         {
             const int t = timeline_.selectedTrack();
             info.setInfo (juce::String::fromUTF8 ("입력 모니터링"),
-                          juce::String::fromUTF8 ("고른 오디오 트랙이 입력 소리를 그 트랙의 효과, 페이더, 센드로 냅니다"), trackMenu, 0);
+                          juce::String::fromUTF8 ("선택한 오디오 트랙이 입력 소리를 그 트랙의 효과, 페이더, 센드로 냅니다"), trackMenu, 0);
             info.addDefaultKeypress ('i', juce::ModifierKeys::altModifier);
             info.setTicked (t >= 0 && inputMonitorTrack() == t);
             info.setActive (loaded && t >= 0 && (size_t) t < project_.trackCount() && project_.composition().tracks[(size_t) t].instrument == "audio");
             break;
         }
         case bounceTrackCommand:
-            info.setInfo (juce::String::fromUTF8 ("트랙을 오디오로 굳히기"),
-                          juce::String::fromUTF8 ("고른 트랙의 악기와 효과 소리를 오디오 파일로 렌더링해 바로 아래 오디오 트랙에 넣고 원래 트랙을 뮤트합니다"),
+            info.setInfo (juce::String::fromUTF8 ("트랙 바운스"),
+                          juce::String::fromUTF8 ("선택한 트랙의 악기와 효과 소리를 오디오 파일로 렌더링해 바로 아래 오디오 트랙에 삽입하고 원래 트랙을 뮤트합니다"),
                           trackMenu, 0);
             info.addDefaultKeypress ('b', juce::ModifierKeys::commandModifier | juce::ModifierKeys::altModifier);
             info.setActive (loaded && ! recording_ && timeline_.selectedTrack() >= 0 && bounceJob_ == nullptr);
@@ -5712,8 +5722,8 @@ bool MainComponent::perform (const InvocationInfo& info)
             typing_.releaseAll();
             typing_.setBase (typing_.base() + (info.commandID == typingOctaveUp ? 12 : -12));
             showTypingState();
-            setStatus (juce::String::fromUTF8 ("자판 연주: Z 는 ") + juce::MidiMessage::getMidiNoteName (typing_.base(), true, true, 4)
-                       + juce::String::fromUTF8 (", Q 는 ") + juce::MidiMessage::getMidiNoteName (typing_.base() + 12, true, true, 4));
+            setStatus (juce::String::fromUTF8 ("컴퓨터 키보드 연주: Z는 ") + juce::MidiMessage::getMidiNoteName (typing_.base(), true, true, 4)
+                       + juce::String::fromUTF8 (", Q는 ") + juce::MidiMessage::getMidiNoteName (typing_.base() + 12, true, true, 4));
             return true;
         case instrumentWindow:
             if (timeline_.selectedTrack() >= 0)
@@ -5734,7 +5744,7 @@ bool MainComponent::perform (const InvocationInfo& info)
             saveSettings();
             applyRenderAhead();
             menuItemsChanged();
-            setStatus (juce::String::fromUTF8 (renderAhead_ ? "재생 버퍼를 켰습니다 (소리를 0.2초 앞서 만듭니다)." : "재생 버퍼를 껐습니다 (오디오 콜백에서 바로 만듭니다)."));
+            setStatus (juce::String::fromUTF8 (renderAhead_ ? "재생 버퍼를 켰습니다 (소리를 0.2초 앞서 렌더링합니다)." : "재생 버퍼를 껐습니다 (오디오 콜백에서 바로 렌더링합니다)."));
             return true;
         case recordToggle:
             if (recording_)
@@ -5809,7 +5819,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addCommandItem (&commands_, openFile);
             juce::PopupMenu recentMenu;
             recent_.createPopupMenuItems (recentMenu, recentBase, true, true);
-            m.addSubMenu (juce::String::fromUTF8 ("최근 프로젝트"), recentMenu, recent_.getNumFiles() > 0);
+            m.addSubMenu (juce::String::fromUTF8 ("최근 곡"), recentMenu, recent_.getNumFiles() > 0);
             m.addSeparator();
             m.addCommandItem (&commands_, saveFile);
             m.addCommandItem (&commands_, saveFileAs);
@@ -5865,11 +5875,11 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             {
                 const bool canInsert = project_.loaded() && timeline_.selectedTrack() >= 0;
                 const double at = pianoRoll_.grid() > 0.0 ? std::floor (timeline_.playheadBeat() / pianoRoll_.grid() + 1.0e-9) * pianoRoll_.grid() : 0.0;
-                m.addItem (juce::String::fromUTF8 ("코드 넣기 (재생 위치)..."), canInsert, false, [this, at]
+                m.addItem (juce::String::fromUTF8 ("화음 삽입 (재생 위치)..."), canInsert, false, [this, at]
                 {
                     pianoRoll_.showHarmonyPicker (HarmonyPicker::Mode::insertChord, std::nullopt, at, juce::Desktop::getMousePosition());
                 });
-                m.addItem (juce::String::fromUTF8 ("스케일 넣기 (재생 위치)..."), canInsert, false, [this, at]
+                m.addItem (juce::String::fromUTF8 ("스케일 삽입 (재생 위치)..."), canInsert, false, [this, at]
                 {
                     pianoRoll_.showHarmonyPicker (HarmonyPicker::Mode::insertScale, std::nullopt, at, juce::Desktop::getMousePosition());
                 });
@@ -5885,12 +5895,12 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 juce::PopupMenu bars;
                 const auto& meters = project_.meters();
                 const double at = meters.floorToBar (timeline_.playheadBeat() + 1.0e-9);
-                const double barBeats = meters.barBeatsAt (at > 0.0 ? at - 1.0e-6 : 0.0);   // 넣는 자리 앞의 박자
+                const double barBeats = meters.barBeatsAt (at > 0.0 ? at - 1.0e-6 : 0.0);   // 삽입 위치 앞의 박자입니다.
                 for (const int n : { 1, 2, 4, 8, 16 })
                     bars.addItem (juce::String (n) + juce::String::fromUTF8 ("마디"), project_.loaded() && ! recording_, false,
                                   [this, n, at, barBeats] { insertTime (at, n * barBeats); });
-                m.addSubMenu (juce::String::fromUTF8 ("재생 위치의 마디에 빈 마디 넣기"), bars, project_.loaded());
-                // 박자 바꾸기: 재생 위치의 마디부터
+                m.addSubMenu (juce::String::fromUTF8 ("재생 위치의 마디에 빈 마디 삽입"), bars, project_.loaded());
+                // 박자 변경은 재생 위치의 마디부터 적용합니다.
                 juce::PopupMenu meter;
                 const auto& seg = meters.segmentAt (at);
                 for (const auto& [num, den] : std::vector<std::pair<int, int>> { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 6, 4 }, { 7, 4 },
@@ -5900,7 +5910,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 const bool changeHere = std::any_of (project_.composition().meterChanges.begin(), project_.composition().meterChanges.end(),
                                                      [at] (const mr::MeterChange& c) { return std::abs (c.beat - at) < 1.0e-6; });
                 meter.addSeparator();
-                meter.addItem (juce::String::fromUTF8 ("이 마디의 박자 바꾸기 지우기"), changeHere, false, [this, at] { setMeterAt (at, std::nullopt); });
+                meter.addItem (juce::String::fromUTF8 ("이 마디의 박자 변경 삭제"), changeHere, false, [this, at] { setMeterAt (at, std::nullopt); });
                 m.addSubMenu (juce::String::fromUTF8 ("재생 위치의 마디부터 박자 (") + describeBeats (at, meters) + ")", meter, project_.loaded());
             }
             m.addSeparator();
@@ -5920,7 +5930,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
             m.addSeparator();
             m.addCommandItem (&commands_, instrumentWindow);
             const int selected = timeline_.selectedTrack();
-            m.addItem (juce::String::fromUTF8 ("악기 바꾸기..."), project_.loaded() && selected >= 0,
+            m.addItem (juce::String::fromUTF8 ("악기 변경..."), project_.loaded() && selected >= 0,
                        false, [this, selected] { showInstrumentMenu ((size_t) selected); });
             m.addSeparator();
             m.addCommandItem (&commands_, scanPluginsCommand);
@@ -5940,7 +5950,7 @@ juce::PopupMenu MainComponent::getMenuForIndex (int index, const juce::String&)
                 countIn.addItem (juce::String::fromUTF8 (countIns[i]), true, countInBars_ == i, [this, i] { setCountInBars (i); });
             m.addSubMenu (juce::String::fromUTF8 ("카운트인: ") + juce::String::fromUTF8 (countIns[countInBars_]), countIn);
             m.addItem (juce::String::fromUTF8 ("반복 구간 안에서만 녹음 (펀치)"), true, punch_, [this] { setPunch (! punch_); });
-            m.addItem (juce::String::fromUTF8 ("녹음할 때 격자에 맞추기"), true, recordQuantize_, [this] { setRecordQuantize (! recordQuantize_); });
+            m.addItem (juce::String::fromUTF8 ("녹음할 때 퀀타이즈"), true, recordQuantize_, [this] { setRecordQuantize (! recordQuantize_); });
             m.addSeparator();
             m.addCommandItem (&commands_, metronomeToggle);
             juce::PopupMenu gain;

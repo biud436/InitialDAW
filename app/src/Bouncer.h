@@ -1,4 +1,9 @@
-// 트랙을 오디오로 굳히기: 엔진의 BounceRender 를 뒤 스레드에서 돌리고, 끝나면 곡에 오디오 트랙을 넣는 편집을 만든다.
+/**
+ * 트랙을 오디오로 바운스합니다.
+ *
+ * 엔진의 BounceRender를 백그라운드 스레드에서 실행합니다.
+ * 바운스가 끝나면 곡에 오디오 트랙을 추가하는 편집을 생성합니다.
+ */
 #pragma once
 
 #include "composition/Composition.h"
@@ -21,14 +26,30 @@ struct BounceOutcome
     mr::BounceResult result;
 };
 
-// 굳힌 파일을 쓸 자리: 곡 폴더의 audio/<트랙> bounce N.wav
+/**
+ * 바운스한 파일을 저장할 경로를 반환합니다.
+ *
+ * 경로는 곡 폴더의 audio/<트랙> bounce N.wav입니다.
+ */
 juce::File nextBounceFile (const juce::File& songFile, const std::string& trackName);
 
-// 곡 JSON 에 굳힌 오디오 트랙을 넣는다: 원래 트랙 바로 뒤에 "<이름> 오디오" (색, 믹서, 센드를 옮기고 효과와 음표는 뺀다),
-// 원래 트랙은 뮤트. 원래 트랙을 이름으로 찾는다 (없으면 void)
+/**
+ * 곡 JSON에 바운스한 오디오 트랙을 추가합니다.
+ *
+ * 새 트랙의 이름은 "<이름> 오디오"이고 원래 트랙 바로 뒤에 위치합니다.
+ * 새 트랙은 원래 트랙의 색, 믹서, 센드를 복사하고 효과와 음표는 복사하지 않습니다.
+ * 원래 트랙은 뮤트합니다.
+ * 원래 트랙은 이름으로 찾고 찾지 못하면 void를 반환합니다.
+ */
 juce::var withBounce (const juce::var& root, const std::string& trackName, const mr::BounceResult& result, const juce::File& songFolder);
 
-// 플러그인 악기가 있으면 악기 만들기를 start() 안(메시지 스레드)에서 한다. 끝나면 onDone 을 메시지 스레드에서 부른다
+/**
+ * 트랙 하나를 바운스하는 작업
+ *
+ * 플러그인 악기가 있으면 악기를 start() 안에서 생성합니다.
+ * start()는 메시지 스레드에서 호출합니다.
+ * 작업이 끝나면 onDone을 메시지 스레드에서 호출합니다.
+ */
 class BounceJob final : private juce::Thread
 {
 public:

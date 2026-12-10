@@ -8,7 +8,11 @@
 namespace daw
 {
 
-// 편집 하나: 문서의 부분들(트랙, 최상위 속성)의 앞뒤 JSON
+/**
+ * 편집 하나입니다.
+ *
+ * 트랙과 최상위 속성 같은 문서 부분의 편집 전후 JSON을 보관합니다.
+ */
 class Project::ReplaceAction final : public juce::UndoableAction
 {
 public:
@@ -56,13 +60,13 @@ bool Project::load (const juce::File& file, juce::String& error)
     auto doc = mr::CompositionDocument::load (file, docError);
     if (! doc)
     {
-        error = juce::String::fromUTF8 ("프로젝트를 읽을 수 없습니다.\n") + juce::String::fromUTF8 (docError.c_str());
+        error = juce::String::fromUTF8 ("곡을 읽을 수 없습니다.\n") + juce::String::fromUTF8 (docError.c_str());
         return false;
     }
     auto result = doc->parse();
     if (! result.composition)
     {
-        error = juce::String::fromUTF8 ("프로젝트를 읽을 수 없습니다.") + describeErrors (result);
+        error = juce::String::fromUTF8 ("곡을 읽을 수 없습니다.") + describeErrors (result);
         return false;
     }
 
@@ -163,7 +167,7 @@ bool Project::editLoop (const std::optional<std::pair<double, double>>& range, j
     else
     {
         if (! obj->hasProperty ("loop"))
-            return false;   // 바뀌는 것이 없다
+            return false;   // 변경되는 것이 없습니다.
         obj->removeProperty ("loop");
     }
     juce::var value = metadata;
@@ -215,7 +219,7 @@ bool Project::edit (const std::vector<Change>& changes, const juce::String& name
     auto result = document_->parse();
     juce::String problem;
     if (! result.composition)
-        problem = juce::String::fromUTF8 ("편집한 내용이 프로젝트 형식에 맞지 않습니다.") + describeErrors (result);
+        problem = juce::String::fromUTF8 ("편집한 내용이 곡 형식에 맞지 않습니다.") + describeErrors (result);
     else if (checkTrack)
         for (const auto& c : changes)
             if (c.track >= 0 && problem.isEmpty())
@@ -254,10 +258,10 @@ bool Project::apply (const std::vector<Change>& changes, int step)
         return false;
 
     if (performingNew_ && depth_ < savedDepth_)
-        savedDepth_ = -1;   // 저장한 상태는 버린 다시 실행 기록 안에 있었다
+        savedDepth_ = -1;   // 저장한 상태가 버린 다시 실행 기록 안에 있었습니다.
     depth_ += step;
 
-    // 음이 바뀐 트랙이 있는가 (트랙 수가 같을 때만 비교한다)
+    // 음표가 변경된 트랙이 있는지 확인합니다. 트랙 수가 같을 때만 비교합니다.
     lastEditChangedNotes_ = result.composition->tracks.size() != composition_->tracks.size();
     for (size_t i = 0; ! lastEditChangedNotes_ && i < composition_->tracks.size(); ++i)
     {

@@ -147,7 +147,7 @@ void ArrangementPanel::setLevels (const std::vector<float>& peaks)
 {
     for (size_t i = 0; i < rows_.size() && i < peaks.size(); ++i)
     {
-        // 올라갈 때는 바로, 내려갈 때는 천천히
+        // 레벨이 올라갈 때는 바로 따르고 내려갈 때는 천천히 따릅니다.
         const float v = peaks[i];
         auto& level = rows_[i].level;
         const float next = v > level ? v : level * 0.82f;
@@ -225,7 +225,7 @@ void ArrangementPanel::finishRename (bool commit)
 {
     if (renameEditor_ == nullptr)
         return;
-    auto editor = std::move (renameEditor_);   // 콜백이 다시 들어와도 한 번만
+    auto editor = std::move (renameEditor_);   // 콜백이 다시 들어와도 한 번만 처리합니다.
     const auto text = editor->getText().trim();
     const auto index = renaming_;
     const bool marker = renamingMarker_;
@@ -303,7 +303,7 @@ void ArrangementPanel::paintSections (juce::Graphics& g, const TimelineGeometry&
     }
     if (dragging && ! sections_.empty())
     {
-        // 놓일 자리
+        // 트랙이 놓일 위치를 그립니다.
         const size_t t = *sectionTarget_;
         const double beat = t < sections_.size() ? sections_[t].start : sections_.back().end;
         const float x = geo.x (beat);
@@ -400,13 +400,13 @@ void ArrangementPanel::paintVideoLane (juce::Graphics& g, const TimelineGeometry
     g.setColour (colours::panelRaised.darker (0.1f));
     g.fillRect (span.withTrimmedTop (strip.getHeight()));
 
-    // 화면의 1초가 몇 픽셀인지 (보기 처음 자리의 템포로)
+    // 화면에서 1초가 몇 픽셀인지 보기 시작 위치의 템포로 계산합니다.
     const double viewSeconds = tempo.secondsAt (geo.startBeat);
     const double pxPerSecond = std::max (1.0e-3, (double) (geo.x (tempo.beatAt (viewSeconds + 1.0)) - geo.x (geo.startBeat)));
     const double firstVisible = std::max (0.0, tempo.secondsAt (geo.startBeat) - offset);
     const double lastVisible = std::min (v.durationSeconds, tempo.secondsAt (geo.endBeat()) - offset);
 
-    // 섬네일: 칸 길이는 프레임 길이의 2의 거듭제곱 배 (확대를 바꿔도 같은 칸을 다시 쓴다). 칸이 섬네일보다 좁으면 다음 칸에서 자른다
+    // 섬네일 칸의 길이는 프레임 길이의 2의 거듭제곱 배입니다. 확대율을 변경해도 같은 칸을 다시 사용합니다. 칸이 섬네일보다 좁으면 다음 칸에서 자릅니다.
     if (thumbnails_ != nullptr && v.rate.valid() && v.width > 0 && v.height > 0 && lastVisible > firstVisible)
     {
         const float thumbWidth = thumbs.getHeight() * (float) v.width / (float) v.height;
@@ -436,7 +436,7 @@ void ArrangementPanel::paintVideoLane (juce::Graphics& g, const TimelineGeometry
         }
     }
 
-    // 타임코드 줄: 프레임 번호의 간격 (타임코드의 1초는 명목 프레임 수), 글자 사이가 96 픽셀 넘게
+    // 타임코드 줄의 간격을 프레임 수로 정합니다. 타임코드의 1초는 명목 프레임 수이고 글자 사이는 96 픽셀이 넘게 합니다.
     if (v.rate.valid() && lastVisible > firstVisible)
     {
         const int64_t perSecond = std::max (1, v.rate.nominal());
@@ -463,7 +463,7 @@ void ArrangementPanel::paintVideoLane (juce::Graphics& g, const TimelineGeometry
         }
     }
 
-    // 장면 바뀜 후보
+    // 장면 전환 후보를 그립니다.
     for (const double scene : scenes_)
     {
         const float sx = xAt (scene);
@@ -476,7 +476,7 @@ void ArrangementPanel::paintVideoLane (juce::Graphics& g, const TimelineGeometry
         g.fillPath (tri);
     }
 
-    // 영상의 양 끝
+    // 영상의 양 끝에 테두리를 그립니다.
     g.setColour (videoDragOffset_ ? colours::accent : colours::textFaint);
     g.drawRect (span.withTrimmedTop (strip.getHeight()).expanded (0.0f, -1.0f), 1.0f);
     drawPlayhead (g, lane, geo, timeline_.playheadBeat());
@@ -597,7 +597,7 @@ int ArrangementPanel::trackAtY (int y) const
     int found = 0;
     for (size_t i = 0; i < rowTop_.size(); ++i)
         if (rowHeight_[i] > 0 && rel >= rowTop_[i])
-            found = (int) i;   // 그 높이 위의 마지막 보이는 트랙 (폴더 머리 줄은 아래 트랙)
+            found = (int) i;   // 그 높이 위의 마지막 보이는 트랙입니다. 폴더 머리 줄은 아래 트랙으로 계산합니다.
     for (const auto& f : folderRows_)
         if (rel >= f.top && rel < f.top + folderHeight)
             return (int) f.first;
@@ -645,8 +645,8 @@ std::pair<double, double> ArrangementPanel::clipBeats (const mr::AudioClip& clip
 {
     double length = clip.lengthSeconds ? *clip.lengthSeconds : std::max (0.0, fileSeconds (clip) - clip.offsetSeconds);
     if (length <= 0.0)
-        length = 1.0;   // 읽지 못한 파일도 보이게
-    // 늘인 클립은 늘인 길이 (파일의 초에서 곡의 초로)
+        length = 1.0;   // 읽지 못한 파일도 보이게 합니다.
+    // 타임 스트레치한 클립은 파일의 초를 곡의 초로 변환한 길이를 사용합니다.
     return { clip.startBeat, project_.beatAtSeconds (mr::clipSongSecondsAt (clip, project_.tempo(), clip.offsetSeconds + length)) };
 }
 
@@ -661,7 +661,7 @@ juce::Rectangle<float> ArrangementPanel::clipBounds (size_t track, size_t clip) 
     const auto [b0, b1] = clipBeats (spec);
     const auto row = rowBounds (track);
     const float x = geo.x (b0), w = std::max (2.0f, geo.x (b1) - geo.x (b0));
-    // 뮤트한 테이크는 레인 아래의 띠에, 들리는 클립은 그 위에 (겹쳐 녹음한 테이크가 보이고 눌린다)
+    // 뮤트한 테이크는 레인 아래의 띠에 그리고 들리는 클립은 그 위에 그립니다. 겹쳐 녹음한 테이크도 보이고 누를 수 있습니다.
     const auto& clips = project_.composition().tracks[track].clips;
     const bool takes = std::any_of (clips.begin(), clips.end(), [] (const mr::AudioClip& c) { return c.muted; });
     if (spec.muted)
@@ -682,7 +682,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
         g.reduceClipRegion (lane);
         g.setColour (colour.withAlpha (0.22f * alpha));
         g.fillRoundedRectangle (box, 4.0f);
-        // 파형 (봉우리 표, 게인을 곱한다)
+        // 파형 피크 표로 파형을 그리고 게인을 곱합니다.
         const auto file = mr::clipFile (clip, folder);
         const float gain = (float) juce::Decibels::decibelsToGain (clip.gainDb, -96.0);
         const float mid = box.getCentreY() + 5.0f, half = (box.getHeight() - 14.0f) * 0.5f;
@@ -692,7 +692,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
             const float x0 = std::max (box.getX(), (float) lane.getX()), x1 = std::min (box.getRight(), (float) lane.getRight());
             for (float x = x0; x < x1; x += 1.0f)
             {
-                // 파일의 초 (늘인 클립은 늘이기를 따라)
+                // 파일의 초를 계산합니다. 타임 스트레치한 클립은 타임 스트레치를 따릅니다.
                 const double s0 = mr::clipSourceAt (clip, project_.tempo(), project_.secondsAtBeat (geo.beat (x)));
                 const double s1 = mr::clipSourceAt (clip, project_.tempo(), project_.secondsAtBeat (geo.beat (x + 1.0f)));
                 const auto b0 = (size_t) std::max (0.0, s0 * peaks->sampleRate / peaks->bucketFrames);
@@ -703,7 +703,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
                     lo = std::min (lo, peaks->minimum[b]);
                     hi = std::max (hi, peaks->maximum[b]);
                 }
-                // 데시벨 눈금 (-54 dBFS 가 0): 여린 녹음도 모양이 보인다
+                // -54 dBFS를 0으로 하는 데시벨 눈금을 사용해 작은 녹음도 모양이 보이게 합니다.
                 auto scale = [] (float a)
                 {
                     const float mag = std::abs (a);
@@ -715,13 +715,13 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
                 g.fillRect (x, top, 1.0f, std::max (1.0f, bottom - top));
             }
         }
-        // 페이드: 모서리에서 손잡이까지의 선과 어두운 삼각형
+        // 페이드는 모서리에서 핸들까지의 선과 어두운 삼각형으로 그립니다.
         const double startSec = project_.secondsAtBeat (clip.startBeat);
         const auto [cb0, cb1] = clipBeats (clip);
         const double endSec = project_.secondsAtBeat (cb1);
         const float fin = geo.x (project_.beatAtSeconds (startSec + clip.fadeInSeconds)) - box.getX();
         const float fout = box.getRight() - geo.x (project_.beatAtSeconds (endSec - clip.fadeOutSeconds));
-        // 페이드의 모양대로 (아래 모서리가 무음, 위 모서리가 0 dB): 모양 위는 어둡게
+        // 페이드의 모양 위를 어둡게 칠합니다. 아래 모서리가 무음이고 위 모서리가 0 dB입니다.
         juce::Path shade, edge;
         auto fadePath = [&] (bool in, float width, mr::FadeShape shape)
         {
@@ -754,7 +754,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
         g.fillPath (shade);
         g.setColour (colour.withAlpha (0.9f * alpha));
         g.strokePath (edge, juce::PathStrokeType (1.0f));
-        // 게인 곡선: 편집 중이면 늘, 아니면 곡선이 있을 때만
+        // 게인 곡선은 편집 중이면 항상 그리고 아니면 곡선이 있을 때만 그립니다.
         if (! clip.muted && (gainEditing_ || ! clip.gainCurve.empty()))
         {
             const auto area = gainArea (box);
@@ -784,7 +784,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
                 g.drawHorizontalLine ((int) gainY (box, 0.0), area.getX(), area.getRight());
             }
         }
-        // 워프 마커: 아래 모서리의 삼각형과 옅은 세로줄
+        // 워프 마커는 아래 모서리의 삼각형과 옅은 세로줄로 그립니다.
         for (size_t k = 0; k < clip.warp.size(); ++k)
         {
             const float x = geo.x (mr::warpMarkerSongBeat (clip, k));
@@ -797,19 +797,19 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
             g.setColour (colours::text.withAlpha (0.85f * alpha));
             g.fillPath (tri);
         }
-        // 손잡이, 테두리, 이름
+        // 핸들, 테두리, 이름을 그립니다.
         g.setColour (colours::text.withAlpha (0.8f * alpha));
         g.fillRect (box.getX() + fin - 3.0f, box.getY(), 6.0f, 6.0f);
         g.fillRect (box.getRight() - fout - 3.0f, box.getY(), 6.0f, 6.0f);
         g.setColour (selected ? colours::text : colour.withAlpha (0.9f * alpha));
         g.drawRoundedRectangle (box.reduced (0.5f), 4.0f, selected ? 2.0f : 1.0f);
         if (clip.muted)
-            return;   // 테이크 띠에는 이름을 쓰지 않는다
+            return;   // 테이크 띠에는 이름을 적지 않습니다.
         auto label = juce::File (juce::String::fromUTF8 (clip.file.c_str())).getFileNameWithoutExtension();
         if (clip.reverse)
             label << juce::String::fromUTF8 ("  거꾸로");
         if (clip.restore)
-            label << juce::String::fromUTF8 ("  잡음 줄임");
+            label << juce::String::fromUTF8 ("  노이즈 제거");
         if (std::abs (clip.gainDb) > 0.05)
             label << "  " << (clip.gainDb > 0 ? "+" : "") << juce::String (clip.gainDb, 1) << " dB";
         g.setColour (colours::text.withAlpha (0.9f * alpha));
@@ -820,7 +820,7 @@ void ArrangementPanel::paintClips (juce::Graphics& g, size_t index, juce::Rectan
     {
         const bool dragged = clipPreview_ && pressedClip_ && *pressedClip_ == ClipRef { index, c };
         if (dragged && ! clipCopy_)
-            continue;   // 끄는 자리에 그린다
+            continue;   // 드래그 위치에 그립니다.
         draw (track.clips[c], clipBounds (index, c), selectedClip_ && *selectedClip_ == ClipRef { index, c }, track.clips[c].muted ? 0.45f : 1.0f);
     }
     if (recording_ && recording_->track == index && recording_->end > recording_->start)
@@ -883,14 +883,14 @@ void ArrangementPanel::setGainCurveEditing (bool on)
 
 juce::Rectangle<float> ArrangementPanel::gainArea (juce::Rectangle<float> box)
 {
-    // 위 모서리의 페이드 손잡이와 아래 모서리의 워프 마커를 비킨다
+    // 위 모서리의 페이드 핸들과 아래 모서리의 워프 마커를 피합니다.
     return box.withTrimmedTop (std::min (10.0f, box.getHeight() * 0.25f)).withTrimmedBottom (std::min (8.0f, box.getHeight() * 0.2f));
 }
 
 float ArrangementPanel::gainY (juce::Rectangle<float> box, double db)
 {
     const auto area = gainArea (box);
-    const double f = (12.0 - std::clamp (db, -36.0, 12.0)) / 48.0;   // 위가 +12 dB, 아래가 -36 dB
+    const double f = (12.0 - std::clamp (db, -36.0, 12.0)) / 48.0;   // 위가 +12 dB이고 아래가 -36 dB입니다.
     return area.getY() + (float) f * area.getHeight();
 }
 
@@ -954,7 +954,7 @@ mr::AudioClip ArrangementPanel::draggedClip (const juce::MouseEvent& e) const
     const TimelineGeometry geo (timeline_, headerWidth, lanesArea().getRight());
     const bool free = e.mods.isCommandDown();
     auto snapped = [this, free] (double beat) { return free ? beat : snapRound (beat); };
-    // 시작, 끝, 페이드는 곡의 초, 파일 안의 자리와 길이는 파일의 초 (늘인 클립은 둘이 다르다)
+    // 시작, 끝, 페이드는 곡의 초이고 파일 안의 위치와 길이는 파일의 초입니다. 타임 스트레치한 클립은 둘이 다릅니다.
     const auto& tempo = project_.tempo();
     const double startSec = project_.secondsAtBeat (clip.startBeat);
     const double length = clip.lengthSeconds ? *clip.lengthSeconds : std::max (0.0, fileSeconds (clip) - clip.offsetSeconds);
@@ -970,7 +970,7 @@ mr::AudioClip ArrangementPanel::draggedClip (const juce::MouseEvent& e) const
             break;
         case ClipDrag::trimStart:
         {
-            const double minStartSec = mr::clipSongSecondsAt (clip, tempo, 0.0);   // 파일의 처음까지
+            const double minStartSec = mr::clipSongSecondsAt (clip, tempo, 0.0);   // 파일의 처음까지만 늘립니다.
             double sec = std::clamp (project_.secondsAtBeat (snapped (beatAtMouse)), std::max (0.0, minStartSec), endSec - 0.01);
             double offset = std::max (0.0, mr::clipSourceAt (clip, tempo, sec));
             if (zeroCrossingCuts)
@@ -1004,7 +1004,7 @@ mr::AudioClip ArrangementPanel::draggedClip (const juce::MouseEvent& e) const
         case ClipDrag::warp:
             if (warpMarker_ < clip.warp.size())
             {
-                // 곡의 박에서 클립 안의 박으로
+                // 곡의 박을 클립 안의 박으로 변환합니다.
                 const double songBeat = snapped (mr::warpMarkerSongBeat (clip, warpMarker_) + deltaBeats);
                 clip = mr::withWarpMarkerMoved (clip, warpMarker_, songBeat - clip.startBeat + mr::warpBeatAt (clip, clip.offsetSeconds));
             }
@@ -1012,7 +1012,7 @@ mr::AudioClip ArrangementPanel::draggedClip (const juce::MouseEvent& e) const
         case ClipDrag::gain:
             if (gainPoint_ < clip.gainCurve.points.size())
             {
-                // 파일의 초는 이웃 점 사이와 클립이 트는 구간 안으로, 데시벨은 높이에서
+                // 파일의 초는 이웃 포인트 사이와 클립이 재생하는 범위 안으로 제한합니다. 데시벨은 높이에서 계산합니다.
                 auto& points = clip.gainCurve.points;
                 const double clipEndSource = clip.offsetSeconds + length;
                 const double lo = gainPoint_ > 0 ? points[gainPoint_ - 1].beat : clip.offsetSeconds;
@@ -1065,7 +1065,7 @@ void ArrangementPanel::filesDropped (const juce::StringArray& files, int x, int 
 int ArrangementPanel::dropIndexAt (int y) const
 {
     const int rel = y - lanesTop() + scrollY_;
-    // 보이는 트랙의 가운데보다 위면 그 트랙 앞
+    // 보이는 트랙의 가운데보다 위이면 그 트랙 앞에 놓습니다.
     for (size_t i = 0; i < rowTop_.size(); ++i)
         if (rowHeight_[i] > 0 && rel < rowTop_[i] + rowHeight_[i] / 2)
             return (int) i;
@@ -1077,18 +1077,18 @@ void ArrangementPanel::paint (juce::Graphics& g)
     g.fillAll (colours::background);
     const auto lanes = lanesArea();
     const TimelineGeometry geo (timeline_, headerWidth, lanes.getRight());
-    const auto& barBeats = project_.meters();   // 박자 지도
+    const auto& barBeats = project_.meters();   // 박자 맵입니다.
 
     if (! project_.loaded())
     {
         g.setColour (colours::textDim);
         g.setFont (uiFont (16.0f));
-        g.drawText (juce::String::fromUTF8 ("프로젝트를 열면 트랙이 여기에 나옵니다. 파일 메뉴의 열기(⌘O)로 프로젝트 파일(.json)을 고릅니다."),
+        g.drawText (juce::String::fromUTF8 ("곡을 열면 트랙이 여기에 표시됩니다. 파일 메뉴의 열기(⌘O)로 곡 파일(.json)을 선택합니다."),
                     getLocalBounds().reduced (40), juce::Justification::centred, true);
         return;
     }
 
-    // 레인
+    // 레인을 그립니다.
     {
         juce::Graphics::ScopedSaveState save (g);
         g.reduceClipRegion (juce::Rectangle<int> (0, lanesTop(), getWidth() - scrollBarSize, lanes.getHeight()));
@@ -1102,7 +1102,7 @@ void ArrangementPanel::paint (juce::Graphics& g)
         }
         for (const auto& f : folderRows_)
             paintFolder (g, f, juce::Rectangle<int> (0, lanesTop() + f.top - scrollY_, getWidth() - scrollBarSize, folderHeight));
-        // 트랙 아래 빈 곳에도 격자, 머리 칸에는 트랙 더하기 단추
+        // 트랙 아래 빈 곳에도 격자를 그리고 머리 칸에는 트랙 추가 버튼을 그립니다.
         const int bottom = lanesTop() + rowsBottom_ - scrollY_;
         if (bottom < lanes.getBottom())
         {
@@ -1119,9 +1119,9 @@ void ArrangementPanel::paint (juce::Graphics& g)
             g.drawRoundedRectangle (add.reduced (0.5f), 5.0f, 1.0f);
             g.setColour (colours::textDim);
             g.setFont (uiFont (13.0f, true));
-            g.drawText (juce::String::fromUTF8 ("+  트랙 더하기"), add, juce::Justification::centred);
+            g.drawText (juce::String::fromUTF8 ("+  트랙 추가"), add, juce::Justification::centred);
         }
-        // 마커 줄과 고른 구간
+        // 마커 줄과 선택한 범위를 그립니다.
         {
             const auto views = markerViews();
             for (const auto& m : views)
@@ -1157,7 +1157,7 @@ void ArrangementPanel::paint (juce::Graphics& g)
         drawPlayhead (g, lanes, geo, timeline_.playheadBeat());
     }
 
-    // 눈금자, 마커 띠, 왼쪽 위 모서리
+    // 눈금자, 마커 띠, 왼쪽 위 모서리를 그립니다.
     drawRuler (g, juce::Rectangle<int> (headerWidth, 0, lanes.getWidth(), timeRulerHeight), geo, barBeats,
                timeline_.lengthBeats(), timeline_.playheadBeat(), timeline_.loopRange(), timeline_.loopOn());
     drawMarkers (g, markerStrip(), geo, markerViews(), selectedMarker_);
@@ -1206,7 +1206,7 @@ void ArrangementPanel::paintFolder (juce::Graphics& g, const FolderRow& folder, 
     g.fillRect (r);
     g.setColour (colours::outline);
     g.fillRect (r.getX(), r.getBottom() - 1, r.getWidth(), 1);
-    // 접고 펴는 삼각형
+    // 접고 펴는 삼각형을 그립니다.
     juce::Path triangle;
     const float cx = 16.0f, cy = (float) r.getCentreY();
     if (collapsed)
@@ -1280,7 +1280,7 @@ void ArrangementPanel::paintHeader (juce::Graphics& g, size_t index, juce::Recta
     drawToggle (muteBox (index), "M", row.mute, colours::mute);
     drawToggle (soloBox (index), "S", row.solo, colours::solo);
 
-    // 레벨 (-60 .. 0 dBFS)
+    // -60 .. 0 dBFS 범위의 레벨을 그립니다.
     auto meter = juce::Rectangle<int> (r.getX() + 14, r.getBottom() - 9, headerWidth - 28, 4);
     g.setColour (colours::background);
     g.fillRoundedRectangle (meter.toFloat(), 2.0f);
@@ -1315,7 +1315,7 @@ void ArrangementPanel::paintLane (juce::Graphics& g, size_t index, juce::Rectang
 
     const auto colour = summary.colour.withMultipliedAlpha (audible ? 1.0f : 0.35f);
 
-    // 다이내믹스 곡선 (CC1, 없으면 CC11) 을 레인 바닥에 옅게
+    // 다이내믹스 오토메이션을 레인 바닥에 옅게 그립니다. CC1이 없으면 CC11을 그립니다.
     for (int id : { 1, 11 })
     {
         const auto it = track.automation.find (id);
@@ -1337,7 +1337,7 @@ void ArrangementPanel::paintLane (juce::Graphics& g, size_t index, juce::Rectang
         return;
     }
 
-    // 음표
+    // 음표를 그립니다.
     const int span = std::max (12, summary.highPitch - summary.lowPitch);
     const int high = summary.highPitch + (span - (summary.highPitch - summary.lowPitch)) / 2;
     const float usable = (float) r.getHeight() - 14.0f;
@@ -1511,7 +1511,7 @@ void ArrangementPanel::mouseDown (const juce::MouseEvent& e)
         timeline_.setSelectedTrack ((int) i);
         if (e.x >= headerWidth && isAudioTrack (i))
         {
-            // 몸통이 그 점을 담은 클립을 먼저 (붙어 있는 클립의 끝과 처음은 손잡이 자리가 겹친다)
+            // 몸통이 그 위치를 포함하는 클립을 먼저 고릅니다. 붙어 있는 클립의 끝과 처음은 핸들 위치가 겹칩니다.
             const auto& clips = project_.composition().tracks[i].clips;
             std::vector<size_t> order;
             for (size_t c = clips.size(); c-- > 0;)
@@ -1529,7 +1529,7 @@ void ArrangementPanel::mouseDown (const juce::MouseEvent& e)
                         onClipSelected();
                     if (e.mods.isAltDown())
                     {
-                        // ⌥ 누르기: 그 마커를 지운다
+                        // ⌥를 누르고 누르면 그 마커를 삭제합니다.
                         if (onClipEdited)
                             onClipEdited (ClipRef { i, c }, mr::withWarpMarkerRemoved (clips[c], *marker), false);
                         return;
@@ -1555,7 +1555,7 @@ void ArrangementPanel::mouseDown (const juce::MouseEvent& e)
                     }
                     if (gainEditing_ && hit == ClipDrag::move && ! clips[c].muted)
                     {
-                        // 게인 곡선의 점: ⌥ 누르기는 지우고, 빈 자리를 누르면 더해 끈다
+                        // 게인 곡선의 포인트를 ⌥를 누른 채 클릭하면 삭제합니다. 빈 위치를 클릭하면 포인트를 추가하고 드래그합니다.
                         auto edited = clips[c];
                         auto& points = edited.gainCurve.points;
                         auto point = gainPointAt (i, c, e.position);
@@ -1574,7 +1574,7 @@ void ArrangementPanel::mouseDown (const juce::MouseEvent& e)
                             point = (size_t) (at - points.begin());
                             points.insert (at, mr::AutomationPoint { std::round (source * 1.0e6) / 1.0e6, gainDbAt (clipBounds (i, c), e.position.y),
                                                                      mr::CurveShape::linear });
-                            clipPreview_ = edited;   // 놓으면 더한 점이 편집이 된다
+                            clipPreview_ = edited;   // 마우스를 놓으면 추가한 포인트가 편집이 됩니다.
                         }
                         pressedClip_ = ClipRef { i, c };
                         clipDrag_ = ClipDrag::gain;
@@ -1616,7 +1616,7 @@ void ArrangementPanel::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     if (sectionStrip().contains (e.getPosition()))
     {
-        // 모든 트랙의 그 구간을 고른다
+        // 모든 트랙의 그 구간을 선택합니다.
         if (const auto section = sectionAt (e.getPosition()); section && ! rows_.empty())
             setRange (Range { 0, rows_.size() - 1, sections_[*section].start, sections_[*section].end });
         return;
@@ -1642,7 +1642,7 @@ void ArrangementPanel::mouseDoubleClick (const juce::MouseEvent& e)
         return;
     if (e.x >= headerWidth)
     {
-        // 오디오 클립을 두 번 누르면 그 자리에 워프 마커
+        // 오디오 클립을 더블클릭하면 그 위치에 워프 마커를 추가합니다.
         for (size_t i = 0; i < rows_.size(); ++i)
         {
             if (! isAudioTrack (i) || ! rowBounds (i).contains (e.getPosition()))
@@ -1679,14 +1679,14 @@ void ArrangementPanel::mouseDrag (const juce::MouseEvent& e)
     if (draggingLoop_)
     {
         if (const auto range = loopDrag_.drag ((float) e.x, geo))
-            timeline_.setLoopRange (range);   // 미리보기 (놓을 때 편집)
+            timeline_.setLoopRange (range);   // 미리 보기입니다. 마우스를 놓을 때 편집합니다.
         return;
     }
     if (pressedSection_)
     {
         if (! sectionTarget_ && std::abs (e.getDistanceFromDragStartX()) < 4)
             return;
-        // 가까운 경계 (구간 처음들과 마지막 구간의 끝)
+        // 가장 가까운 경계를 찾습니다. 경계는 구간의 처음들과 마지막 구간의 끝입니다.
         const double beat = geo.beat ((float) e.x);
         size_t best = 0;
         double bestDistance = 1.0e300;
@@ -1706,7 +1706,7 @@ void ArrangementPanel::mouseDrag (const juce::MouseEvent& e)
     }
     if (videoDragOffset_ && video_)
     {
-        // 영상 처음이 놓일 박: 누른 자리에서 끈 만큼. 격자에 맞추고, ⌘ 는 프레임에 맞춘다
+        // 영상 처음이 놓일 박은 누른 위치에서 드래그한 만큼입니다. 격자에 맞추고 ⌘를 누르면 프레임에 맞춥니다.
         const auto& tempo = project_.tempo();
         const float startX = geo.x (tempo.beatAt (video_->offsetSeconds)) + ((float) e.x - videoPressX_);
         double offset = 0.0;
@@ -1717,7 +1717,7 @@ void ArrangementPanel::mouseDrag (const juce::MouseEvent& e)
         }
         else
         {
-            const double b = geo.beat (startX);   // 곡 앞(음수)은 처음 마디 길이나 박의 격자
+            const double b = geo.beat (startX);   // 곡 앞의 음수 위치는 처음 마디 길이나 박의 격자에 맞춥니다.
             offset = tempo.secondsAt (b >= 0.0 ? snapRound (b) : std::round (b / rangeSnap()) * rangeSnap());
         }
         if (std::abs (e.getDistanceFromDragStartX()) < 3)
@@ -1786,7 +1786,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
         if (! target)
         {
             if (onSeek && section < sections_.size())
-                onSeek (sections_[section].start);   // 누르기만 하면 그 처음으로
+                onSeek (sections_[section].start);   // 누르기만 하면 구간의 처음으로 이동합니다.
         }
         else if (*target != section && *target != section + 1 && onSectionMoved)
             onSectionMoved (section, *target);
@@ -1803,7 +1803,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
         else if (! moved && video_ && onSeek && std::abs (e.getDistanceFromDragStartX()) < 3)
         {
             const TimelineGeometry geo (timeline_, headerWidth, lanesArea().getRight());
-            onSeek (std::max (0.0, geo.beat ((float) e.x)));   // 누르기만 하면 그 자리로
+            onSeek (std::max (0.0, geo.beat ((float) e.x)));   // 누르기만 하면 그 위치로 이동합니다.
         }
         return;
     }
@@ -1834,7 +1834,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
                 onMoveMarker (marker, *beat);
         }
         else if (! beat && onSeek)
-            onSeek (project_.markers()[marker].beat);   // 누르기만 하면 그 자리로
+            onSeek (project_.markers()[marker].beat);   // 누르기만 하면 마커 위치로 이동합니다.
         return;
     }
     if (rangeAnchor_)
@@ -1843,7 +1843,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
         rangeAnchor_.reset();
         selectingRange_ = false;
         if (! selected)
-            setRange (std::nullopt);   // 레인을 누르기만 하면 트랙만 고른다
+            setRange (std::nullopt);   // 레인을 누르기만 하면 트랙만 선택합니다.
         return;
     }
     if (pressedHeader_)
@@ -1854,7 +1854,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
         movingTrack_ = false;
         if (moved)
         {
-            // 놓은 자리는 끌기 전 목록의 틈 번호다. 뺀 뒤의 번호로 바꾼다
+            // 놓은 위치는 드래그 전 목록의 틈 번호입니다. 구간을 뺀 뒤의 번호로 변환합니다.
             int to = dropIndexAt (e.y);
             if (to > (int) from)
                 --to;
@@ -1870,7 +1870,7 @@ void ArrangementPanel::mouseUp (const juce::MouseEvent& e)
     draggingLoop_ = false;
     const TimelineGeometry geo (timeline_, headerWidth, lanesArea().getRight());
     const auto range = loopDrag_.drag ((float) e.x, geo);
-    if (range || loopDrag_.mode != LoopRulerDrag::Mode::create)   // 새로 만들다 너비가 없으면 그대로 둔다
+    if (range || loopDrag_.mode != LoopRulerDrag::Mode::create)   // 새로 만들다가 너비가 없으면 그대로 둡니다.
         if (onLoopEdited)
             onLoopEdited (range);
     timeline_.setLoopRange (project_.loopRange());

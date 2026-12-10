@@ -53,7 +53,7 @@ mr::RenderOptions renderOptionsFor (const mr::Composition& composition, const Ex
     o.sampleRate = s.sampleRate;
     if (s.video)
     {
-        o.output = juce::File();   // 소리는 영상에 입힌다 (ExportJob)
+        o.output = juce::File();   // 소리는 ExportJob이 영상에 입힙니다.
         o.fileType = mr::AudioFileType::wav;
         return o;
     }
@@ -124,7 +124,7 @@ void ExportJob::start()
     stemsExisted_ = stemsFolderFor (settings_.output).exists();
     if (usesPluginInstruments (composition_))
     {
-        // 플러그인 악기는 메시지 스레드에서만 만들 수 있다
+        // 플러그인 악기는 메시지 스레드에서만 생성할 수 있습니다.
         builtOnMessageThread_ = true;
         try
         {
@@ -168,7 +168,7 @@ void ExportJob::run()
     {
         result.error = juce::String::fromUTF8 (e.what());
     }
-    // 멈췄거나 실패하면 이번에 만든 스템 폴더를 지운다 (블록마다 쓰다 만 파일)
+    // 멈췄거나 실패하면 이번에 생성한 스템 폴더를 일부만 저장된 파일과 함께 삭제합니다.
     if (! result.ok && ! stemsExisted_ && settings_.stems)
         stemsFolderFor (settings_.output).deleteRecursively();
 
@@ -177,7 +177,7 @@ void ExportJob::run()
     {
         if (auto a = alive.lock(); a == nullptr || ! *a || ! onDone_)
             return;
-        auto done = onDone_;   // onDone 이 이 작업을 지울 수 있다
+        auto done = onDone_;   // onDone이 이 작업을 삭제할 수 있습니다.
         done (result);
     });
 }

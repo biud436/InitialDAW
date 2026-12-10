@@ -30,11 +30,23 @@ const std::pair<mr::ScaleDirection, const char*> directions[] { { mr::ScaleDirec
                                                                 { mr::ScaleDirection::upDown, "오르고 내리기" } };
 const char* inversions[] { "기본형", "첫째", "둘째", "셋째" };
 const char* inversionNames[] { "기본형", "첫째 자리바꿈", "둘째 자리바꿈", "셋째 자리바꿈" };
-const char* lengths[] { "격자 한 칸", "한 박", "두 박", "한 마디" };   // HarmonyOptions::ChordLength 의 차례
+
+/**
+ * 화음 길이의 이름
+ *
+ * HarmonyOptions::ChordLength의 순서를 따릅니다.
+ */
+const char* lengths[] { "격자 한 칸", "한 박", "두 박", "한 마디" };
 
 juce::String noteName (int pitch) { return juce::String (mr::pitchClassName (pitch)) + juce::String (pitch / 12 - 1); }
 
-// 한 줄의 건반: firstC 부터 octaves 옥타브, on 의 음은 파랑, 근음의 음이름은 노랑, 켜진 건반에 음이름
+/**
+ * 한 줄의 건반을 그립니다.
+ *
+ * firstC부터 octaves 옥타브를 그립니다.
+ * on에 든 음은 파란색으로 칠하고 켜진 건반에는 음이름을 적습니다.
+ * 근음의 음이름은 노란색입니다.
+ */
 void drawKeyboard (juce::Graphics& g, juce::Point<int> topLeft, int height, int whiteWidth, int firstC, int octaves,
                    const std::vector<int>& on, int rootClass)
 {
@@ -174,7 +186,7 @@ int HarmonyPicker::columnHeight (const std::vector<std::string>& groups) const
 
 void HarmonyPicker::layoutColumns()
 {
-    // 묶음을 차례를 지켜 열에 나눈다: 가장 높은 열이 가장 낮게 (같으면 열이 많은 쪽)
+    // 묶음의 순서를 유지하며 열에 나눕니다. 가장 높은 열의 높이가 가장 낮은 배치를 고르고 같으면 열이 많은 배치를 고릅니다.
     const int n = (int) groups_.size();
     int bestHeight = 1 << 30;
     columns_.clear();
@@ -243,7 +255,7 @@ void HarmonyPicker::resized()
     targets_.push_back ({ Part::close, 0, nullptr, { w - pad - 32, y - 2, 32, titleHeight + 4 }, juce::String::charToString (0x00d7) });
     y += titleHeight + 10;
 
-    // 근음 열둘 (넣기는 시작 옥타브까지)
+    // 근음 12개를 놓습니다. 삽입 패널에는 시작 옥타브도 놓습니다.
     rootLabel_ = { pad, y, 46, chipHeight };
     int x = pad + 50;
     for (int pc = 0; pc < 12; ++pc)
@@ -264,7 +276,7 @@ void HarmonyPicker::resized()
     }
     y += chipHeight + sectionGap * 2;
 
-    // 묶음별 열
+    // 묶음별 열을 놓습니다.
     const int columnWidth = (w - pad * 2 - columnGap * (columnCount_ - 1)) / columnCount_;
     int tallest = 0;
     for (size_t c = 0; c < columns_.size(); ++c)
@@ -289,7 +301,7 @@ void HarmonyPicker::resized()
     }
     y += tallest + sectionGap * 2;
 
-    // 아래: 가리킨 항목의 건반과 넣기 설정 (칩은 줄마다 같은 너비로 나눈다)
+    // 아래에는 가리킨 항목의 건반과 삽입 설정을 놓습니다. 칩은 줄마다 같은 너비로 나눕니다.
     const int rowWidth = chords() ? 400 : 320;
     const int optionsX = w - pad - optionLabelWidth - rowWidth;
     previewArea_ = { pad, y, (inserts() ? optionsX - 24 : w - pad) - pad, bottomHeight };
@@ -358,7 +370,7 @@ void HarmonyPicker::mouseDown (const juce::MouseEvent& e)
     if (pressed_ < 0)
         if (auto* window = findParentComponentOfClass<PickerWindow>())
         {
-            // 빈 곳을 끌면 창이 옮겨진다
+            // 빈 곳을 드래그하면 창이 이동합니다.
             dragging_ = window;
             dragger_.startDraggingComponent (window, e.getEventRelativeTo (window));
         }
@@ -496,7 +508,7 @@ void HarmonyPicker::paintItemRow (juce::Graphics& g, const Target& t, int index)
 
     if (item.chord != nullptr)
     {
-        // 첫 줄은 코드 기호와 실제 음 (자리바꿈을 따른다), 둘째 줄은 한국어 이름
+        // 첫 줄은 화음 기호와 자리바꿈을 적용한 실제 음이고 둘째 줄은 한국어 이름입니다.
         const auto symbolFont = uiFont (15.5f, true);
         const auto symbol = itemTitle (item);
         const int symbolWidth = std::min (firstLine.getWidth() / 2, (int) std::ceil (juce::GlyphArrangement::getStringWidth (symbolFont, symbol)));
@@ -527,7 +539,7 @@ void HarmonyPicker::paintItemRow (juce::Graphics& g, const Target& t, int index)
         g.drawText (tag, tagArea, juce::Justification::centred);
         firstLine.removeFromRight (4);
     }
-    // 다 들어가지 않으면 괄호 안의 다른 이름을 뺀다 (아래 건반 옆에 온전한 이름이 보인다)
+    // 이름이 다 들어가지 않으면 괄호 안의 다른 이름을 생략합니다. 전체 이름은 아래 건반 옆에 표시됩니다.
     auto name = itemTitle (item);
     if (juce::GlyphArrangement::getStringWidth (nameFont, name) > (float) firstLine.getWidth() && name.contains (" ("))
         name = name.upToFirstOccurrenceOf (" (", false, false);
@@ -548,7 +560,7 @@ void HarmonyPicker::paintPreview (juce::Graphics& g, juce::Rectangle<int> area) 
     if (pitches.empty())
         return;
 
-    // 건반: 음계는 한 옥타브 (C 에서 B), 화음은 실제 음이 들어가는 옥타브들
+    // 건반은 스케일이면 C에서 B까지 한 옥타브이고 화음이면 실제 음이 들어가는 옥타브 전체입니다.
     int firstC = 0, octaves = 1, whiteWidth = 30;
     std::vector<int> on;
     if (item->chord != nullptr)
@@ -590,7 +602,7 @@ void HarmonyPicker::paintPreview (juce::Graphics& g, juce::Rectangle<int> area) 
         }
         detail = u8 ("반음 간격 ") + steps.joinIntoString (" ") + u8 (", 음 ") + juce::String ((int) intervals.size()) + u8 ("개");
         if (inserts())
-            detail << u8 (", ") << noteName (root_) << u8 (" 부터");
+            detail << u8 (", ") << noteName (root_) << u8 ("부터");
     }
     g.setFont (uiFont (15.0f));
     g.drawFittedText (notes.joinIntoString ("  "), text.removeFromTop (24), juce::Justification::centredLeft, 1, 0.8f);
@@ -603,7 +615,7 @@ void HarmonyPicker::paint (juce::Graphics& g)
 {
     g.fillAll (colours::panel);
 
-    // 제목 줄: 끌어 옮기는 손잡이 점, 제목, 설명
+    // 제목 줄에는 드래그 위치를 나타내는 점, 제목, 설명을 그립니다.
     g.setColour (colours::textFaint);
     for (int row = 0; row < 3; ++row)
         for (int col = 0; col < 2; ++col)
@@ -656,7 +668,7 @@ void HarmonyPicker::paint (juce::Graphics& g)
                 paintChip (g, t, t.value == rootClass(), 16.0f);
                 if (songKey_ && mr::tonicPitchClass (*songKey_) == t.value)
                 {
-                    // 곡의 조의 으뜸음
+                    // 곡의 조의 으뜸음을 표시합니다.
                     g.setColour (t.value == rootClass() ? juce::Colours::black : colours::marker);
                     g.fillEllipse ((float) t.bounds.getCentreX() - 2.5f, (float) t.bounds.getBottom() - 8.0f, 5.0f, 5.0f);
                 }
@@ -688,7 +700,7 @@ void PickerWindow::show (std::unique_ptr<juce::Component> content, juce::Point<i
     auto* window = new PickerWindow (std::move (content));
     const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForPoint (anchor);
     const auto screen = display != nullptr ? display->userArea : juce::Rectangle<int> (0, 0, 1440, 900);
-    // 누른 자리 바로 아래 가운데에, 화면 안으로
+    // 누른 위치 바로 아래 가운데에 화면을 벗어나지 않게 놓습니다.
     auto bounds = window->getLocalBounds().withCentre ({ anchor.x, anchor.y + 16 + window->getHeight() / 2 });
     window->setBounds (bounds.constrainedWithin (screen));
     window->addToDesktop (juce::ComponentPeer::windowIsTemporary | juce::ComponentPeer::windowHasDropShadow);

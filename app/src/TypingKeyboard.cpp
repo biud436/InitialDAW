@@ -15,10 +15,10 @@ struct TypingKey
 const std::vector<TypingKey>& typingKeys()
 {
     static const std::vector<TypingKey> keys {
-        // 아래 옥타브: Z 가 C
+        // 아래 옥타브는 Z가 C입니다.
         { 'Z', 0 }, { 'S', 1 }, { 'X', 2 }, { 'D', 3 }, { 'C', 4 }, { 'V', 5 }, { 'G', 6 }, { 'B', 7 }, { 'H', 8 }, { 'N', 9 },
         { 'J', 10 }, { 'M', 11 }, { ',', 12 }, { 'L', 13 }, { '.', 14 }, { ';', 15 }, { '/', 16 },
-        // 위 옥타브: Q 가 C
+        // 위 옥타브는 Q가 C입니다.
         { 'Q', 12 }, { '2', 13 }, { 'W', 14 }, { '3', 15 }, { 'E', 16 }, { 'R', 17 }, { '5', 18 }, { 'T', 19 }, { '6', 20 },
         { 'Y', 21 }, { '7', 22 }, { 'U', 23 }, { 'I', 24 }, { '9', 25 }, { 'O', 26 }, { '0', 27 }, { 'P', 28 }, { '[', 29 },
         { '=', 30 }, { ']', 31 },
@@ -26,7 +26,9 @@ const std::vector<TypingKey>& typingKeys()
     return keys;
 }
 
-// 줄을 연주할 때의 자판 차례
+/**
+ * 줄을 연주할 때 키의 순서
+ */
 const juce::String rowKeys { "ZXCVBNM,./QWERTYUIOP[]SDGHJL;2356790=" };
 
 int normalised (int keyCode)
@@ -38,7 +40,7 @@ int normalised (int keyCode)
 
 int TypingKeyboard::asciiForVirtualKey (int virtualKey)
 {
-    // HIToolbox/Events.h 의 kVK_ANSI_* (자판의 물리 위치)
+    // HIToolbox/Events.h의 kVK_ANSI_* 값은 키의 물리 위치입니다.
     switch (virtualKey)
     {
         case 0x06: return 'Z';  case 0x01: return 'S';  case 0x07: return 'X';  case 0x02: return 'D';  case 0x08: return 'C';
@@ -61,7 +63,7 @@ bool TypingKeyboard::nativeKey (int code, bool down, bool repeat)
     if (down)
     {
         if (! listening() || juce::Component::getCurrentlyModalComponent() != nullptr)
-            return false;   // 꺼짐, 글 입력 칸, 메뉴와 대화상자: 앱의 자판 처리에 맡긴다
+            return false;   // 연주가 꺼졌거나 글 입력 칸, 메뉴, 대화상자가 열려 있으면 앱의 키 처리에 맡깁니다.
         if (! repeat)
         {
             pressed_.insert (code);
@@ -71,7 +73,7 @@ bool TypingKeyboard::nativeKey (int code, bool down, bool repeat)
     }
     const bool mine = pressed_.erase (code) > 0;
     update();
-    return mine;   // 누를 때 받은 자판이면 뗌도 받는다
+    return mine;   // 누를 때 수신한 키이면 뗄 때도 수신합니다.
 }
 
 int TypingKeyboard::offsetOf (int keyCode)
@@ -193,12 +195,12 @@ std::vector<int> TypingKeyboard::held() const
 bool TypingKeyboard::keyPressed (const juce::KeyPress& key, juce::Component*)
 {
     if (native_ || ! listening())
-        return false;   // 운영체제에서 먼저 받을 때는 여기로 온 자판은 연주에 쓰지 않은 것이다
+        return false;   // 운영체제에서 먼저 수신할 때 여기로 온 키는 연주에 사용하지 않은 키입니다.
     const auto mods = key.getModifiers();
     if (mods.isCommandDown() || mods.isCtrlDown() || mods.isAltDown() || offsetOf (key.getKeyCode()) < 0)
         return false;
     update();
-    return true;   // 연주에 쓰는 자판은 단축키(Q 격자 맞추기, X 믹서)로 넘기지 않는다
+    return true;   // 연주에 사용하는 키는 Q 퀀타이즈, X 믹서 같은 단축키로 넘기지 않습니다.
 }
 
 bool TypingKeyboard::keyStateChanged (bool, juce::Component*)

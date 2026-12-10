@@ -13,7 +13,11 @@ constexpr int iconOnlyWidth = 34;
 constexpr int groupGap = 14;
 constexpr int itemGap = 4;
 
-// 16 x 16 칸의 아이콘. 선은 ink 로 긋고 채운다
+/**
+ * 16 x 16 칸의 아이콘을 그립니다.
+ *
+ * 선과 채우기는 ink 색을 사용합니다.
+ */
 void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> box, juce::Colour ink)
 {
     using Icon = ToolStrip::Icon;
@@ -23,30 +27,30 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
     juce::Path line, fill;
     auto arrowHead = [&fill, &at] (float tipX, float tipY, float dx, float dy)
     {
-        // (dx, dy) 쪽을 가리키는 세모
+        // (dx, dy) 쪽을 가리키는 세모를 그립니다.
         const float size = 3.2f;
         fill.addTriangle (at (tipX, tipY), at (tipX - dx * size - dy * size * 0.8f, tipY - dy * size + dx * size * 0.8f),
                           at (tipX - dx * size + dy * size * 0.8f, tipY - dy * size - dx * size * 0.8f));
     };
     switch (icon)
     {
-        case Icon::newSong:   // 종이와 더하기
+        case Icon::newSong:   // 종이와 더하기 기호를 그립니다.
             line.addRoundedRectangle (x + 3 * u, y + 1.5f * u, 10 * u, 13 * u, 1.5f);
             line.startNewSubPath (at (8, 5.5f));  line.lineTo (at (8, 10.5f));
             line.startNewSubPath (at (5.5f, 8));  line.lineTo (at (10.5f, 8));
             break;
-        case Icon::open:   // 폴더
+        case Icon::open:   // 폴더를 그립니다.
             line.startNewSubPath (at (1.5f, 13));
             line.lineTo (at (1.5f, 3.5f));  line.lineTo (at (6, 3.5f));  line.lineTo (at (7.5f, 5.5f));
             line.lineTo (at (14.5f, 5.5f));  line.lineTo (at (14.5f, 13));
             line.closeSubPath();
             break;
-        case Icon::save:   // 받침으로 내려가는 화살표
+        case Icon::save:   // 받침으로 내려가는 화살표를 그립니다.
             line.startNewSubPath (at (8, 1.5f));  line.lineTo (at (8, 9));
             arrowHead (8, 10.5f, 0, 1);
             line.startNewSubPath (at (2, 10.5f));  line.lineTo (at (2, 14));  line.lineTo (at (14, 14));  line.lineTo (at (14, 10.5f));
             break;
-        case Icon::exportAudio:   // 받침에서 올라가는 화살표
+        case Icon::exportAudio:   // 받침에서 올라가는 화살표를 그립니다.
             line.startNewSubPath (at (8, 10.5f));  line.lineTo (at (8, 3.5f));
             arrowHead (8, 1.5f, 0, -1);
             line.startNewSubPath (at (2, 10.5f));  line.lineTo (at (2, 14));  line.lineTo (at (14, 14));  line.lineTo (at (14, 10.5f));
@@ -54,7 +58,7 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
         case Icon::undo:
         case Icon::redo:
         {
-            // 돌아가는 화살표 (다시 실행은 좌우를 뒤집는다)
+            // 돌아가는 화살표를 그립니다. 다시 실행은 좌우를 뒤집습니다.
             const bool redo = icon == Icon::redo;
             auto m = [redo] (float px) { return redo ? 16.0f - px : px; };
             line.startNewSubPath (at (m (4), 6));
@@ -64,14 +68,14 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
             arrowHead (m (1.5f), 6, redo ? 1.0f : -1.0f, 0);
             break;
         }
-        case Icon::addTrack:   // 트랙의 줄 셋과 더하기
+        case Icon::addTrack:   // 트랙의 줄 셋과 더하기 기호를 그립니다.
             line.startNewSubPath (at (1.5f, 3.5f));  line.lineTo (at (14.5f, 3.5f));
             line.startNewSubPath (at (1.5f, 8));  line.lineTo (at (8, 8));
             line.startNewSubPath (at (1.5f, 12.5f));  line.lineTo (at (8, 12.5f));
             line.startNewSubPath (at (12, 7.5f));  line.lineTo (at (12, 13.5f));
             line.startNewSubPath (at (9, 10.5f));  line.lineTo (at (15, 10.5f));
             break;
-        case Icon::importAudio:   // 파형
+        case Icon::importAudio:   // 파형을 그립니다.
         {
             const float heights[] = { 2.0f, 5.0f, 3.0f, 6.5f, 4.0f, 2.5f, 1.0f };
             for (int i = 0; i < 7; ++i)
@@ -82,11 +86,11 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
             }
             break;
         }
-        case Icon::marker:   // 깃발
+        case Icon::marker:   // 깃발을 그립니다.
             line.startNewSubPath (at (4, 1.5f));  line.lineTo (at (4, 14.5f));
             fill.addTriangle (at (4, 2), at (13.5f, 5), at (4, 8.5f));
             break;
-        case Icon::mixer:   // 페이더 셋
+        case Icon::mixer:   // 페이더 셋을 그립니다.
             for (int i = 0; i < 3; ++i)
             {
                 const float px = 3.5f + (float) i * 4.5f;
@@ -95,20 +99,20 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
                 fill.addRoundedRectangle (x + (px - 1.6f) * u, y + (knob - 1.2f) * u, 3.2f * u, 2.4f * u, 1.0f);
             }
             break;
-        case Icon::score:   // 이은 8분음표 둘
+        case Icon::score:   // 이은 8분음표 둘을 그립니다.
             fill.addEllipse (x + 1.5f * u, y + 10.5f * u, 4.5f * u, 3.5f * u);
             fill.addEllipse (x + 9 * u, y + 9 * u, 4.5f * u, 3.5f * u);
             line.startNewSubPath (at (5.6f, 12));  line.lineTo (at (5.6f, 3.5f));  line.lineTo (at (13.1f, 2));  line.lineTo (at (13.1f, 10.5f));
             line.startNewSubPath (at (5.6f, 5.5f));  line.lineTo (at (13.1f, 4));
             break;
-        case Icon::instrument:   // 건반
+        case Icon::instrument:   // 건반을 그립니다.
             line.addRoundedRectangle (x + 1.5f * u, y + 3 * u, 13 * u, 10 * u, 1.5f);
             line.startNewSubPath (at (5.8f, 9));  line.lineTo (at (5.8f, 13));
             line.startNewSubPath (at (10.2f, 9));  line.lineTo (at (10.2f, 13));
             fill.addRectangle (x + 4.6f * u, y + 3 * u, 2.4f * u, 5.5f * u);
             fill.addRectangle (x + 9 * u, y + 3 * u, 2.4f * u, 5.5f * u);
             break;
-        case Icon::quantize:   // 격자의 줄 넷과 그 줄에 맞은 음표 둘
+        case Icon::quantize:   // 격자의 줄 넷과 그 줄에 맞춘 음표 둘을 그립니다.
             for (int i = 0; i < 4; ++i)
             {
                 const float px = 2.0f + (float) i * 4.0f;
@@ -117,12 +121,12 @@ void drawIcon (juce::Graphics& g, ToolStrip::Icon icon, juce::Rectangle<float> b
             fill.addRectangle (x + 2 * u, y + 4.5f * u, 4 * u, 2.6f * u);
             fill.addRectangle (x + 10 * u, y + 9 * u, 4 * u, 2.6f * u);
             break;
-        case Icon::stepInput:   // 한 칸씩 나아가는 음표 셋
+        case Icon::stepInput:   // 한 칸씩 나아가는 음표 셋을 그립니다.
             fill.addRectangle (x + 1.5f * u, y + 10.5f * u, 4 * u, 2.8f * u);
             fill.addRectangle (x + 6 * u, y + 6.6f * u, 4 * u, 2.8f * u);
             fill.addRectangle (x + 10.5f * u, y + 2.7f * u, 4 * u, 2.8f * u);
             break;
-        case Icon::monitor:   // 헤드폰
+        case Icon::monitor:   // 헤드폰을 그립니다.
             line.startNewSubPath (at (2.5f, 11));
             line.cubicTo (at (2.5f, 0.5f), at (13.5f, 0.5f), at (13.5f, 11));
             fill.addRoundedRectangle (x + 1.5f * u, y + 9 * u, 3.4f * u, 5.5f * u, 1.2f);
@@ -142,7 +146,7 @@ public:
     Item (juce::ApplicationCommandManager& commands, juce::CommandID command, Icon icon, const juce::String& label, int group)
         : juce::Button (label), commands_ (commands), command_ (command), icon_ (icon), group_ (group)
     {
-        setWantsKeyboardFocus (false);   // 눌러도 자판 입력을 가져가지 않는다
+        setWantsKeyboardFocus (false);   // 눌러도 키보드 포커스를 가져가지 않습니다.
         onClick = [this] { commands_.invokeDirectly (command_, true); };
     }
 
@@ -248,7 +252,7 @@ void ToolStrip::paint (juce::Graphics& g)
 
 void ToolStrip::resized()
 {
-    // 이름까지 다 들어가지 않으면 아이콘만 둔다
+    // 이름까지 다 들어가지 않으면 아이콘만 놓습니다.
     auto widthWith = [this] (bool labels)
     {
         int total = 0;

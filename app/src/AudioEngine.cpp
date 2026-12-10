@@ -14,8 +14,9 @@ AudioEngine::~AudioEngine()
 
 juce::String AudioEngine::open (const juce::XmlElement* savedState)
 {
-    // 통화용 샘플레이트 (32 kHz 아래) 로 저장된 상태는 그 샘플레이트와 버퍼 크기를 버린다: 블루투스 헤드폰이 통화용일 때
-    // 저장되면 버퍼가 320 샘플 (16 kHz 의 20 ms) 로 남아, 44.1 kHz 로 돌아온 뒤 콜백마다 7 ms 안에 소리를 만들어야 했다
+    // 32 kHz 미만의 통화용 샘플레이트로 저장된 상태에서는 샘플레이트와 버퍼 크기를 버립니다.
+    // 블루투스 헤드폰이 통화용일 때 저장하면 버퍼가 16 kHz의 20 ms인 320 샘플로 남습니다.
+    // 그러면 44.1 kHz로 돌아온 뒤에도 콜백마다 7 ms 안에 소리를 생성해야 합니다.
     std::unique_ptr<juce::XmlElement> state;
     if (savedState != nullptr)
     {
@@ -27,8 +28,8 @@ juce::String AudioEngine::open (const juce::XmlElement* savedState)
         }
     }
     auto error = devices_.initialise (0, 2, state.get(), true);
-    // 저장된 상태가 입력을 열었으면 닫는다: 입력은 녹음과 입력 모니터링을 시작할 때만 연다 (enableInput).
-    // 블루투스 헤드폰은 마이크가 열리면 통화용 16 kHz 로 바뀌어 재생 소리가 작고 좁아진다
+    // 저장된 상태가 입력을 열었으면 닫습니다. 입력은 녹음과 입력 모니터링을 시작할 때만 enableInput으로 엽니다.
+    // 블루투스 헤드폰은 마이크가 열리면 통화용 16 kHz로 바뀌어 재생 소리가 작고 좁아집니다.
     if (auto* device = devices_.getCurrentAudioDevice(); device != nullptr && device->getActiveInputChannels().countNumberOfSetBits() > 0)
     {
         auto setup = devices_.getAudioDeviceSetup();
@@ -36,7 +37,7 @@ juce::String AudioEngine::open (const juce::XmlElement* savedState)
         setup.inputChannels.clear();
         setup.useDefaultInputChannels = false;
         if (setup.sampleRate < 32000.0)
-            setup.sampleRate = 0.0;   // 통화용 샘플레이트로 저장된 값은 버리고 장치의 기본값으로
+            setup.sampleRate = 0.0;   // 통화용 샘플레이트로 저장된 값은 버리고 장치의 기본값을 사용합니다.
         devices_.setAudioDeviceSetup (setup, true);
     }
     devices_.addAudioCallback (this);
@@ -63,7 +64,7 @@ void AudioEngine::setPlayer (std::shared_ptr<mr::RealtimePlayer> player)
         active_ = player.get();
     }
     player_ = std::move (player);
-    previous.reset();   // 오디오 스레드는 이미 새 재생기를 본다
+    previous.reset();   // 오디오 스레드는 이미 새 재생기를 사용합니다.
 }
 
 void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* in, int numInputs, float* const* out, int numOutputs, int numSamples,
@@ -79,8 +80,8 @@ void AudioEngine::audioDeviceIOCallbackWithContext (const float* const* in, int 
         blockPlaying_.store (playing, std::memory_order_relaxed);
         blockTimeMs_.store (juce::Time::getMillisecondCounterHiRes(), std::memory_order_release);
         if (recorder_ != nullptr)
-            recorder_->push (in, numInputs, numSamples, position, playing);   // 이 블록이 재생하는 곡 위치와 함께
-        active_->process (out, numOutputs, numSamples, in, numInputs);   // 입력 모니터링 트랙이 입력을 쓴다
+            recorder_->push (in, numInputs, numSamples, position, playing);   // 입력을 이 블록이 재생하는 곡 위치와 함께 넘깁니다.
+        active_->process (out, numOutputs, numSamples, in, numInputs);   // 입력 모니터링 트랙이 입력을 사용합니다.
         return;
     }
     for (int ch = 0; ch < numOutputs; ++ch)

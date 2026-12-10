@@ -19,8 +19,8 @@ juce::String lufsText (float v) { return v <= mr::LoudnessMeter::silent + 1.0f ?
 
 AnalyzerPanel::AnalyzerPanel()
 {
-    reset_.setButtonText (juce::String::fromUTF8 ("다시 재기"));
-    reset_.setTooltip (juce::String::fromUTF8 ("통합 라우드니스와 트루 피크를 처음부터 다시 잽니다"));
+    reset_.setButtonText (juce::String::fromUTF8 ("다시 측정"));
+    reset_.setTooltip (juce::String::fromUTF8 ("통합 라우드니스와 트루 피크를 처음부터 다시 측정합니다."));
     reset_.setWantsKeyboardFocus (false);
     reset_.onClick = [this] { if (onReset) onReset(); };
     addAndMakeVisible (reset_);
@@ -47,7 +47,7 @@ void AnalyzerPanel::update (mr::RealtimePlayer* player, std::optional<double> ta
     }
     auto& meter = player->loudness();
     reading_ = { meter.momentary(), meter.shortTerm(), meter.integrated(), meter.truePeakDb(), meter.measuredSeconds() };
-    // 스펙트럼: 마지막 4096 샘플에 한 창을 씌워 크기를 dB 로 (0 dBFS 사인파가 0 dB)
+    // 스펙트럼: 마지막 4096 샘플에 Hann 창을 적용하고 크기를 dB로 변환합니다. 0 dBFS 사인파가 0 dB가 됩니다.
     player->copyMasterSamples (samples_.data(), size);
     std::copy (samples_.begin(), samples_.end(), work_.begin());
     std::fill (work_.begin() + size, work_.end(), 0.0f);
@@ -64,9 +64,9 @@ void AnalyzerPanel::update (mr::RealtimePlayer* player, std::optional<double> ta
         float m = 0.0f;
         for (int b = b0; b < b1; ++b)
             m = std::max (m, work_[(size_t) b]);
-        const float db = juce::Decibels::gainToDecibels (m * 4.0f / (float) size, lowDb);   // 한 창의 이득 0.5 를 되돌린다
+        const float db = juce::Decibels::gainToDecibels (m * 4.0f / (float) size, lowDb);   // Hann 창의 이득 0.5를 보정합니다.
         auto& v = shown_[(size_t) c];
-        v = db > v ? db : std::max (db, v - 1.5f);   // 오를 때는 바로, 내릴 때는 천천히
+        v = db > v ? db : std::max (db, v - 1.5f);   // 값이 오를 때는 바로 따르고 내릴 때는 천천히 내립니다.
     }
     repaint();
 }
@@ -80,7 +80,7 @@ void AnalyzerPanel::paint (juce::Graphics& g)
     g.setFont (uiFont (12.0f, true));
     g.drawText (juce::String::fromUTF8 ("마스터 분석"), getLocalBounds().reduced (10, 6).removeFromTop (18), juce::Justification::centredLeft);
 
-    // 스펙트럼과 눈금
+    // 스펙트럼과 눈금을 그립니다.
     const auto area = spectrumArea();
     g.setColour (colours::laneA);
     g.fillRect (area);
@@ -115,7 +115,7 @@ void AnalyzerPanel::paint (juce::Graphics& g)
         g.strokePath (p, juce::PathStrokeType (1.2f));
     }
 
-    // 라우드니스
+    // 라우드니스 값을 그립니다.
     auto rows = getLocalBounds().reduced (10, 0).withTop (area.getBottom() + 18).withTrimmedBottom (44);
     const auto row = [&] (const juce::String& label, const juce::String& value, juce::Colour colour)
     {
@@ -128,21 +128,21 @@ void AnalyzerPanel::paint (juce::Graphics& g)
         g.drawText (value, r, juce::Justification::centredRight);
     };
     row (juce::String::fromUTF8 ("순간 (400 ms)"), lufsText (reading_.momentary) + " LUFS", colours::text);
-    row (juce::String::fromUTF8 ("단기 (3 초)"), lufsText (reading_.shortTerm) + " LUFS", colours::text);
+    row (juce::String::fromUTF8 ("단기 (3초)"), lufsText (reading_.shortTerm) + " LUFS", colours::text);
     juce::Colour integratedColour = colours::text;
     juce::String targetText;
     if (target_ && reading_.integrated > mr::LoudnessMeter::silent + 1.0f)
     {
         const double diff = reading_.integrated - *target_;
         integratedColour = std::abs (diff) <= 1.0 ? colours::solo : colours::mute;
-        targetText = juce::String::fromUTF8 ("목표 ") + juce::String (*target_, 1) + juce::String::fromUTF8 (" 에서 ") + (diff >= 0.0 ? "+" : "") + juce::String (diff, 1);
+        targetText = juce::String::fromUTF8 ("목표 ") + juce::String (*target_, 1) + juce::String::fromUTF8 ("에서 ") + (diff >= 0.0 ? "+" : "") + juce::String (diff, 1);
     }
     row (juce::String::fromUTF8 ("통합"), lufsText (reading_.integrated) + " LUFS", integratedColour);
     row (juce::String::fromUTF8 ("트루 피크"), lufsText (reading_.truePeak) + " dBTP", reading_.truePeak > -1.0f ? colours::danger : colours::text);
     auto info = rows.removeFromTop (34);
     g.setColour (colours::textFaint);
     g.setFont (uiFont (11.0f));
-    g.drawFittedText (juce::String::fromUTF8 ("잰 시간 ") + juce::String ((int) reading_.seconds / 60) + ":" + juce::String ((int) reading_.seconds % 60).paddedLeft ('0', 2)
+    g.drawFittedText (juce::String::fromUTF8 ("측정 시간 ") + juce::String ((int) reading_.seconds / 60) + ":" + juce::String ((int) reading_.seconds % 60).paddedLeft ('0', 2)
                           + (targetText.isNotEmpty() ? ",  " + targetText : juce::String()),
                       info, juce::Justification::centredLeft, 2);
 }
