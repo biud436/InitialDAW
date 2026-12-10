@@ -14,7 +14,12 @@ namespace
 
 constexpr double kRate = 48000.0;
 
-// 4초 동안 크기 0.5 의 440 Hz 사인파 (오디오 클립으로 튼다). 버스 효과는 지연이 없는 딜레이 (리버브의 지연은 오프라인만 되돌린다)
+/**
+ * 4초 동안 크기 0.5의 440 Hz 사인파 파일을 생성합니다.
+ *
+ * 이 파일은 오디오 클립으로 재생합니다.
+ * 버스 효과는 레이턴시가 없는 딜레이입니다. 리버브의 레이턴시는 오프라인에서만 보정하기 때문입니다.
+ */
 juce::File toneFile()
 {
     const auto file = mrtest::outputDir().getChildFile ("fader_tone.wav");
@@ -97,7 +102,7 @@ double maxDiff (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float
 
 TEST (mixer_automation_follows_the_fader_and_pan_curves)
 {
-    // 버스는 뮤트 (센드의 딜레이를 빼고 잰다). 페이더는 0~1초 -24 dB, 1~2초 -24 에서 0 으로, 2초 뒤 0. 밸런스는 3초에 왼쪽 끝
+    // 센드의 딜레이를 제외하고 측정하도록 버스는 뮤트합니다. 페이더는 0~1초 -24 dB, 1~2초 -24에서 0으로, 2초 뒤 0입니다. 밸런스는 3초에 왼쪽 끝입니다.
     const auto c = composition (song (R"({ "automation": { "gainDb": [ { "beat": 0, "value": -24, "curve": "step" }, { "beat": 2, "value": -24 }, { "beat": 4, "value": 0 } ],
                                                           "pan": [ { "beat": 0, "value": 0, "curve": "step" }, { "beat": 6, "value": -1 } ] } })",
                                       R"({ "mute": true })"));
@@ -105,9 +110,9 @@ TEST (mixer_automation_follows_the_fader_and_pan_curves)
     const auto out = offline (c, "fader_curve.wav");
     const float full = 0.5f / std::sqrt (2.0f);
     CHECK_NEAR (rms (out, 0, 0.1, 0.9), full * 0.0630957f, 0.002);   // -24 dB
-    CHECK (rms (out, 0, 1.2, 1.4) < rms (out, 0, 1.6, 1.8));         // 오른다
+    CHECK (rms (out, 0, 1.2, 1.4) < rms (out, 0, 1.6, 1.8));         // 커집니다.
     CHECK_NEAR (rms (out, 0, 2.1, 2.9), full, 0.005);
-    CHECK_NEAR (rms (out, 1, 3.1, 3.9), 0.0, 0.002);                 // 밸런스가 왼쪽 끝
+    CHECK_NEAR (rms (out, 1, 3.1, 3.9), 0.0, 0.002);                 // 밸런스가 왼쪽 끝입니다.
     CHECK_NEAR (rms (out, 0, 3.1, 3.9), full, 0.005);
 
     auto bad = mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "A", "instrument": "synth.piano", "notes": [],
@@ -129,7 +134,7 @@ TEST (mixer_automation_realtime_matches_offline_on_tracks_buses_and_master)
     CHECK (rms (reference, 0, 0.5, 3.5) > 0.05f);
     CHECK (maxDiff (live, reference) < 1.0e-5);
 
-    // 곡선을 바꾼 편집은 재생기를 다시 만들지 않고 바꿔 끼운다: 새로 만든 재생기와 같다
+    // 오토메이션을 변경한 편집은 재생기를 다시 생성하지 않고 교체하며 결과는 새로 생성한 재생기와 같습니다.
     const auto edited = composition (song (R"({ "automation": { "gainDb": [ { "beat": 0, "value": 0 }, { "beat": 8, "value": -20 } ] } })",
                                            R"({ "gainDb": -6 })", R"({ "automation": { "pan": [ { "beat": 0, "value": -0.3 } ] } })"));
     RealtimePlayer applied (c, playerOptions());

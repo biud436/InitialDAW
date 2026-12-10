@@ -1,6 +1,6 @@
 {
  "title": "Dexed demo",
- "comment": "악기 패널(플러그인의 자체 화면)을 확인하는 예제. Dexed 는 ./build.sh --plugins 로 받는다. 없으면 synth.ep 로 대신한다.",
+ "comment": "악기 패널(플러그인의 자체 화면)을 확인하는 예제입니다. Dexed는 ./build.sh --plugins로 내려받고 없으면 synth.ep로 대체합니다.",
  "tempo": 84,
  "performance": {
   "humanizeSeed": 4,

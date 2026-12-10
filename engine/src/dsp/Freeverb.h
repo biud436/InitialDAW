@@ -1,5 +1,10 @@
-// 알고리즘 리버브: 빗살 필터 여덟과 올패스 넷을 좌우에 두는 Freeverb 구조 (Jezar 의 공개 알고리즘).
-// 매개변수와 크기 배율, 0.01초 선형 변화는 지금까지 쓰던 JUCE Reverb 와 같아 같은 곡이 같은 샘플로 렌더링된다.
+/**
+ * 알고리즘 리버브입니다.
+ *
+ * 좌우마다 빗살 필터 여덟 개와 올패스 네 개를 두는 Freeverb 구조(Jezar의 공개 알고리즘)입니다.
+ * 파라미터, 음량 배율, 0.01초 선형 변화는 이전에 사용하던 JUCE Reverb와 같습니다.
+ * 그래서 같은 곡이 같은 샘플로 렌더링됩니다.
+ */
 #pragma once
 
 #include <vector>
@@ -7,7 +12,9 @@
 namespace mr::dsp
 {
 
-// 목표값으로 정해진 샘플 수에 걸쳐 일정하게 옮겨 가는 값
+/**
+ * 지정한 샘플 수에 걸쳐 목표값으로 일정하게 이동하는 값입니다.
+ */
 class LinearRamp
 {
 public:
@@ -25,12 +32,41 @@ class Freeverb
 public:
     struct Parameters
     {
-        float roomSize = 0.5f;   // 0~1
-        float damping = 0.5f;    // 0~1
-        float wetLevel = 0.33f;  // 0~1 (내부에서 3 배)
-        float dryLevel = 0.4f;   // 0~1 (내부에서 2 배)
-        float width = 1.0f;      // 0~1
-        float freezeMode = 0.0f; // 0.5 이상이면 잔향을 붙든다
+        /**
+         * 방 크기(0~1)
+         */
+        float roomSize = 0.5f;
+
+        /**
+         * 감쇠(0~1)
+         */
+        float damping = 0.5f;
+
+        /**
+         * 웨트 레벨(0~1)
+         *
+         * 내부에서 3배로 사용합니다.
+         */
+        float wetLevel = 0.33f;
+
+        /**
+         * 드라이 레벨(0~1)
+         *
+         * 내부에서 2배로 사용합니다.
+         */
+        float dryLevel = 0.4f;
+
+        /**
+         * 스테레오 폭(0~1)
+         */
+        float width = 1.0f;
+
+        /**
+         * 프리즈 모드
+         *
+         * 0.5 이상이면 잔향을 유지합니다.
+         */
+        float freezeMode = 0.0f;
     };
 
     Freeverb();

@@ -9,7 +9,12 @@ namespace mr::dsp
 
 namespace
 {
-// 거의 같은 두 값 (상대 오차가 float 의 엡실론 안)이면 목표를 바꾸지 않는다
+/**
+ * 두 값이 거의 같은지 판단합니다.
+ *
+ * 상대 오차가 float의 엡실론 안이면 같다고 판단합니다.
+ * 거의 같으면 목표를 변경하지 않습니다.
+ */
 bool nearlyEqual (float a, float b) noexcept
 {
     if (! (std::isfinite (a) && std::isfinite (b)))
@@ -19,7 +24,12 @@ bool nearlyEqual (float a, float b) noexcept
         || diff <= std::numeric_limits<float>::epsilon() * std::max (std::abs (a), std::abs (b));
 }
 
-// x86 에서는 비정규 수를 없애려고 작은 값을 더했다 뺀다 (ARM 은 하드웨어가 처리한다)
+/**
+ * 비정규 수를 제거합니다.
+ *
+ * x86에서는 작은 값을 더했다가 뺍니다.
+ * ARM에서는 하드웨어가 처리합니다.
+ */
 inline void flushDenormal (float& x) noexcept
 {
 #if defined(__x86_64__) || defined(__i386__)
@@ -30,7 +40,7 @@ inline void flushDenormal (float& x) noexcept
 #endif
 }
 
-constexpr int combTunings[] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };   // 44100 Hz 의 샘플 수
+constexpr int combTunings[] = { 1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617 };   // 44100 Hz 기준의 샘플 수입니다.
 constexpr int allPassTunings[] = { 556, 441, 341, 225 };
 constexpr int stereoSpread = 23;
 } // namespace

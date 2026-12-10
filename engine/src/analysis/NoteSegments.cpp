@@ -14,10 +14,25 @@ namespace mr
 namespace
 {
 
-constexpr double edgeRamp = 0.01;    // 반음 옮김이 경계 앞뒤로 들어오고 나가는 시간 (초)
-constexpr double innerRamp = 0.02;   // 펴기와 비브라토가 음 안에서 들어오고 나가는 시간
-constexpr double slowWindow = 0.2;   // 느린 흔들림의 이동 평균 (초, 두 번)
-constexpr double edgeTolerance = 0.5;   // 음 머리와 꼬리에서 넘어오는 높이로 보는 거리 (반음)
+/**
+ * 반음 이동이 경계 앞뒤로 들어오고 나가는 시간(초)
+ */
+constexpr double edgeRamp = 0.01;
+
+/**
+ * 평탄화와 비브라토가 음 안에서 들어오고 나가는 시간(초)
+ */
+constexpr double innerRamp = 0.02;
+
+/**
+ * 느린 흔들림의 이동 평균 창(초, 두 번 적용)
+ */
+constexpr double slowWindow = 0.2;
+
+/**
+ * 음 머리와 꼬리에서 넘어오는 음높이로 간주하는 거리(반음)
+ */
+constexpr double edgeTolerance = 0.5;
 
 double median (std::vector<double> v)
 {
@@ -34,7 +49,11 @@ double sinSquared (double t)   // 0..1 -> 0..1
     return s * s;
 }
 
-// 가운데 맞춘 이동 평균 (양 끝은 있는 프레임만)
+/**
+ * 가운데에 맞춘 이동 평균을 반환합니다.
+ *
+ * 양 끝에서는 있는 프레임만 평균합니다.
+ */
 std::vector<double> movingAverage (const std::vector<double>& x, int half)
 {
     const size_t n = x.size();
@@ -137,7 +156,7 @@ PitchParts splitPitch (const std::vector<float>& curve, double hop)
     if (heard.empty())
         return p;
     p.centre = median (heard);
-    // 옥타브를 접고, 높이 없는 프레임은 앞뒤의 소리 있는 프레임을 곧게 잇는다 (양 끝은 붙든다)
+    // 옥타브를 접고 음높이가 없는 프레임은 앞뒤의 소리 있는 프레임을 직선으로 연결합니다. 양 끝은 끝 값을 유지합니다.
     std::vector<double> x (n, 0.0);
     for (size_t i = 0; i < n; ++i)
         if (p.voiced[i])
@@ -147,7 +166,7 @@ PitchParts splitPitch (const std::vector<float>& curve, double hop)
                 v -= 12.0 * std::round ((v - p.centre) / 12.0);
             x[i] = v;
         }
-    // 음의 처음과 끝에서 가운데와 반음의 반 넘게 다른 프레임은 이웃 음에서 넘어오는 자리라 흔들림에 넣지 않는다
+    // 음의 처음과 끝에서 가운데와 반음의 절반 넘게 다른 프레임은 이웃 음에서 넘어오는 위치이므로 흔들림 계산에 포함하지 않습니다.
     auto transition = [&] (size_t i) { return ! p.voiced[i] || std::abs (x[i] - p.centre) > edgeTolerance; };
     for (size_t i = 0; i < n && transition (i); ++i)
         p.voiced[i] = false;
@@ -180,7 +199,7 @@ PitchParts splitPitch (const std::vector<float>& curve, double hop)
 double pitchEditShape (const PitchParts& parts, size_t frame, const PitchEdit& edit)
 {
     if (frame >= parts.slow.size() || ! parts.voiced[frame])
-        return 0.0;   // 높이 없는 프레임과 이웃 음에서 넘어오는 자리
+        return 0.0;   // 음높이가 없는 프레임과 이웃 음에서 넘어오는 위치입니다.
     const double drift = std::clamp (parts.slow[frame] - parts.centre, -3.0, 3.0);
     const double fast = std::clamp (parts.fast[frame], -1.5, 1.5);
     return -edit.flatten * drift + (edit.vibrato - 1.0) * fast;
@@ -229,7 +248,7 @@ std::vector<CorrectionPoint> pitchEditCurve (const std::vector<PitchFrame>& fram
         const double s0 = e.seconds - offset, s1 = e.endSeconds() - offset;
         if (s1 + edgeRamp < frames.front().seconds || s0 - edgeRamp > frames.back().seconds)
             continue;
-        // 음 안의 잰 높이로 흔들림을 나눈다
+        // 음 안에서 측정한 음높이로 흔들림을 나눕니다.
         const size_t first = at (s0), last = at (s1);
         std::vector<float> curve;
         for (size_t i = first; i < last && i < n; ++i)
@@ -326,7 +345,7 @@ std::shared_ptr<const std::vector<NoteSegment>> fileNoteSegments (const juce::Fi
     }
     auto result = std::make_shared<const std::vector<NoteSegment>> (std::move (segments));
     std::lock_guard<std::mutex> lock (segmentMutex());
-    // 다른 스레드가 먼저 넣었으면 그것을 쓴다 (넣은 목록은 바꾸지 않는다: 음을 가리키는 포인터가 살아 있다)
+    // 다른 스레드가 먼저 저장했으면 그 목록을 사용합니다. 음을 가리키는 포인터가 남아 있으므로 저장한 목록은 변경하지 않습니다.
     return segmentCache().emplace (segmentKey (audio), result).first->second;
 }
 

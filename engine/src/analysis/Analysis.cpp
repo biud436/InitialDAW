@@ -20,7 +20,7 @@ std::optional<double> integratedLoudness (const juce::AudioBuffer<float>& buffer
         return std::nullopt;
 
     const int subBlocks = numSamples / sub;
-    std::vector<double> energy ((size_t) subBlocks, 0.0);   // 100ms 마다 채널 합 제곱합
+    std::vector<double> energy ((size_t) subBlocks, 0.0);   // 100ms마다의 채널 합 제곱합입니다.
     for (int ch = 0; ch < channels; ++ch)
     {
         KBiquad shelf, hp;
@@ -38,7 +38,7 @@ std::optional<double> integratedLoudness (const juce::AudioBuffer<float>& buffer
         }
     }
 
-    std::vector<double> blocks;   // 400ms 블록의 평균 제곱 (채널 합)
+    std::vector<double> blocks;   // 400ms 블록의 평균 제곱(채널 합)입니다.
     for (int b = 0; b + 3 < subBlocks; ++b)
         blocks.push_back ((energy[(size_t) b] + energy[(size_t) b + 1] + energy[(size_t) b + 2] + energy[(size_t) b + 3]) / (4.0 * sub));
 
@@ -69,7 +69,7 @@ std::optional<double> integratedLoudness (const juce::AudioBuffer<float>& buffer
 
 const std::vector<std::vector<double>>& truePeakInterpolator()
 {
-    constexpr int half = 6;   // 위상마다 탭 [-5, 6]
+    constexpr int half = 6;   // 위상마다 탭 [-5, 6]을 사용합니다.
     static const auto coefficients = []
     {
         std::vector<std::vector<double>> c (3, std::vector<double> (2 * half, 0.0));
@@ -78,7 +78,7 @@ const std::vector<std::vector<double>>& truePeakInterpolator()
             double sum = 0.0;
             for (int j = -half + 1; j <= half; ++j)
             {
-                const double t = (double) j - p / 4.0;   // 보간점에서 j 샘플까지
+                const double t = (double) j - p / 4.0;   // 보간점에서 j 샘플까지의 거리입니다.
                 const double sinc = std::abs (t) < 1.0e-12 ? 1.0 : std::sin (3.141592653589793 * t) / (3.141592653589793 * t);
                 const double w = 0.42 + 0.5 * std::cos (3.141592653589793 * t / half) + 0.08 * std::cos (2.0 * 3.141592653589793 * t / half);
                 c[(size_t) p - 1][(size_t) (j + half - 1)] = sinc * w;

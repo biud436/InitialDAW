@@ -22,7 +22,11 @@ void appendVarLen (std::vector<uint8_t>& out, uint32_t v)
         out.push_back (tmp[--n]);
 }
 
-// 가변 길이 값을 읽는다. 다 읽지 못하면 false.
+/**
+ * 가변 길이 값을 읽습니다.
+ *
+ * 끝까지 읽지 못하면 false를 반환합니다.
+ */
 bool readVarLen (const uint8_t*& p, const uint8_t* end, uint32_t& value)
 {
     value = 0;
@@ -74,7 +78,11 @@ Event meta (int type, const std::vector<uint8_t>& data, double time)
     return e;
 }
 
-// 트랙 청크의 이벤트를 시각을 더해 가며 읽는다 (러닝 스테이터스, 메타, 시스템 익스클루시브)
+/**
+ * 트랙 청크의 이벤트를 시각을 누적하며 읽습니다.
+ *
+ * 러닝 스테이터스, 메타 이벤트, 시스템 익스클루시브를 처리합니다.
+ */
 Sequence readTrack (const uint8_t* p, const uint8_t* end)
 {
     Sequence seq;
@@ -346,7 +354,7 @@ std::optional<File> read (const std::vector<uint8_t>& bytes)
     uint32_t id = 0, length = 0, format = 0, tracks = 0, division = 0;
     if (! readBig (p, end, 4, id))
         return std::nullopt;
-    if (id == 0x52494646)   // RIFF 안의 MIDI: 앞 몇 낱말 안에서 MThd 를 찾는다
+    if (id == 0x52494646)   // RIFF 안의 MIDI이면 앞쪽 몇 워드 안에서 MThd를 찾습니다.
     {
         bool found = false;
         for (int i = 0; i < 8 && ! found; ++i)
@@ -380,7 +388,7 @@ std::optional<File> read (const std::vector<uint8_t>& bytes)
         {
             auto seq = readTrack (p, p + size);
             seq.sort();
-            // 같은 시각에서 음 켜짐이 같은 음의 끔보다 앞이면 자리를 바꾼다 (끈 뒤에 다시 켠 것으로 읽는다)
+            // 같은 시각에서 음 켜짐이 같은 음의 끔보다 앞이면 두 이벤트의 순서를 교환합니다. 끈 뒤에 다시 켠 것으로 해석합니다.
             size_t i = 0;
             while (i < seq.size())
             {

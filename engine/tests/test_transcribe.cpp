@@ -18,10 +18,14 @@ struct Tone
 {
     double start, end, midi, gainDb;
     double vibratoCents = 0.0;
-    bool dipAtStart = false;   // 앞 음과 같은 높이를 다시 친다 (어택 앞의 골)
+    bool dipAtStart = false;   // 앞 음과 같은 음높이를 다시 치는지 여부(어택 앞의 골)입니다.
 };
 
-// 배음 다섯의 소리를 이어 붙인다. 이어지는 음은 위상이 이어진다 (레가토)
+/**
+ * 배음 다섯으로 된 소리를 이어 붙입니다.
+ *
+ * 이어지는 음은 위상이 이어집니다(레가토).
+ */
 std::vector<float> melody (const std::vector<Tone>& tones, double seconds)
 {
     std::vector<float> x ((size_t) (seconds * rate), 0.0f);
@@ -30,7 +34,7 @@ std::vector<float> melody (const std::vector<Tone>& tones, double seconds)
     for (size_t i = 0; i < x.size(); ++i)
     {
         const double t = i / rate;
-        x[i] = (float) (noise.gaussian() * 0.0005);   // -66 dBFS 쯤의 잡음
+        x[i] = (float) (noise.gaussian() * 0.0005);   // -66 dBFS쯤의 노이즈입니다.
         for (const auto& tone : tones)
         {
             if (t < tone.start || t >= tone.end)
@@ -66,7 +70,7 @@ TEST (pitch_track_follows_a_tone)
 
 TEST (transcribe_finds_the_notes_of_a_melody)
 {
-    // 쉼 뒤의 C4, 이어지는 E4 (레가토), 쉼 뒤의 G4, 같은 G4 를 다시 치기, 비브라토(±30 센트)의 A4, 여린 D3
+    // 쉼 뒤의 C4, 이어지는 E4(레가토), 쉼 뒤의 G4, 같은 G4를 다시 치기, 비브라토(±30 센트)의 A4, 여린 D3입니다.
     const std::vector<Tone> tones { { 0.10, 0.60, 60, 0 }, { 0.60, 1.10, 64, 0 }, { 1.25, 1.70, 67, 0 }, { 1.70, 2.10, 67, 0, 0.0, true },
                                     { 2.30, 3.00, 69, 0, 30.0 }, { 3.20, 3.60, 50, -12 } };
     const auto x = melody (tones, 4.0);
@@ -86,9 +90,9 @@ TEST (transcribe_finds_the_notes_of_a_melody)
     std::printf ("    worst start %.1f ms, worst end %.1f ms\n", worstStart * 1000.0, worstEnd * 1000.0);
     CHECK (worstStart < 0.025);
     CHECK (worstEnd < 0.04);
-    // 12 dB 여린 음은 세기가 낮다
+    // 12 dB 여린 음은 벨로시티가 낮습니다.
     CHECK (notes[5].velocity < notes[0].velocity - 12);
-    CHECK (std::abs (notes[4].cents) < 10.0);   // 비브라토의 가운데
+    CHECK (std::abs (notes[4].cents) < 10.0);   // 비브라토의 가운데입니다.
 }
 
 TEST (transcribe_ignores_noise_and_silence)
@@ -112,7 +116,7 @@ TEST (transcribe_reads_a_part_of_a_file)
     writeWav (file, b, b.getNumSamples(), rate, 24);
     const auto all = transcribeMelody (file);
     CHECK (all.size() == 2 && all[0].pitch == 62 && all[1].pitch == 65);
-    // 0.9초부터: 둘째 음만, 시각은 파일의 초
+    // 0.9초부터 받아 적으면 둘째 음만 남고 시각은 파일의 초입니다.
     const auto part = transcribeMelody (file, 0.9, 0.8);
     REQUIRE (part.size() == 1);
     CHECK_EQ (part[0].pitch, 65);

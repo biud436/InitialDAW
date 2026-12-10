@@ -19,7 +19,12 @@ namespace mr
 namespace
 {
 
-constexpr uint32_t oggSerial = 0x494e4954;   // 같은 곡이 같은 바이트가 되도록 스트림 번호를 고정한다
+/**
+ * Ogg 스트림 번호
+ *
+ * 같은 곡이 같은 바이트가 되도록 스트림 번호를 고정합니다.
+ */
+constexpr uint32_t oggSerial = 0x494e4954;
 
 void prepareFile (const juce::File& file)
 {
@@ -36,7 +41,9 @@ void checkWavBitDepth (int bitDepth)
         throw Failure ("invalid-input", "bit depth must be 16, 24 or 32, got " + std::to_string (bitDepth));
 }
 
-// 버퍼의 채널 포인터 (start 부터)
+/**
+ * 버퍼의 start부터 시작하는 채널 포인터를 반환합니다.
+ */
 std::vector<const float*> channelPointers (const juce::AudioBuffer<float>& buffer, int start)
 {
     std::vector<const float*> out ((size_t) buffer.getNumChannels());
@@ -55,7 +62,12 @@ void appendLE32 (std::vector<uint8_t>& out, uint32_t v)
         out.push_back ((uint8_t) (v >> (8 * i)));
 }
 
-// Vorbis 주석의 몸통: 공급자 문자열, 주석 수, 주석들 (Ogg 는 앞에 0x03 "vorbis", 뒤에 틀 비트가 붙는다)
+/**
+ * Vorbis 주석의 본문을 생성합니다.
+ *
+ * 본문은 공급자 문자열, 주석 수, 주석들입니다.
+ * Ogg에서는 앞에 0x03 "vorbis"가 붙고 뒤에 프레이밍 비트가 붙습니다.
+ */
 std::vector<uint8_t> vorbisCommentBody (const std::string& vendor, const std::vector<std::string>& comments)
 {
     std::vector<uint8_t> out;
@@ -70,7 +82,11 @@ std::vector<uint8_t> vorbisCommentBody (const std::string& vendor, const std::ve
     return out;
 }
 
-// 몸통에서 공급자와 주석을 읽는다. 잘못되면 false.
+/**
+ * 본문에서 공급자와 주석을 읽습니다.
+ *
+ * 형식이 잘못되었으면 false를 반환합니다.
+ */
 bool parseVorbisCommentBody (const uint8_t* p, size_t n, std::string& vendor, std::vector<std::string>& comments)
 {
     if (n < 8)
@@ -120,7 +136,12 @@ uint32_t oggCrc (const uint8_t* data, size_t n)
 
 struct OggPage
 {
-    uint8_t flags = 0;   // 1 이어지는 패킷, 2 처음, 4 끝
+    /**
+     * 페이지 플래그
+     *
+     * 1은 이어지는 패킷, 2는 처음 페이지, 4는 마지막 페이지입니다.
+     */
+    uint8_t flags = 0;
     uint64_t granule = 0;
     uint32_t serial = 0;
     uint32_t sequence = 0;
@@ -176,7 +197,11 @@ void appendOggPage (juce::MemoryOutputStream& out, const OggPage& p)
     out.write (page.data(), page.size());
 }
 
-// 처음 세 패킷(식별, 주석, 설정), 그것이 든 쪽 수, 설정 패킷이 쪽의 끝에서 끝나는지
+/**
+ * Ogg 스트림의 처음 세 패킷(식별, 주석, 설정)입니다.
+ *
+ * 세 패킷이 든 페이지 수와 설정 패킷이 페이지 끝에서 끝나는지도 담습니다.
+ */
 struct OggHeaders
 {
     std::array<std::vector<uint8_t>, 3> packets;
@@ -209,7 +234,11 @@ std::optional<OggHeaders> oggHeaderPackets (const std::vector<OggPage>& pages)
     return std::nullopt;
 }
 
-// 주석 패킷을 바꾸고 모든 쪽의 스트림 번호, 차례, CRC 를 다시 쓴다
+/**
+ * Ogg 파일의 주석 패킷을 교체합니다.
+ *
+ * 모든 페이지의 스트림 번호, 순번, CRC를 다시 기록합니다.
+ */
 juce::MemoryBlock rewriteOggHeaders (const juce::MemoryBlock& in, const std::vector<std::string>& comments)
 {
     const auto pages = parseOggPages ((const uint8_t*) in.getData(), in.getSize());
@@ -231,7 +260,7 @@ juce::MemoryBlock rewriteOggHeaders (const juce::MemoryBlock& in, const std::vec
 
     juce::MemoryOutputStream out;
     uint32_t sequence = 0;
-    // 식별 패킷은 첫 쪽에 혼자 둔다
+    // 식별 패킷은 첫 페이지에 단독으로 둡니다.
     OggPage first;
     first.flags = 2;
     first.serial = oggSerial;
@@ -245,7 +274,8 @@ juce::MemoryBlock rewriteOggHeaders (const juce::MemoryBlock& in, const std::vec
     first.body = packets[0];
     appendOggPage (out, first);
 
-    // 주석과 설정 패킷: 쪽마다 마디 값 255 개까지. 패킷이 끝나는 쪽은 granule 0, 아니면 -1
+    // 주석과 설정 패킷은 페이지마다 lacing 값 255개까지 담습니다.
+    // 패킷이 끝나는 페이지는 granule이 0이고 나머지 페이지는 -1입니다.
     std::vector<uint8_t> lacing, data;
     std::vector<bool> ends;
     for (const auto* packet : std::initializer_list<const std::vector<uint8_t>*> { &comment, &packets[2] })
@@ -323,7 +353,11 @@ std::optional<std::pair<std::vector<FlacBlock>, size_t>> parseFlacBlocks (const 
 
 constexpr uint8_t flacVorbisComment = 4;
 
-// Vorbis 주석 블록을 바꾸거나 STREAMINFO 뒤에 넣는다 (FLAC 에는 틀 비트가 없다)
+/**
+ * FLAC 파일의 Vorbis 주석 블록을 교체하거나 STREAMINFO 뒤에 삽입합니다.
+ *
+ * FLAC에는 프레이밍 비트가 없습니다.
+ */
 juce::MemoryBlock rewriteFlacComments (const juce::MemoryBlock& in, const std::vector<std::string>& comments)
 {
     const auto* d = (const uint8_t*) in.getData();
@@ -377,8 +411,8 @@ juce::MemoryBlock encodeMp3 (const juce::AudioBuffer<float>& buffer, int start, 
     lame_set_brate (l, kbps);
     lame_set_quality (l, 2);
     lame_set_num_samples (l, (unsigned long) numSamples);
-    lame_set_bWriteVbrTag (l, 1);              // 정보 프레임: 인코더 지연과 끝에 덧붙인 샘플 수
-    lame_set_write_id3tag_automatic (l, 0);    // ID3v2 는 직접 앞에 쓴다
+    lame_set_bWriteVbrTag (l, 1);              // 정보 프레임에 인코더 지연과 끝에 덧붙인 샘플 수를 기록합니다.
+    lame_set_write_id3tag_automatic (l, 0);    // ID3v2는 직접 앞에 기록합니다.
     if (! title.empty())
     {
         id3tag_init (l);
@@ -413,7 +447,7 @@ juce::MemoryBlock encodeMp3 (const juce::AudioBuffer<float>& buffer, int start, 
         throw Failure ("io", "the MP3 encoder failed while flushing (" + std::to_string (tail) + ")");
     out.write (mp3.data(), (size_t) tail);
 
-    // 첫 프레임 자리에 비워 둔 정보 프레임을 채운다
+    // 첫 프레임 위치에 비워 둔 정보 프레임을 채웁니다.
     auto data = out.getMemoryBlock();
     std::vector<unsigned char> info (4096);
     const size_t infoSize = lame_get_lametag_frame (l, info.data(), info.size());
@@ -531,7 +565,7 @@ void writeAudioFile (const juce::File& file, const juce::AudioBuffer<float>& buf
             checkWavBitDepth (format.bitDepth);
             std::optional<codec::WavLoop> smpl;
             if (loop)
-                smpl = codec::WavLoop { *tags.loopStart, *tags.loopEnd - 1 };   // smpl 청크: 정방향 무한 반복 하나, 끝 샘플을 포함한다
+                smpl = codec::WavLoop { *tags.loopStart, *tags.loopEnd - 1 };   // smpl 청크는 정방향 무한 반복 하나이고 끝 샘플을 포함합니다.
             const auto channels = channelPointers (buffer, start);
             writeBytes (file, toBlock (codec::encodeWav (channels.data(), buffer.getNumChannels(), numSamples, sampleRate, format.bitDepth, smpl)));
             return;
@@ -561,7 +595,7 @@ void writeAudioFile (const juce::File& file, const juce::AudioBuffer<float>& buf
             writeBytes (file, encodeMp3 (buffer, start, numSamples, sampleRate, quality, tags.title));
             return;
 #else
-            return;   // checkAudioFileFormat 이 이미 거절했다
+            return;   // checkAudioFileFormat이 이미 거부했습니다.
 #endif
         }
     }

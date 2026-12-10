@@ -1,5 +1,5 @@
-# FLAC 과 Ogg Vorbis 코덱 (BSD): ./build.sh 가 external/flac, external/libogg, external/libvorbis 에 릴리스 소스를 받는다.
-# 엔진과 같은 최적화(-O3)로, 빠른 수학 계산 없이 정적 라이브러리로 빌드한다 (같은 오디오가 같은 바이트로 인코딩된다).
+# FLAC과 Ogg Vorbis 코덱(BSD)입니다. ./build.sh가 external/flac, external/libogg, external/libvorbis에 릴리스 소스를 내려받습니다.
+# 같은 오디오가 같은 바이트로 인코딩되도록 엔진과 같은 최적화(-O3)를 사용하고 빠른 수학 계산 없이 정적 라이브러리로 빌드합니다.
 
 set(MUSIC_RENDER_FLAC_DIR "${CMAKE_SOURCE_DIR}/external/flac/src" CACHE PATH "libFLAC release source tree")
 set(MUSIC_RENDER_OGG_DIR "${CMAKE_SOURCE_DIR}/external/libogg/src" CACHE PATH "libogg release source tree")
@@ -58,7 +58,7 @@ add_library(music_render_vorbis STATIC
 target_include_directories(music_render_vorbis SYSTEM PUBLIC "${MUSIC_RENDER_VORBIS_DIR}/include" PRIVATE "${MUSIC_RENDER_VORBIS_DIR}/lib")
 target_link_libraries(music_render_vorbis PUBLIC music_render_ogg)
 
-# ---- libFLAC (Ogg 감싸기는 쓰지 않는다) ----
+# ---- libFLAC (Ogg 감싸기는 사용하지 않음) ----
 set(MUSIC_RENDER_FLAC_SOURCES bitmath bitreader bitwriter cpu crc fixed float format lpc lpc_intrin_neon md5 memory
     metadata_iterators metadata_object stream_decoder stream_encoder stream_encoder_framing window)
 list(TRANSFORM MUSIC_RENDER_FLAC_SOURCES PREPEND "${MUSIC_RENDER_FLAC_DIR}/src/libFLAC/")
@@ -72,7 +72,7 @@ if(APPLE)
   target_compile_definitions(music_render_flac PRIVATE FLAC__SYS_DARWIN=1)
 endif()
 if(CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
-  # 이전 JUCE 빌드와 같은 코드 경로 (NEON 내장 함수를 쓴다)
+  # 이전 JUCE 빌드와 같이 NEON 내장 함수를 사용하는 코드 경로입니다.
   target_compile_definitions(music_render_flac PRIVATE FLAC__CPU_ARM64=1 FLAC__HAS_NEONINTRIN=1 FLAC__HAS_A64NEONINTRIN=1)
 endif()
 

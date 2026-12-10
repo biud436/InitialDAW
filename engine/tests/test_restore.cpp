@@ -31,14 +31,22 @@ double rms (const float* x, int from, int to)
 
 double db (double ratio) { return 20.0 * std::log10 (std::max (ratio, 1.0e-12)); }
 
-// 스테레오 버퍼의 두 채널 RMS (구간, 초)
+/**
+ * 스테레오 버퍼의 두 채널 RMS를 반환합니다.
+ *
+ * 범위는 초 단위입니다.
+ */
 double rms2 (const juce::AudioBuffer<float>& b, double from, double to)
 {
     const double l = rms (b.getReadPointer (0), at (from), at (to)), r = rms (b.getReadPointer (1), at (from), at (to));
     return std::sqrt (0.5 * (l * l + r * r));
 }
 
-// 두 버퍼 차이의 RMS (구간, 초)
+/**
+ * 두 버퍼 차이의 RMS를 반환합니다.
+ *
+ * 범위는 초 단위입니다.
+ */
 double differenceRms (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b, double from, double to)
 {
     double s = 0.0;
@@ -52,7 +60,11 @@ double differenceRms (const juce::AudioBuffer<float>& a, const juce::AudioBuffer
     return std::sqrt (s / std::max (1, n));
 }
 
-// 한 주파수의 크기 (사인파 진폭으로, 구간의 해닝 창 DFT)
+/**
+ * 한 주파수의 크기를 사인파 진폭으로 반환합니다.
+ *
+ * 범위에 해닝 창을 적용한 DFT로 계산합니다.
+ */
 double toneAmplitude (const float* x, double from, double to, double hz)
 {
     const int a = at (from), n = at (to) - a;
@@ -75,8 +87,13 @@ double envelope (double t, double start, double end, double ramp)
     return std::sin (0.5 * kPi * in) * std::sin (0.5 * kPi * out);
 }
 
-// 깨끗한 신호: 1~3 초 사인파 화음 (A3, C#4, E4), 4~7 초 말소리를 닮은 소리 (130~170 Hz 를 오가는 기본음과 배음, 포먼트 셋, 음절 다섯).
-// 그 밖 (0~1, 3~4, 7~10 초) 은 소리가 없다
+/**
+ * 깨끗한 신호를 생성합니다.
+ *
+ * 1~3초는 사인파 화음(A3, C#4, E4)입니다.
+ * 4~7초는 말소리와 비슷한 소리입니다. 130~170 Hz를 오가는 기본음과 배음, 포먼트 셋, 음절 다섯으로 이루어집니다.
+ * 그 밖의 범위(0~1, 3~4, 7~10초)는 소리가 없습니다.
+ */
 juce::AudioBuffer<float> cleanSignal()
 {
     const int n = at (10.0);
@@ -109,7 +126,11 @@ juce::AudioBuffer<float> cleanSignal()
     return b;
 }
 
-// 채널마다 다른 흰 잡음 (RMS 가 level)
+/**
+ * 채널마다 다른 화이트 노이즈를 더합니다.
+ *
+ * RMS는 level입니다.
+ */
 void addNoise (juce::AudioBuffer<float>& b, double level, uint64_t seed)
 {
     Random random (seed);
@@ -124,7 +145,7 @@ TEST (restore_reduces_broadband_noise_and_keeps_the_signal)
 {
     const auto clean = cleanSignal();
     const double chord = rms2 (clean, 1.2, 2.8);
-    const double noiseLevel = chord * std::pow (10.0, -30.0 / 20.0);   // 화음보다 30 dB 아래
+    const double noiseLevel = chord * std::pow (10.0, -30.0 / 20.0);   // 화음보다 30 dB 아래입니다.
     auto noisy = clean;
     addNoise (noisy, noiseLevel, 7);
 
@@ -135,20 +156,20 @@ TEST (restore_reduces_broadband_noise_and_keeps_the_signal)
         s.noiseDb = 24.0;
         if (chosenProfile)
         {
-            s.profileStart = 7.5;   // 잡음만 들리는 곳
+            s.profileStart = 7.5;   // 노이즈만 들리는 위치입니다.
             s.profileLength = 1.0;
         }
         const auto report = dsp::restoreAudio (out, kRate, s);
         CHECK (report.denoised);
         CHECK_NEAR (report.noiseFloorDb, db (noiseLevel), 1.5);
-        // 잡음만 있는 자리: 20 dB 넘게 준다 (끝에서 0.2 초 떨어진 안쪽)
+        // 노이즈만 있는 위치(끝에서 0.2초 떨어진 안쪽)에서는 20 dB 넘게 줄어듭니다.
         for (const auto& [from, to] : std::vector<std::pair<double, double>> { { 0.2, 0.8 }, { 3.3, 3.8 }, { 7.3, 9.8 } })
         {
             const double reduced = db (rms2 (out, from, to) / rms2 (noisy, from, to));
             std::printf ("    profile %s, noise %.1f-%.1f s: %.1f dB\n", chosenProfile ? "chosen" : "auto", from, to, reduced);
             CHECK (reduced < -20.0);
         }
-        // 신호가 있는 자리: 크기가 깨끗한 신호와 1 dB 안, 차이는 원래 잡음보다 작다
+        // 신호가 있는 위치에서는 크기가 깨끗한 신호와 1 dB 안이고 차이는 원래 노이즈보다 작습니다.
         for (const auto& [from, to] : std::vector<std::pair<double, double>> { { 1.2, 2.8 }, { 4.1, 6.9 } })
         {
             const double level = db (rms2 (out, from, to) / rms2 (clean, from, to));
@@ -160,7 +181,7 @@ TEST (restore_reduces_broadband_noise_and_keeps_the_signal)
             CHECK (error < before);
         }
     }
-    // 잡음을 줄이지 않으면 (다른 복원도 없으면) 그대로다
+    // 노이즈를 줄이지 않고 다른 처리도 없으면 그대로입니다.
     auto same = noisy;
     dsp::restoreAudio (same, kRate, {});
     CHECK (differenceRms (same, noisy, 0.0, 10.0) == 0.0);
@@ -171,7 +192,7 @@ TEST (restore_removes_mains_hum_and_its_harmonics)
     for (const auto& [actual, nominal] : std::vector<std::pair<double, double>> { { 60.0, -1.0 }, { 49.9, 50.0 } })
     {
         auto clean = cleanSignal();
-        addNoise (clean, 1.0e-4, 3);   // -80 dB 의 잡음 바닥
+        addNoise (clean, 1.0e-4, 3);   // -80 dB의 노이즈 플로어입니다.
         auto hummed = clean;
         for (int ch = 0; ch < 2; ++ch)
             for (int i = 0; i < hummed.getNumSamples(); ++i)
@@ -193,11 +214,11 @@ TEST (restore_removes_mains_hum_and_its_harmonics)
         }
         std::printf ("    hum %.1f Hz: weakest reduction %.1f dB\n", actual, worst);
         CHECK (worst < -40.0);
-        // 화음은 그대로 (0.3 dB 안)
+        // 화음은 0.3 dB 안에서 그대로입니다.
         for (const double f : { 220.0, 277.18, 329.63 })
             CHECK (std::abs (db (toneAmplitude (out.getReadPointer (0), 1.2, 2.8, f) / toneAmplitude (clean.getReadPointer (0), 1.2, 2.8, f))) < 0.3);
     }
-    // 험이 없으면 찾지 않는다
+    // 험이 없으면 찾지 않습니다.
     auto plain = cleanSignal();
     addNoise (plain, 1.0e-4, 5);
     dsp::RestoreSettings s;
@@ -211,13 +232,13 @@ TEST (restore_fills_clicks_from_the_sound_around_them)
 {
     auto clean = cleanSignal();
     addNoise (clean, 1.0e-4, 11);
-    // 클릭이 없으면 찾지 않는다
+    // 클릭이 없으면 찾지 않습니다.
     std::vector<float> mono ((size_t) clean.getNumSamples());
     for (int i = 0; i < clean.getNumSamples(); ++i)
         mono[(size_t) i] = clean.getSample (0, i);
     CHECK (dsp::findClicks (mono.data(), (int64_t) mono.size(), kRate).empty());
 
-    // 클릭 서른: 한 샘플, 세 샘플, 1 ms 에 사라지는 튐을 소리 위, 조용한 곳에 고루
+    // 클릭 서른 개: 한 샘플, 세 샘플, 1 ms에 사라지는 튐을 소리 위와 조용한 위치에 고르게 배치합니다.
     auto clicked = clean;
     Random random (19);
     std::vector<int> places;
@@ -262,7 +283,7 @@ TEST (restore_fills_clicks_from_the_sound_around_them)
 
 TEST (restore_runs_inside_clip_playback)
 {
-    // 파일: 잡음이 섞인 화음. 클립의 restore 는 클립을 준비할 때 파일의 소리를 고친다
+    // 파일은 노이즈가 섞인 화음입니다. 클립의 restore는 클립을 준비할 때 파일의 소리를 처리합니다.
     auto noisy = cleanSignal();
     addNoise (noisy, 0.003, 23);
     const auto file = mrtest::outputDir().getChildFile ("restore_take.wav");
@@ -277,12 +298,12 @@ TEST (restore_runs_inside_clip_playback)
     CHECK (clip.restore->humHz == -1.0);
     CHECK (clip.restore->declick);
     CHECK (clip.restore->profileSeconds == 7.5);
-    // 저장 형식으로 다시 읽어도 같다
+    // 저장 형식으로 다시 읽어도 같습니다.
     const auto saved = clipJson (clip);
     CHECK (saved["restore"]["humHz"].toString() == "auto");
     CHECK ((double) saved["restore"]["profile"]["lengthSeconds"] == 1.0);
 
-    // 렌더링한 소리는 같은 값으로 직접 복원한 파일의 소리와 같다
+    // 렌더링한 소리는 같은 값으로 직접 노이즈 제거를 적용한 파일의 소리와 같습니다.
     RenderOptions o;
     o.useDefaultRegistry = false;
     o.bitDepth = 32;
@@ -305,12 +326,12 @@ TEST (restore_runs_inside_clip_playback)
     CHECK (worst < 1.0e-5);
     CHECK (db (rms2 (rendered, 7.6, 9.4) / rms2 (noisy, 7.6, 9.4)) < -15.0);
 
-    // 뒤집으면 잡음 지문 구간도 거울 자리로 간다 (10 초 파일의 7.5~8.5 초는 1.5~2.5 초)
+    // 뒤집으면 노이즈 프로필 범위도 대칭 위치로 이동합니다. 10초 파일의 7.5~8.5초는 1.5~2.5초가 됩니다.
     const auto reversed = withClipReversed (clip, 10.0);
     REQUIRE (reversed.restore.has_value());
     CHECK_NEAR (*reversed.restore->profileSeconds, 1.5, 1.0e-6);
 
-    // 범위 밖과 모르는 값은 오류다
+    // 범위 밖의 값과 모르는 값은 오류입니다.
     CHECK (mrtest::hasError (mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "T", "instrument": "audio", "clips": [ { "file": "a.wav", "startBeat": 0, "restore": { "noiseDb": 50 } } ] } ] })").diagnostics,
                              "$.tracks[0].clips[0].restore.noiseDb"));
     CHECK (mrtest::hasError (mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "T", "instrument": "audio", "clips": [ { "file": "a.wav", "startBeat": 0, "restore": { "humHz": "loud" } } ] } ] })").diagnostics,

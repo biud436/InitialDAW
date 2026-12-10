@@ -1,9 +1,9 @@
-# 음악 엔진(music-render): Composition JSON → 연주 처리 → 가상 악기 → 믹서 → WAV (docs/plans/engine.md)
+# 음악 엔진(music-render)입니다. 처리 순서는 Composition JSON → 연주 처리 → 가상 악기 → 믹서 → WAV입니다 (docs/plans/engine.md).
 #
-# 저장소 최상위 CMakeLists.txt 가 JUCE 와 sfizz 를 더한 뒤 이 디렉터리를 부른다. ./build.sh 가 설정, 빌드, 테스트를 한 번에 한다.
+# 저장소 최상위 CMakeLists.txt가 JUCE와 sfizz를 추가한 뒤 이 디렉터리를 불러옵니다. ./build.sh가 설정, 빌드, 테스트를 한 번에 실행합니다.
 
 # ---------------------------------------------------------------------------
-# 핵심 라이브러리. JUCE 모듈(오디오 장치와 GUI 포함)을 여기에 한 번만 컴파일하고, 명령행, 테스트, DAW 앱이 이것을 링크한다.
+# 핵심 라이브러리입니다. JUCE 모듈(오디오 장치와 GUI 포함)을 여기에서 한 번만 컴파일하고 명령줄, 테스트, DAW 앱이 이 라이브러리를 링크합니다.
 # ---------------------------------------------------------------------------
 include("${CMAKE_CURRENT_SOURCE_DIR}/codecs.cmake")
 
@@ -67,7 +67,7 @@ add_library(music_render_core STATIC
   src/media/Timecode.cpp
   src/media/VideoCommon.cpp)
 
-# 영상 (macOS 의 AVFoundation, ARC). 다른 플랫폼은 영상을 열지 못하는 자리표시
+# 영상은 macOS의 AVFoundation과 ARC를 사용합니다. 다른 플랫폼에서는 영상을 열지 못하는 자리표시 구현을 사용합니다.
 if(APPLE)
   target_sources(music_render_core PRIVATE src/media/Video.mm)
   set_source_files_properties(src/media/Video.mm PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
@@ -77,7 +77,7 @@ else()
 endif()
 
 target_include_directories(music_render_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-# Signalsmith Stretch 와 Linear (MIT, 머리 파일만): 오디오 클립의 늘이기와 음높이. ./build.sh 가 external/ 에 받는다. 없으면 클립을 늘이지 않는다
+# Signalsmith Stretch와 Linear(MIT, 헤더 파일만)는 오디오 클립의 타임 스트레치와 피치 시프트에 사용합니다. ./build.sh가 external/에 내려받고 없으면 클립에 타임 스트레치를 적용하지 않습니다.
 set(MUSIC_RENDER_STRETCH_DIR "${CMAKE_SOURCE_DIR}/external/signalsmith-stretch" CACHE PATH "Signalsmith Stretch source tree")
 set(MUSIC_RENDER_LINEAR_DIR "${CMAKE_SOURCE_DIR}/external/signalsmith-linear" CACHE PATH "Signalsmith Linear source tree")
 if(EXISTS "${MUSIC_RENDER_STRETCH_DIR}/include/signalsmith-stretch/signalsmith-stretch.h" AND EXISTS "${MUSIC_RENDER_LINEAR_DIR}/include/signalsmith-linear/stft.h")
@@ -116,11 +116,11 @@ if(MUSIC_RENDER_WITH_SFIZZ)
   target_link_libraries(music_render_core PRIVATE sfizz::static)
   target_compile_definitions(music_render_core PUBLIC MUSIC_RENDER_HAS_SFIZZ=1)
 endif()
-# AU 호스팅은 CoreAudioKit 의 AUGenericView 를 쓴다 (juce_add_* 대상이 아니라 직접 링크한다). FFT 는 Accelerate 의 vDSP
+# AU 호스팅은 CoreAudioKit의 AUGenericView를 사용하고 juce_add_* 대상 대신 직접 링크합니다. FFT는 Accelerate의 vDSP를 사용합니다.
 if(APPLE)
   target_link_libraries(music_render_core PUBLIC "-framework CoreAudioKit" "-framework Accelerate" "-framework AudioToolbox")
 endif()
-# 모듈의 정의와 포함 경로를 소비자에게도 넘긴다 (모듈 소스는 넘기지 않는다)
+# 모듈의 정의와 포함 경로를 이 라이브러리를 사용하는 대상에도 전달합니다. 모듈 소스는 전달하지 않습니다.
 target_compile_definitions(music_render_core INTERFACE
   $<TARGET_GENEX_EVAL:music_render_core,$<TARGET_PROPERTY:music_render_core,COMPILE_DEFINITIONS>>)
 target_include_directories(music_render_core INTERFACE
@@ -130,7 +130,7 @@ add_executable(music-render src/cli/main.cpp)
 target_link_libraries(music-render PRIVATE music_render_core)
 
 # ---------------------------------------------------------------------------
-# 테스트용 플러그인 (VST3, AU). 결정적인 사인 신스로 플러그인 호스팅을 시험한다. 시스템 폴더에 설치하지 않는다.
+# 테스트용 플러그인(VST3, AU)입니다. 결과가 결정적인 사인 신스로 플러그인 호스팅을 테스트하고 시스템 폴더에는 설치하지 않습니다.
 # ---------------------------------------------------------------------------
 option(MUSIC_RENDER_TEST_PLUGIN "Build the test synth plugin used by the tests" ON)
 if(MUSIC_RENDER_TEST_PLUGIN)

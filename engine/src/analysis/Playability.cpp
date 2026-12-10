@@ -11,16 +11,40 @@ namespace mr
 namespace
 {
 
-constexpr double struckWindow = 0.03;    // 이 박 안에 시작한 음은 함께 친다
-constexpr double rollStep = 0.1;         // 굴리는 화음의 이웃 음 사이
-constexpr double rollLength = 0.3;       // 굴리는 화음 전체
-constexpr double graceLength = 0.1;      // 앞꾸밈음의 길이와 본 음까지의 거리
+/**
+ * 함께 친 음으로 간주하는 시작 차이(박)
+ *
+ * 이 박 안에 시작한 음은 함께 친 음입니다.
+ */
+constexpr double struckWindow = 0.03;
+
+/**
+ * 굴리는 화음의 이웃 음 사이 간격
+ */
+constexpr double rollStep = 0.1;
+
+/**
+ * 굴리는 화음 전체의 길이
+ */
+constexpr double rollLength = 0.3;
+
+/**
+ * 앞꾸밈음의 길이와 본 음까지의 거리
+ */
+constexpr double graceLength = 0.1;
 constexpr double graceLead = 0.12;
 
 struct Group
 {
-    double start = 0.0;      // 첫 음의 시작
-    double last = 0.0;       // 마지막 음의 시작
+    /**
+     * 첫 음의 시작
+     */
+    double start = 0.0;
+
+    /**
+     * 마지막 음의 시작
+     */
+    double last = 0.0;
     bool rolled = false;
     std::vector<const Note*> notes;
     int low = 127, high = 0;
@@ -36,7 +60,7 @@ std::vector<Group> groupsOf (const TrackSpec& track)
     for (size_t i = 0; i < sorted.size(); ++i)
     {
         const auto* n = sorted[i];
-        // 앞꾸밈음은 손의 자리를 정하지 않는다
+        // 앞꾸밈음은 손 위치를 결정하지 않습니다.
         if (n->durationBeat <= graceLength && i + 1 < sorted.size() && sorted[i + 1]->startBeat - n->startBeat <= graceLead
             && sorted[i + 1]->startBeat - n->startBeat > struckWindow)
             continue;
@@ -141,7 +165,7 @@ PlayabilityReport checkPlayability (const Composition& c, const PlayabilityOptio
                 issue (t, g.start, "repeat", pitches, have, options.repeatSeconds);
             else if (have < options.minGapSeconds - 1.0e-9)
                 issue (t, g.start, "fast", pitches, have, options.minGapSeconds);
-            // 자리 옮김: 앞 묶음과 한 손 자리에 들지 않으면 가까운 쪽 끝이 움직인 거리만큼 시간이 든다
+            // 손 위치 이동: 앞 묶음과 한 손 위치에 들지 않으면 가까운 쪽 끝이 움직인 거리만큼 시간이 듭니다.
             if (std::max (g.high, p.high) - std::min (g.low, p.low) > options.span)
             {
                 const int travel = std::min (std::abs (g.low - p.low), std::abs (g.high - p.high));
@@ -150,7 +174,7 @@ PlayabilityReport checkPlayability (const Composition& c, const PlayabilityOptio
                     issue (t, g.start, "shift", pitches, have, need, travel);
             }
         }
-        // 페달 없이 붙든 음: 울리는 동안 새로 친 음과의 벌림
+        // 페달 없이 유지한 음: 울리는 동안 새로 친 음과의 벌림을 검사합니다.
         for (size_t i = 0; i < groups.size(); ++i)
             for (const auto* held : groups[i].notes)
             {
@@ -175,7 +199,7 @@ PlayabilityReport checkPlayability (const Composition& c, const PlayabilityOptio
         report.hands.push_back (hand);
     }
 
-    // 두 손: 같은 순간에 낮은 손의 가장 높은 음이 높은 손의 가장 낮은 음에 닿는다
+    // 두 손: 같은 순간에 낮은 손의 가장 높은 음이 높은 손의 가장 낮은 음에 닿는지 검사합니다.
     for (size_t a = 0; a < all.size(); ++a)
         for (size_t b = a + 1; b < all.size(); ++b)
         {

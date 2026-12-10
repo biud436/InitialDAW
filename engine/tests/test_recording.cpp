@@ -35,7 +35,7 @@ TEST (recorder_closes_held_notes_at_the_end_and_on_retrigger)
     MidiRecorder r;
     r.start ({}, 0.0);
     r.noteOn (1.0, 60, 100);
-    r.noteOn (2.0, 60, 110);   // 같은 음을 다시 눌렀다: 앞 음은 2.0 에서 끝난다
+    r.noteOn (2.0, 60, 110);   // 같은 음을 다시 눌렀으므로 앞 음표는 2.0에서 끝납니다.
     const auto live = r.notesSoFar (2.5);
     REQUIRE (live.size() == 2);
     CHECK_NEAR (live[0].durationBeat, 1.0, 1.0e-9);
@@ -93,11 +93,11 @@ TEST (recorder_ends_a_note_released_after_the_loop_wrapped_at_the_loop_end)
     o.loopEndBeat = 8.0;
     r.start (o, 4.0);
     r.noteOn (7.5, 60, 80);
-    r.noteOff (4.25, 60);   // 반복이 4박으로 되돌아간 뒤에 뗐다
+    r.noteOff (4.25, 60);   // 반복이 4박으로 되돌아간 뒤에 뗐습니다.
     r.noteOn (4.5, 62, 80);
     const auto take = r.finish (5.0);
     REQUIRE (take.notes.size() == 2);
-    CHECK_NEAR (take.notes[0].startBeat, 4.5, 1.0e-9);   // 시작 순서
+    CHECK_NEAR (take.notes[0].startBeat, 4.5, 1.0e-9);   // 시작 순서입니다.
     CHECK_NEAR (take.notes[1].startBeat, 7.5, 1.0e-9);
     CHECK_NEAR (take.notes[1].durationBeat, 0.5, 1.0e-9);
 
@@ -107,7 +107,7 @@ TEST (recorder_ends_a_note_released_after_the_loop_wrapped_at_the_loop_end)
     noLoop.noteOff (4.25, 60);
     const auto t2 = noLoop.finish (5.0);
     REQUIRE (t2.notes.size() == 1);
-    CHECK_NEAR (t2.notes[0].durationBeat, 0.05, 1.0e-9);   // 반복 끝을 모르면 가장 짧은 음
+    CHECK_NEAR (t2.notes[0].durationBeat, 0.05, 1.0e-9);   // 반복 끝을 모르면 가장 짧은 음표입니다.
 }
 
 TEST (recorder_records_controllers_as_thinned_lane_points)
@@ -115,12 +115,12 @@ TEST (recorder_records_controllers_as_thinned_lane_points)
     MidiRecorder r;
     r.start ({}, 0.0);
     r.controller (0.0, 64, 127);
-    r.controller (0.1, 64, 127);   // 같은 값은 두지 않는다
+    r.controller (0.1, 64, 127);   // 같은 값은 기록하지 않습니다.
     r.controller (1.0, 64, 0);
-    r.controller (1.0, 64, 20);    // 같은 박은 새 값으로
+    r.controller (1.0, 64, 20);    // 같은 박은 새 값으로 교체합니다.
     r.controller (0.5, 1, 30);
     r.controller (0.75, 1, 40);
-    r.controller (0.25, 1, 10);    // 되돌아간 뒤: 박 순서로 끼운다
+    r.controller (0.25, 1, 10);    // 되돌아간 뒤에는 박 순서로 삽입합니다.
     r.controller (2.0, kPitchBend, 0.5);
     const auto take = r.finish (3.0);
     REQUIRE (take.lanes.count (64) == 1);
@@ -151,7 +151,7 @@ TEST (recorder_cancel_discards_everything_and_merge_keeps_beat_order)
     r.noteOn (0.0, 60, 80);
     r.cancel();
     CHECK (! r.recording() && r.empty());
-    r.noteOn (1.0, 60, 80);   // 녹음하지 않을 때는 받지 않는다
+    r.noteOn (1.0, 60, 80);   // 녹음하지 않을 때는 입력받지 않습니다.
     CHECK (r.empty());
 
     AutomationLane lane;

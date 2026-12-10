@@ -64,7 +64,11 @@ double frequency (const juce::AudioBuffer<float>& b, double fromSec, double toSe
     return crossings > 1 ? (crossings - 1) * kRate / (last - first) : 0.0;
 }
 
-// 자기상관으로 찾은 기본 주파수 (배음이 많은 소리에도 맞는다)
+/**
+ * 자기상관으로 찾은 기본 주파수를 반환합니다.
+ *
+ * 배음이 많은 소리에도 맞습니다.
+ */
 double pitch (const juce::AudioBuffer<float>& b, double fromSec)
 {
     const int from = (int) (fromSec * kRate), n = 8192;
@@ -89,7 +93,12 @@ double pitch (const juce::AudioBuffer<float>& b, double fromSec)
     return bestLag > 0 ? kRate / bestLag : 0.0;
 }
 
-// 밝기의 대용: 표본 사이 차이의 RMS 를 신호의 RMS 로 나눈다 (고역이 많을수록 크다)
+/**
+ * 밝기를 대신하는 값을 반환합니다.
+ *
+ * 샘플 사이 차이의 RMS를 신호의 RMS로 나눕니다.
+ * 고역이 많을수록 큽니다.
+ */
 double brightness (const juce::AudioBuffer<float>& b, double fromSec, double toSec)
 {
     const int from = (int) (fromSec * kRate), to = (int) (toSec * kRate);
@@ -112,7 +121,11 @@ EffectSpec spec (const std::string& json)
     return s;
 }
 
-// 킥(전자 키트)이 박마다, 패드가 길게. 패드 트랙과 버스에 킥을 키로 하는 압축기
+/**
+ * 킥(전자 키트)이 박마다 울리고 패드가 길게 울리는 곡입니다.
+ *
+ * 패드 트랙과 버스에 킥을 키로 하는 컴프레서가 있습니다.
+ */
 const char* pumpJson = R"({ "tempo": 120, "render": { "tailSeconds": 0.5 },
   "buses": [ { "name": "verb", "effects": [ { "type": "compressor", "sidechain": "Kick", "thresholdDb": -36, "ratio": 12, "attackMs": 1, "releaseMs": 120 } ] } ],
   "tracks": [
@@ -153,7 +166,7 @@ TEST (sidechain_compressor_ducks_on_the_key_only)
     CHECK (during < before - 10.0);
     CHECK (std::abs (after - before) < 1.0);
 
-    // 키를 받지 못한 블록은 무음 키로 본다: 입력이 아무리 커도 줄이지 않는다
+    // 키를 입력받지 못한 블록은 무음 키로 간주하므로 입력이 아무리 커도 줄이지 않습니다.
     auto quiet = createEffect (spec (R"({ "type": "compressor", "sidechain": "Kick", "thresholdDb": -30, "ratio": 10 })"), {}, kRate, 256);
     quiet->prepare (kRate, 256);
     juce::AudioBuffer<float> loud (2, 4800);
@@ -175,9 +188,9 @@ TEST (delay_echoes_at_the_set_time_and_ping_pongs)
     fx->process (b, b.getNumSamples());
     const int d = (int) (0.1 * kRate);
     auto peakNear = [&] (int ch, int at) { return b.getMagnitude (ch, at - 2, 5); };
-    CHECK (peakNear (0, d) > 0.5f);          // 첫 메아리는 왼쪽
+    CHECK (peakNear (0, d) > 0.5f);          // 첫 반복음은 왼쪽입니다.
     CHECK (peakNear (1, d) < 0.01f);
-    CHECK (peakNear (1, 2 * d) > 0.2f);      // 둘째는 오른쪽 (되먹임 0.5)
+    CHECK (peakNear (1, 2 * d) > 0.2f);      // 피드백 0.5인 둘째 반복음은 오른쪽입니다.
     CHECK (peakNear (0, 2 * d) < 0.01f);
     CHECK (peakNear (1, 2 * d) < peakNear (0, d));
 }
@@ -187,13 +200,13 @@ TEST (sidechain_pumps_tracks_and_buses_in_a_render)
     const auto r = render (composition (pumpJson), "pump");
     const auto pad = stem (r, "Pad.wav");
     const auto verb = stem (r, "bus-verb.wav");
-    // 120 BPM: 킥은 0, 0.5, 1.0, 1.5초. 킥 바로 뒤는 눌리고 박의 끝에서는 돌아온다
+    // 120 BPM에서 킥은 0, 0.5, 1.0, 1.5초입니다. 킥 바로 뒤는 눌리고 박의 끝에서는 돌아옵니다.
     for (const auto* b : { &pad, &verb })
     {
         const double ducked = rmsDb (*b, 1.005, 1.04), open = rmsDb (*b, 1.38, 1.48);
         CHECK (ducked < open - 8.0);
     }
-    // 키를 무음으로 하면(뮤트) 압축기가 없는 것과 같다
+    // 키를 무음으로 만들면(뮤트) 컴프레서가 없는 것과 같습니다.
     auto muted = composition (pumpJson);
     muted.tracks[0].mixer.mute = true;
     auto plain = composition (pumpJson);
@@ -232,7 +245,7 @@ TEST (sidechain_references_are_validated)
 
 TEST (realtime_playback_matches_the_offline_render_with_sidechain)
 {
-    // 키 트랙(Kick)이 파일에서 뒤에 있어도 먼저 처리된다
+    // 키 트랙(Kick)이 파일에서 뒤에 있어도 먼저 처리됩니다.
     auto c = composition (pumpJson);
     std::swap (c.tracks[0], c.tracks[1]);
     RenderOptions o;
@@ -275,7 +288,7 @@ TEST (electronic_presets_sound_as_designed)
         { "name": "Clap", "instrument": "synth.edm-drums", "notes": [ { "pitch": 39, "startBeat": 0, "durationBeat": 1, "velocity": 110 } ] },
         { "name": "Hat", "instrument": "synth.edm-drums", "notes": [ { "pitch": 42, "startBeat": 0, "durationBeat": 1, "velocity": 110 } ] } ] })"), "electronic");
 
-    // 슈퍼소: 음높이가 맞고 좌우가 다르다 (유니즌을 벌렸다)
+    // 슈퍼소: 음높이가 맞고 유니즌을 벌렸으므로 좌우가 다릅니다.
     const auto saw = stem (r, "Saw.wav");
     CHECK (std::abs (pitch (saw, 0.3) - 220.0) < 6.0);
     double lr = 0.0, ll = 0.0, rr = 0.0;
@@ -286,10 +299,10 @@ TEST (electronic_presets_sound_as_designed)
     }
     CHECK (lr / std::sqrt (ll * rr) < 0.95);
 
-    // CC74 를 내리면 필터가 닫혀 어두워진다
+    // CC74를 내리면 필터가 닫혀 어두워집니다.
     CHECK (brightness (stem (r, "Dark.wav"), 0.3, 0.9) < 0.6 * brightness (stem (r, "Bright.wav"), 0.3, 0.9));
 
-    // 킥: 꼬리가 50 Hz 근처의 낮은 사인파, 클랩과 하이햇: 소리가 나고 하이햇은 빨리 사라진다
+    // 킥은 꼬리가 50 Hz 근처의 낮은 사인파입니다. 클랩과 하이햇은 소리가 나고 하이햇은 빨리 사라집니다.
     const auto kick = stem (r, "Kick.wav");
     CHECK (std::abs (frequency (kick, 0.12, 0.3) - 48.0) < 6.0);
     CHECK (rmsDb (stem (r, "Clap.wav"), 0.0, 0.1) > -40.0);
@@ -298,7 +311,11 @@ TEST (electronic_presets_sound_as_designed)
     CHECK (rmsDb (hat, 0.2, 0.3) < rmsDb (hat, 0.0, 0.03) - 30.0);
 }
 
-// 2 kHz 위 에너지가 전체에서 차지하는 몫 (dB). 바탕음이 큰 음색에서 밝기를 잴 때 쓴다.
+/**
+ * 2 kHz 위 에너지가 전체에서 차지하는 비율(dB)을 반환합니다.
+ *
+ * 기본음이 큰 음색에서 밝기를 측정할 때 사용합니다.
+ */
 double highShareDb (const juce::AudioBuffer<float>& b, double fromSec, double toSec, double cutoffHz = 2000.0)
 {
     juce::IIRFilter hp1, hp2;
@@ -327,7 +344,7 @@ TEST (keyboard_presets_sound_as_designed)
         { "name": "EpHard", "instrument": "synth.ep", "notes": [ { "pitch": "A4", "startBeat": 0, "durationBeat": 3, "velocity": 120 } ] },
         { "name": "Keys", "instrument": "synth.poly-keys", "notes": [ { "pitch": "A3", "startBeat": 0, "durationBeat": 3, "velocity": 100 } ] } ] })"), "keyboard");
 
-    // 일렉트릭 피아노: 음높이가 맞고, 세게 치면 밝고(공격 뒤의 몸통에서 벨로시티가 거르개를 정한다), 서서히 사라지되 지속음이 남는다
+    // 일렉트릭 피아노: 음높이가 맞고 세게 치면 밝으며 서서히 사라지되 지속음이 남습니다. 어택 뒤의 몸통에서 벨로시티가 필터를 결정합니다.
     const auto soft = stem (r, "EpSoft.wav"), hard = stem (r, "EpHard.wav");
     CHECK (std::abs (pitch (hard, 0.5) - 440.0) < 8.0);
     CHECK (highShareDb (hard, 0.15, 0.6) > highShareDb (soft, 0.15, 0.6) + 3.0);
@@ -335,7 +352,7 @@ TEST (keyboard_presets_sound_as_designed)
     CHECK (rmsDb (hard, 1.8, 2.4) < rmsDb (hard, 0.05, 0.3) - 6.0);
     CHECK (rmsDb (hard, 1.8, 2.4) > rmsDb (hard, 0.05, 0.3) - 30.0);
 
-    // 폴리 키: 음높이가 맞고 좌우가 다르며, 공격 뒤 지속음으로 내려앉는다
+    // 폴리 키: 음높이가 맞고 좌우가 다르며 어택 뒤 지속음으로 내려앉습니다.
     const auto keys = stem (r, "Keys.wav");
     CHECK (std::abs (pitch (keys, 0.5) - 220.0) < 6.0);
     double lr = 0.0, ll = 0.0, rr = 0.0;
@@ -350,7 +367,7 @@ TEST (keyboard_presets_sound_as_designed)
 
 TEST (true_peak_limiter_keeps_inter_sample_peaks_under_the_ceiling)
 {
-    // fs/4 의 사인을 45도 어긋나게: 샘플은 진폭의 0.707 배라 샘플 피크로는 넘지 않지만 실제 봉우리는 넘는다
+    // fs/4의 사인을 45도 어긋나게 샘플링합니다. 샘플은 진폭의 0.707배이므로 샘플 피크로는 넘지 않지만 트루 피크는 넘습니다.
     const int total = 24000;
     juce::AudioBuffer<float> plain (2, total), tp (2, total);
     for (int i = 0; i < total; ++i)
@@ -378,7 +395,7 @@ TEST (true_peak_limiter_keeps_inter_sample_peaks_under_the_ceiling)
     {
         steadyPlain.copyFrom (ch, 0, plain, ch, 10000, 12000);
         steadyTp.copyFrom (ch, 0, tp, ch, 10000, 12000);
-        // 잘라 낸 구간의 가장자리에서는 보간 탭이 모자라 값이 부푼다: 양 끝을 짧게 페이드한다
+        // 잘라 낸 범위의 가장자리에서는 보간 탭이 모자라 값이 커지므로 양 끝을 짧게 페이드합니다.
         for (auto* buf : { &steadyPlain, &steadyTp })
         {
             buf->applyGainRamp (ch, 0, 64, 0.0f, 1.0f);
@@ -386,14 +403,14 @@ TEST (true_peak_limiter_keeps_inter_sample_peaks_under_the_ceiling)
         }
     }
     const double ceiling = juce::Decibels::decibelsToGain (-1.0);
-    CHECK (truePeak (steadyPlain, 12000) > ceiling * 1.2);     // 샘플 피크 리미터는 놓친다
-    CHECK (truePeak (steadyTp, 12000) <= ceiling * 1.005);     // 실제 봉우리 리미터는 잡는다
-    CHECK (truePeak (steadyTp, 12000) > ceiling * 0.95);       // 지나치게 깎지 않는다
+    CHECK (truePeak (steadyPlain, 12000) > ceiling * 1.2);     // 샘플 피크 리미터는 놓칩니다.
+    CHECK (truePeak (steadyTp, 12000) <= ceiling * 1.005);     // 트루 피크 리미터는 잡습니다.
+    CHECK (truePeak (steadyTp, 12000) > ceiling * 0.95);       // 지나치게 깎지 않습니다.
 }
 
 TEST (distortion_adds_harmonics_and_trailer_drums_sound_as_designed)
 {
-    // 100 Hz 사인에 디스토션: 3배음(300 Hz)이 생긴다. mix 0 이면 그대로다
+    // 100 Hz 사인에 디스토션을 걸면 3배음(300 Hz)이 생기고 mix 0이면 그대로입니다.
     auto harmonic = [] (const juce::AudioBuffer<float>& b, double hz)
     {
         double re = 0.0, im = 0.0;
@@ -430,7 +447,7 @@ TEST (distortion_adds_harmonics_and_trailer_drums_sound_as_designed)
         { "name": "Taiko", "instrument": "synth.trailer-drums", "notes": [ { "pitch": 36, "startBeat": 0, "durationBeat": 1, "velocity": 120 } ] },
         { "name": "Anvil", "instrument": "synth.trailer-drums", "notes": [ { "pitch": 56, "startBeat": 0, "durationBeat": 1, "velocity": 120 } ] } ] })"), "trailer");
     const auto boom = stem (r, "Boom.wav"), taiko = stem (r, "Taiko.wav"), anvil = stem (r, "Anvil.wav");
-    // 붐의 꼬리: 20~80 Hz 에서 가장 센 성분 (포화된 저음은 영점 교차로 세면 틀린다)
+    // 붐의 꼬리: 20~80 Hz에서 가장 센 성분을 찾습니다. 포화된 저음은 영점 교차로 세면 틀립니다.
     double bestHz = 0.0, best = 0.0;
     for (double hz = 20.0; hz <= 80.0; hz += 0.5)
     {
@@ -442,13 +459,13 @@ TEST (distortion_adds_harmonics_and_trailer_drums_sound_as_designed)
             bestHz = hz;
         }
     }
-    CHECK (std::abs (bestHz - 32.5) < 3.0);                         // 땅이 울리는 저음
-    CHECK (rmsDb (boom, 2.0, 2.5) > -40.0);                         // 길게 남는다
-    CHECK (std::abs (frequency (taiko, 0.15, 0.5) - 62.0) < 6.0);   // 큰 북의 몸통
+    CHECK (std::abs (bestHz - 32.5) < 3.0);                         // 땅이 울리는 저음입니다.
+    CHECK (rmsDb (boom, 2.0, 2.5) > -40.0);                         // 길게 남습니다.
+    CHECK (std::abs (frequency (taiko, 0.15, 0.5) - 62.0) < 6.0);   // 큰 북의 몸통입니다.
     CHECK (rmsDb (taiko, 1.2, 1.5) < rmsDb (taiko, 0.0, 0.1) - 20.0);
-    CHECK (brightness (anvil, 0.01, 0.3) > 3.0 * brightness (boom, 0.01, 0.3));   // 모루는 높은 배음
+    CHECK (brightness (anvil, 0.01, 0.3) > 3.0 * brightness (boom, 0.01, 0.3));   // 모루는 높은 배음입니다.
 
-    // 끊기(44): 울리던 큰 북이 바로 멈춘다
+    // 끊기(44): 울리던 큰 북이 바로 멈춥니다.
     const auto choked = stem (render (composition (R"({ "tempo": 60, "render": { "tailSeconds": 1.0 },
       "tracks": [ { "name": "Taiko", "instrument": "synth.trailer-drums", "notes": [
         { "pitch": 36, "startBeat": 0, "durationBeat": 1, "velocity": 120 }, { "pitch": 44, "startBeat": 0.2, "durationBeat": 0.1, "velocity": 100 } ] } ] })"),
@@ -459,7 +476,12 @@ TEST (distortion_adds_harmonics_and_trailer_drums_sound_as_designed)
 
 namespace
 {
-// 120 BPM 의 킥(소리 없는 키, 페이더 -120)과 패드. keyLatency 면 키 트랙에, otherLatency 면 다른 트랙(Room)에 리버브와 리미터가 있다 (리미터의 미리 보기로 지연 1024 샘플).
+/**
+ * 120 BPM의 킥(소리 없는 키, 페이더 -120)과 패드로 된 곡입니다.
+ *
+ * keyLatency이면 키 트랙에, otherLatency이면 다른 트랙(Room)에 리버브와 리미터가 있습니다.
+ * 리미터의 미리 보기 때문에 레이턴시는 1024 샘플입니다.
+ */
 std::string keyedSong (bool consumerFx, bool keyLatency, bool otherLatency, bool masterKey)
 {
     std::string json = R"({ "tempo": 120, "render": { "tailSeconds": 0.3 },)";
@@ -482,7 +504,11 @@ std::string keyedSong (bool consumerFx, bool keyLatency, bool otherLatency, bool
     return json;
 }
 
-// 킥마다 킥 뒤 1~5 ms 의 줄어든 양 (dB, 양수가 줄어듦) 가운데 가장 작은 값
+/**
+ * 킥마다 킥 뒤 1~5 ms에서 줄어든 양 가운데 가장 작은 값을 반환합니다.
+ *
+ * 단위는 dB이고 양수가 줄어든 양입니다.
+ */
 double weakestDuck (const juce::AudioBuffer<float>& ducked, const juce::AudioBuffer<float>& plain)
 {
     double weakest = 1.0e9;
@@ -494,7 +520,11 @@ double weakestDuck (const juce::AudioBuffer<float>& ducked, const juce::AudioBuf
     return weakest;
 }
 
-// 실시간 재생의 출력은 가장 긴 트랙 지연만큼 늦다: 그만큼 당겨 오프라인과 같은 시각에 놓는다
+/**
+ * 실시간 재생의 출력을 오프라인과 같은 시각에 맞춥니다.
+ *
+ * 실시간 재생의 출력은 가장 긴 트랙 레이턴시만큼 늦으므로 그만큼 당깁니다.
+ */
 juce::AudioBuffer<float> realtimeAligned (const Composition& c, int samples)
 {
     PlayerOptions po;
@@ -530,7 +560,7 @@ double maxDifference (const juce::AudioBuffer<float>& a, const juce::AudioBuffer
 
 TEST (sidechain_keys_line_up_with_track_latency)
 {
-    // 다른 트랙의 지연(리미터, 1024 샘플)이 있어도, 키 트랙에 지연이 있어도 킥 뒤 1~5 ms 에 6 dB 넘게 누른다 (오프라인, 실시간)
+    // 다른 트랙의 레이턴시(리미터, 1024 샘플)가 있어도, 키 트랙에 레이턴시가 있어도 오프라인과 실시간 모두 킥 뒤 1~5 ms에 6 dB 넘게 누릅니다.
     for (const bool keyLatency : { false, true })
     {
         const auto keyed = composition (keyedSong (true, keyLatency, true, false));
@@ -546,7 +576,7 @@ TEST (sidechain_keys_line_up_with_track_latency)
         CHECK (maxDifference (ducked, live, ducked.getNumSamples() - 2048) < 1.0e-5);
         CHECK (rmsDb (plain, 1.2, 1.4) > -40.0);
     }
-    // 키가 더 늦으면 압축기 앞에서 소리를 늦춘다: 패드 트랙의 지연이 키 트랙의 지연(1024)과 같아진다
+    // 키가 더 늦으면 컴프레서 앞에서 소리를 늦추므로 패드 트랙의 레이턴시가 키 트랙의 레이턴시(1024)와 같아집니다.
     RenderOptions o;
     o.useDefaultRegistry = false;
     o.bitDepth = 32;

@@ -1,4 +1,8 @@
-// 플러그인에 줄 설정: 상태, 프로그램, 매개변수. 레지스트리 항목과 트랙(곡)이 함께 쓴다.
+/**
+ * 플러그인에 적용할 설정입니다. 상태, 프로그램, 파라미터를 담습니다.
+ *
+ * 레지스트리 항목과 곡의 트랙이 함께 사용합니다.
+ */
 #pragma once
 
 #include <juce_core/juce_core.h>
@@ -12,7 +16,12 @@ namespace mr
 
 struct PluginSettings
 {
-    std::map<std::string, juce::var> parameters;   // 이름(또는 ID) → 0..1 숫자, 또는 매개변수의 글 ("-12 dB")
+    /**
+     * 파라미터 값
+     *
+     * 이름(또는 ID)에서 0..1 숫자나 파라미터의 표기 문자열("-12 dB")로 가는 표입니다.
+     */
+    std::map<std::string, juce::var> parameters;
     std::optional<int> program;
     juce::File stateFile;
     std::string stateBase64;
@@ -20,7 +29,11 @@ struct PluginSettings
     bool empty() const noexcept { return parameters.empty() && ! program && stateFile == juce::File() && stateBase64.empty(); }
 };
 
-// 플러그인 상태의 글 표기: 표준 base64 (RFC 4648). 파이썬 생성기의 base64 모듈과 같다.
+/**
+ * 플러그인 상태를 표준 base64(RFC 4648) 문자열로 변환합니다.
+ *
+ * 생성 스크립트가 사용하는 Python base64 모듈과 결과가 같습니다.
+ */
 inline std::string encodePluginState (const juce::MemoryBlock& state)
 {
     return juce::Base64::toBase64 (state.getData(), state.getSize()).toStdString();

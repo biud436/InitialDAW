@@ -72,7 +72,7 @@ void ExpressionStage::process (juce::AudioBuffer<float>& buffer, int numSamples,
         const auto next = valuesAt (held ? musicSample : musicSample + start + n);
         if (brightness_ && dynamics_ != nullptr)
         {
-            // 2극 저역 통과 (TPT SVF, Q 0.707). 차단 주파수는 덩어리 끝 값으로 쓴다.
+            // 2극 저역 통과 필터(TPT SVF, Q 0.707)입니다. 차단 주파수는 32 샘플 묶음의 끝 값을 사용합니다.
             const double cutoff = std::clamp (next.cutoff, 20.0, sampleRate_ * 0.45);
             const double g = std::tan (3.141592653589793 * cutoff / sampleRate_);
             const double k = 1.4142135623730951;

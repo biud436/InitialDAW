@@ -1,4 +1,4 @@
-// 작은 테스트 틀. TEST(이름) 로 등록하고 CHECK, CHECK_NEAR, REQUIRE 로 확인한다.
+// 작은 테스트 프레임워크입니다. TEST(이름)로 등록하고 CHECK, CHECK_NEAR, REQUIRE로 확인합니다.
 #pragma once
 
 #include <cmath>

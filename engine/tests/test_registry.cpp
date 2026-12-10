@@ -102,13 +102,13 @@ TEST (registry_environment_is_set_before_a_plugin_is_made)
     CHECK (d.warnings.empty());
 
     unsetenv ("MR_TEST_PLUGIN_DATA");
-    auto created = createInstrument (r, "plug", { 48000.0, 512, 1 });   // 플러그인이 없어 대체 악기로 가지만 환경 변수는 먼저 둔다
+    auto created = createInstrument (r, "plug", { 48000.0, 512, 1 });   // 플러그인이 없어 대체 악기를 사용하지만 환경 변수는 먼저 설정합니다.
     REQUIRE (created.instrument != nullptr);
     const char* now = std::getenv ("MR_TEST_PLUGIN_DATA");
     REQUIRE (now != nullptr);
     CHECK_EQ (juce::String (now), file.getParentDirectory().getChildFile ("data/plug").getFullPathName());
 
-    setenv ("MR_TEST_PLUGIN_DATA", "/kept", 1);                       // 이미 있는 값은 그대로 둔다
+    setenv ("MR_TEST_PLUGIN_DATA", "/kept", 1);                       // 이미 있는 값은 그대로 둡니다.
     createInstrument (r, "plug", { 48000.0, 512, 1 });
     CHECK_EQ (std::string (std::getenv ("MR_TEST_PLUGIN_DATA")), std::string ("/kept"));
 }
@@ -127,10 +127,10 @@ TEST (registry_keymap_sends_mapped_keys_to_the_instrument)
     REQUIRE (kit != nullptr);
     CHECK_EQ (kit->keymap.size(), (size_t) 2);
     CHECK_EQ (kit->keymap.at (36), 48);
-    CHECK_EQ (d.errors.size(), (size_t) 2);   // 이름 건반과 범위 밖의 값
+    CHECK_EQ (d.errors.size(), (size_t) 2);   // 이름 건반과 범위 밖의 값입니다.
     CHECK_EQ (instrumentKey (36, 0, &kit->keymap), 48);
-    CHECK_EQ (instrumentKey (26, 12, &kit->keymap), 50);   // 이조한 뒤의 건반으로 찾는다
-    CHECK_EQ (instrumentKey (40, 0, &kit->keymap), 40);    // 없는 건반은 그대로
+    CHECK_EQ (instrumentKey (26, 12, &kit->keymap), 50);   // 조옮김한 뒤의 건반으로 찾습니다.
+    CHECK_EQ (instrumentKey (40, 0, &kit->keymap), 40);    // 없는 건반은 그대로입니다.
     CHECK_EQ (instrumentKey (126, 5, nullptr), 127);
 }
 

@@ -1,4 +1,9 @@
-// 결정적 난수. 같은 씨앗은 어느 기계에서나 같은 수열을 낸다 (표준 라이브러리 분포를 쓰지 않는다).
+/**
+ * 결정적 난수 생성기입니다.
+ *
+ * 같은 시드는 어느 기계에서나 같은 수열을 생성합니다.
+ * 그래서 표준 라이브러리의 분포를 사용하지 않습니다.
+ */
 #pragma once
 
 #include <cmath>
@@ -52,7 +57,11 @@ public:
     // [-1, 1)
     double symmetric() noexcept { return uniform() * 2.0 - 1.0; }
 
-    // 표준 정규 분포 (Box-Muller, 한 쌍 중 하나만 쓴다)
+    /**
+     * 표준 정규 분포의 값을 반환합니다.
+     *
+     * Box-Muller 변환이 생성하는 한 쌍 가운데 하나만 사용합니다.
+     */
     double gaussian() noexcept
     {
         double u1 = uniform();

@@ -22,7 +22,13 @@ constexpr double twoPi = 6.283185307179586;
 constexpr int maxVoices = 48;
 constexpr int maxPartials = 16;
 constexpr int maxOscs = 32;
-constexpr int seededPhases = 8;   // 음마다 목소리의 난수에서 뽑는 시작 위상 (나머지는 따로 뽑아 앞 프리셋의 소리를 바꾸지 않는다)
+
+/**
+ * 음표마다 보이스의 난수에서 추출하는 시작 위상의 수
+ *
+ * 나머지 위상은 따로 추출하므로 기존 프리셋의 소리가 바뀌지 않습니다.
+ */
+constexpr int seededPhases = 8;
 
 enum class Engine { subtractive, piano, pluck, drums };
 enum class Wave { sine, triangle, saw, square };
@@ -33,9 +39,27 @@ struct Osc
     double detuneCents = 0.0;
     double octave = 0.0;
     double level = 1.0;
-    double pan = 0.0;                  // -1..1: 유니즌을 좌우로 벌린다
-    double ratio = 1.0;                // 2^(octave + detune/1200), 프리셋을 만들 때 한 번 계산한다
-    bool stack = false;                // 유니즌 층: 값을 덮을 때 unison 개의 톱니파로 펼치고, 소리는 음높이 고역 통과를 지난다
+
+    /**
+     * 좌우 위치(-1..1)
+     *
+     * 유니즌을 좌우로 벌립니다.
+     */
+    double pan = 0.0;
+
+    /**
+     * 주파수 배율 2^(octave + detune/1200)
+     *
+     * 프리셋을 생성할 때 한 번 계산합니다.
+     */
+    double ratio = 1.0;
+
+    /**
+     * 유니즌 층 여부
+     *
+     * 값을 덮어쓸 때 unison 개의 톱니파로 펼치고 소리는 음높이 고역 통과 필터를 지납니다.
+     */
+    bool stack = false;
 };
 
 struct Preset
@@ -45,31 +69,143 @@ struct Preset
     std::vector<Osc> oscs;
     double noise = 0.0;
     double attack = 0.005, decay = 0.0, sustain = 1.0, release = 0.08;
-    double filterBaseHz = 0.0;        // 0 이면 필터를 쓰지 않는다
+
+    /**
+     * 필터의 기본 주파수
+     *
+     * 0이면 필터를 사용하지 않습니다.
+     */
+    double filterBaseHz = 0.0;
     double filterEnvHz = 0.0, filterVelHz = 0.0, filterKeytrack = 0.0, filterEnvDecay = 0.3, resonance = 0.0;
     double vibratoRate = 0.0, vibratoCents = 0.0, vibratoDelay = 0.0;
-    double decayLowSec = 6.0, decayHighSec = 1.2;   // piano, pluck: MIDI 21 과 108 의 T60
+
+    /**
+     * MIDI 21과 108의 T60(piano, pluck)
+     */
+    double decayLowSec = 6.0, decayHighSec = 1.2;
     double velocityCurve = 1.6;
     double gain = 0.25;
-    double spread = 0.0;               // 음높이에 따른 팬 폭
-    bool modDynamics = false;          // CC1 이 밝기와 크기를 바꾼다 (현악, 패드)
-    double drive = 0.0;                // 필터 뒤 tanh 포화 (0 이면 끈다)
-    int filterMode = 0;                // 0 저역 통과, 1 고역 통과, 2 대역 통과
-    double bendRange = 2.0;            // 피치 벤드 끝(±1)의 반음
-    double pitchEnv = 0.0;             // 음이 시작할 때 이 반음만큼 높게 시작해 pitchEnvDecay 에 걸쳐 제 높이로 내려앉는다
-    double pitchEnvDecay = 0.05;       // 음높이 엔벨로프가 1% 로 줄어드는 시간 (초)
-    bool mono = false;                 // 한 목소리: 겹친 음으로 미끄러지고, 겹치지 않은 새 음은 앞 음을 끊는다
-    double glide = 0.0;                // mono: 겹친 음으로 미끄러지는 시간 (초, 반음 단위로 곧게)
-    bool resetPhase = false;           // 오실레이터를 위상 0 에서 시작한다 (칠 때마다 같은 공격)
-    double tune = 0.0;                 // drums: 북의 음높이를 옮기는 반음
-    double tuneRatio = 1.0;            // 2^(tune/12), 값을 덮을 때 한 번 계산한다
-    int kit = 0;                       // drums: 0 어쿠스틱에 가까운 키트, 1 전자 키트, 2 예고편 키트, 3 클럽 키트
-    int unison = 0;                    // stack 층을 펼칠 오실레이터 수 (1..16, stack 층이 없으면 0)
-    double unisonDetune = 0.0;         // 0..1: 어긋남 곡선의 손잡이 (0.5 면 가장 바깥이 ±19 센트)
-    double unisonMix = 0.0;            // 0..1: 가운데 오실레이터와 곁 오실레이터의 크기 곡선 (클수록 곁이 커진다)
-    double unisonWidth = 0.0;          // 0..1: 곁 오실레이터를 좌우로 벌리는 폭
-    double pitchHighpass = 0.0;        // stack 층의 2극 고역 통과: 음높이 × 이 값 (0 이면 끈다)
-    double drift = 0.0;                // 오실레이터마다 느리게 흔들리는 음높이 (센트, 0 이면 없다)
+
+    /**
+     * 음높이에 따른 좌우 폭
+     */
+    double spread = 0.0;
+
+    /**
+     * CC1이 밝기와 음량을 변경하는지 여부(현악, 패드)
+     */
+    bool modDynamics = false;
+
+    /**
+     * 필터 뒤의 tanh 포화
+     *
+     * 0이면 끕니다.
+     */
+    double drive = 0.0;
+
+    /**
+     * 필터 방식
+     *
+     * 0은 저역 통과, 1은 고역 통과, 2는 대역 통과입니다.
+     */
+    int filterMode = 0;
+
+    /**
+     * 피치 벤드 끝(±1)의 반음
+     */
+    double bendRange = 2.0;
+
+    /**
+     * 음높이 엔벨로프(반음)
+     *
+     * 음표가 이 반음만큼 높게 시작해 pitchEnvDecay에 걸쳐 원래 음높이로 내려앉습니다.
+     */
+    double pitchEnv = 0.0;
+
+    /**
+     * 음높이 엔벨로프가 1%로 줄어드는 시간(초)
+     */
+    double pitchEnvDecay = 0.05;
+
+    /**
+     * 보이스 하나만 사용하는지 여부
+     *
+     * 겹친 음표로는 미끄러지고 겹치지 않은 새 음표는 앞 음표를 끊습니다.
+     */
+    bool mono = false;
+
+    /**
+     * 겹친 음표로 미끄러지는 시간(초, mono)
+     *
+     * 반음 단위로 직선으로 변합니다.
+     */
+    double glide = 0.0;
+
+    /**
+     * 오실레이터를 위상 0에서 시작하는지 여부
+     *
+     * 칠 때마다 어택이 같습니다.
+     */
+    bool resetPhase = false;
+
+    /**
+     * 북의 음높이를 이동하는 반음(drums)
+     */
+    double tune = 0.0;
+
+    /**
+     * 2^(tune/12)
+     *
+     * 값을 덮어쓸 때 한 번 계산합니다.
+     */
+    double tuneRatio = 1.0;
+
+    /**
+     * 드럼 키트(drums)
+     *
+     * 0은 어쿠스틱에 가까운 키트, 1은 전자 키트, 2는 예고편 키트, 3은 클럽 키트입니다.
+     */
+    int kit = 0;
+
+    /**
+     * stack 층을 펼칠 오실레이터 수
+     *
+     * 1..16이고 stack 층이 없으면 0입니다.
+     */
+    int unison = 0;
+
+    /**
+     * 디튠 곡선의 파라미터(0..1)
+     *
+     * 0.5이면 가장 바깥 오실레이터가 ±19 센트입니다.
+     */
+    double unisonDetune = 0.0;
+
+    /**
+     * 가운데 오실레이터와 옆 오실레이터의 음량 곡선(0..1)
+     *
+     * 클수록 옆 오실레이터가 커집니다.
+     */
+    double unisonMix = 0.0;
+
+    /**
+     * 옆 오실레이터를 좌우로 벌리는 폭(0..1)
+     */
+    double unisonWidth = 0.0;
+
+    /**
+     * stack 층의 2극 고역 통과 필터의 주파수 배율
+     *
+     * 주파수는 음높이 × 이 값이고 0이면 끕니다.
+     */
+    double pitchHighpass = 0.0;
+
+    /**
+     * 오실레이터마다 느리게 흔들리는 음높이(센트)
+     *
+     * 0이면 흔들리지 않습니다.
+     */
+    double drift = 0.0;
 };
 
 std::map<std::string, Preset> buildPresets()
@@ -142,7 +278,7 @@ std::map<std::string, Preset> buildPresets()
     p[drums.name] = drums;
 
     // ---- 전자 음악용 ----
-    // 슈퍼소: 톱니파 일곱 개를 조금씩 어긋나게 겹치고 좌우로 벌린다
+    // 슈퍼소: 톱니파 일곱 개를 조금씩 어긋나게 겹치고 좌우로 벌립니다.
     auto unison = [] (Wave w, std::initializer_list<std::pair<double, double>> detunePan, double level)
     {
         std::vector<Osc> oscs;
@@ -170,7 +306,7 @@ std::map<std::string, Preset> buildPresets()
     sawPad.gain = 0.08;
     p[sawPad.name] = sawPad;
 
-    // 플럭: 필터가 빨리 닫히고 지속음이 없다
+    // 플럭: 필터가 빨리 닫히고 지속음이 없습니다.
     Preset edmPluck;
     edmPluck.name = "edm-pluck";
     edmPluck.oscs = unison (Wave::saw, { { 0.0, 0.0 }, { -11.0, -0.5 }, { 11.0, 0.5 } }, 0.45);
@@ -182,8 +318,8 @@ std::map<std::string, Preset> buildPresets()
     edmPluck.gain = 0.34;
     p[edmPluck.name] = edmPluck;
 
-    // 하이퍼소 리드: 어긋남과 크기가 곡선을 따르는 톱니파 아홉의 유니즌에 음높이 고역 통과 (바탕음 아래의 맥놀이를 덜어 낸다),
-    // 가운데에 한 옥타브 아래 사각파의 몸통과 한 옥타브 위 톱니파의 빛, 오실레이터마다 느린 흔들림, 늦게 들어오는 비브라토
+    // 하이퍼소 리드: 디튠과 음량이 곡선을 따르는 톱니파 아홉 개의 유니즌에 음높이 고역 통과 필터를 적용해 바탕음 아래의 맥놀이를 줄입니다.
+    // 가운데에는 한 옥타브 아래 사각파의 몸통과 한 옥타브 위 톱니파의 밝은 소리가 있습니다. 오실레이터마다 느린 흔들림과 늦게 들어오는 비브라토를 적용합니다.
     Preset hypersaw;
     hypersaw.name = "hypersaw";
     hypersaw.oscs = { { Wave::saw, 0.0, 0.0, 0.34, 0.0 }, { Wave::square, 0.0, -1.0, 0.07, 0.0 }, { Wave::saw, 0.0, 1.0, 0.06, 0.0 } };
@@ -199,7 +335,7 @@ std::map<std::string, Preset> buildPresets()
     hypersaw.gain = 0.28;
     p[hypersaw.name] = hypersaw;
 
-    // 하이퍼 플럭: 좁은 유니즌 일곱이 필터 엔벨로프로 빨리 닫힌다 (아르페지오)
+    // 하이퍼 플럭: 좁은 유니즌 일곱 개가 필터 엔벨로프로 빨리 닫히는 아르페지오용 소리입니다.
     Preset hyperPluck;
     hyperPluck.name = "hyper-pluck";
     hyperPluck.oscs = { { Wave::saw, 0.0, 0.0, 0.42, 0.0 }, { Wave::square, 0.0, -1.0, 0.07, 0.0 } };
@@ -214,7 +350,7 @@ std::map<std::string, Preset> buildPresets()
     hyperPluck.gain = 0.3;
     p[hyperPluck.name] = hyperPluck;
 
-    // 서브 베이스: 사인파에 아주 조금 포화
+    // 서브 베이스: 사인파에 아주 약한 포화를 적용합니다.
     Preset sub;
     sub.name = "sub";
     sub.oscs = { { Wave::sine, 0.0, 0.0, 1.0, 0.0 } };
@@ -224,7 +360,7 @@ std::map<std::string, Preset> buildPresets()
     sub.gain = 0.42;
     p[sub.name] = sub;
 
-    // 808 베이스: 위상 0 에서 시작하는 사인파가 한 옥타브 위에서 내려앉고 길게 잦아든다. 한 목소리라 겹친 음은 미끄러진다
+    // 808 베이스: 위상 0에서 시작하는 사인파가 한 옥타브 위에서 내려앉고 길게 잦아듭니다. 보이스가 하나이므로 겹친 음표로 미끄러집니다.
     Preset tr808;
     tr808.name = "808";
     tr808.oscs = { { Wave::sine, 0.0, 0.0, 1.0, 0.0 } };
@@ -236,7 +372,7 @@ std::map<std::string, Preset> buildPresets()
     tr808.gain = 0.4;
     p[tr808.name] = tr808;
 
-    // 톱니파 베이스: 두 톱니파와 한 옥타브 아래 사각파, 필터 엔벨로프
+    // 톱니파 베이스: 톱니파 둘과 한 옥타브 아래 사각파에 필터 엔벨로프를 적용합니다.
     Preset sawBass;
     sawBass.name = "saw-bass";
     sawBass.oscs = { { Wave::saw, -12.0, 0.0, 0.5, -0.3 }, { Wave::saw, 12.0, 0.0, 0.5, 0.3 }, { Wave::square, 0.0, -1.0, 0.4, 0.0 } };
@@ -247,7 +383,7 @@ std::map<std::string, Preset> buildPresets()
     sawBass.gain = 0.35;
     p[sawBass.name] = sawBass;
 
-    // 리드: 톱니파 둘과 한 옥타브 위 사각파, 늦게 들어오는 비브라토
+    // 리드: 톱니파 둘과 한 옥타브 위 사각파에 늦게 들어오는 비브라토를 적용합니다.
     Preset lead;
     lead.name = "lead";
     lead.oscs = { { Wave::saw, -6.0, 0.0, 0.5, -0.25 }, { Wave::saw, 6.0, 0.0, 0.5, 0.25 }, { Wave::square, 0.0, 1.0, 0.18, 0.0 } };
@@ -259,8 +395,8 @@ std::map<std::string, Preset> buildPresets()
     lead.gain = 0.16;
     p[lead.name] = lead;
 
-    // 일렉트릭 피아노: 바탕음은 삼각파 하나(같은 높이의 오실레이터를 겹치면 시작 위상에 따라 서로 지워진다), 한 옥타브 위 사각파와
-    // 두 옥타브 위 사인파가 위 배음을 맡는다. 세게 칠수록 필터가 열려 맑아지고, 서서히 사라진다
+    // 일렉트릭 피아노: 바탕음은 삼각파 하나입니다. 같은 음높이의 오실레이터를 겹치면 시작 위상에 따라 서로 상쇄되기 때문입니다.
+    // 한 옥타브 위 사각파와 두 옥타브 위 사인파가 위 배음을 맡습니다. 세게 칠수록 필터가 열려 맑아지고 소리는 서서히 사라집니다.
     Preset ep;
     ep.name = "ep";
     ep.oscs = { { Wave::triangle, 0.0, 0.0, 0.7, -0.05 }, { Wave::square, 3.0, 1.0, 0.16, 0.2 }, { Wave::sine, -3.0, 2.0, 0.08, -0.2 } };
@@ -272,7 +408,7 @@ std::map<std::string, Preset> buildPresets()
     ep.spread = 0.4;
     p[ep.name] = ep;
 
-    // 폴리 키: 조금 어긋난 톱니파 둘과 사각파, 필터 엔벨로프 (아날로그 폴리신스의 건반)
+    // 폴리 키: 아날로그 폴리신스의 건반 소리입니다. 조금 디튠한 톱니파 둘과 사각파에 필터 엔벨로프를 적용합니다.
     Preset polyKeys;
     polyKeys.name = "poly-keys";
     polyKeys.oscs = { { Wave::saw, -8.0, 0.0, 0.5, -0.4 }, { Wave::saw, 8.0, 0.0, 0.5, 0.4 }, { Wave::square, 0.0, 0.0, 0.2, 0.0 } };
@@ -285,7 +421,7 @@ std::map<std::string, Preset> buildPresets()
     polyKeys.spread = 0.3;
     p[polyKeys.name] = polyKeys;
 
-    // 잡음: 상승음과 쓸어내림 (CC74 로 필터를 움직인다)
+    // 노이즈: 상승음과 하강음에 사용하고 CC74로 필터를 움직입니다.
     Preset noise;
     noise.name = "noise";
     noise.noise = 1.0;
@@ -301,15 +437,15 @@ std::map<std::string, Preset> buildPresets()
     edmDrums.gain = 0.6;
     p[edmDrums.name] = edmDrums;
 
-    // 예고편 키트: 35 붐(땅이 울리는 저음 충격), 36 큰 북(타이코), 38 큰 타격, 41/43/45 북(낮음, 가운데, 높음), 56 모루, 39 클랩,
-    // 44 끊기 (울리는 소리를 모두 멈춘다)
+    // 예고편 키트: 35 붐(땅이 울리는 저음 충격), 36 큰 북(타이코), 38 큰 타격, 41/43/45 북(낮음, 가운데, 높음), 56 모루, 39 클랩이 있습니다.
+    // 44 끊기는 울리는 소리를 모두 멈춥니다.
     Preset trailer = drums;
     trailer.name = "trailer-drums";
     trailer.kit = 2;
     trailer.gain = 0.6;
     p[trailer.name] = trailer;
 
-    // 클럽 키트: 클릭과 조율하는 몸통의 킥, 겹친 클랩, 롤 스네어, 하이햇, 라이드, 탐, 그리고 박 단위 길이의 효과음 (모두 끝에서 잦아든다)
+    // 클럽 키트: 클릭과 조율한 몸통의 킥, 겹친 클랩, 롤 스네어, 하이햇, 라이드, 탐, 박 단위 길이의 효과음이 있습니다. 모든 소리가 끝에서 잦아듭니다.
     Preset club = drums;
     club.name = "club-drums";
     club.kit = 3;
@@ -328,7 +464,7 @@ const std::map<std::string, Preset>& presets()
     return table;
 }
 
-// ---- 매개변수 표 ----
+// ---- 파라미터 표 ----
 
 ParameterInfo info (const char* key, double lo, double hi, const char* unit, const char* section, bool log = false, double skewMid = 0.0)
 {
@@ -349,7 +485,11 @@ const std::vector<std::string>& filterModeNames()
     return names;
 }
 
-// 합성 방식마다 손잡이 (기본값은 프리셋에서 채운다)
+/**
+ * 합성 방식마다의 파라미터 목록을 반환합니다.
+ *
+ * 기본값은 프리셋에서 채웁니다.
+ */
 const std::vector<ParameterInfo>& layoutFor (Engine e)
 {
     static const auto bendRange = info ("bendRange", 0, 24, "semitones", "pitch");
@@ -404,7 +544,11 @@ bool hasStack (const Preset& p)
     return std::any_of (p.oscs.begin(), p.oscs.end(), [] (const Osc& o) { return o.stack; });
 }
 
-// 유니즌 층이 있는 감산 프리셋만 받는 손잡이 (표에서 noise 뒤에 놓는다)
+/**
+ * 유니즌 층이 있는 감산 프리셋만 사용하는 파라미터 목록을 반환합니다.
+ *
+ * 표에서 noise 뒤에 놓습니다.
+ */
 const std::vector<ParameterInfo>& unisonLayout()
 {
     static const std::vector<ParameterInfo> table {
@@ -415,8 +559,13 @@ const std::vector<ParameterInfo>& unisonLayout()
     return table;
 }
 
-// 유니즌 하나의 어긋남(센트), 크기, 좌우. 어긋남은 7 오실레이터의 비선형 주파수 차이 표를 늘이고 줄이는 11차 곡선,
-// 크기는 가운데가 줄고 곁이 커지는 두 곡선이다 (가상 아날로그 슈퍼소를 잰 분석의 값). 곁의 크기는 개수가 달라도 힘이 같게 나눈다.
+/**
+ * 유니즌 오실레이터 하나의 디튠(센트), 음량, 좌우 위치입니다.
+ *
+ * 디튠은 오실레이터 7개의 비선형 주파수 차이 표를 늘이고 줄이는 11차 곡선입니다.
+ * 음량은 가운데가 줄고 옆이 커지는 두 곡선이고 가상 아날로그 슈퍼소를 측정한 분석의 값입니다.
+ * 옆 오실레이터의 음량은 개수가 달라도 전력이 같도록 나눕니다.
+ */
 struct UnisonVoice
 {
     double cents = 0.0, level = 1.0, pan = 0.0;
@@ -444,7 +593,7 @@ std::vector<UnisonVoice> unisonSpread (int count, double detune, double mix, dou
     for (int i = 0; i < n; ++i)
     {
         const double u = -1.0 + 2.0 * i / (n - 1);              // -1..1
-        const double at = (u + 1.0) * 3.0;                       // 표의 자리 0..6
+        const double at = (u + 1.0) * 3.0;                       // 표의 위치 0..6입니다.
         const int k = std::min (5, (int) std::floor (at));
         const double offset = offsets[(size_t) k] + (offsets[(size_t) k + 1] - offsets[(size_t) k]) * (at - k);
         auto& v = out[(size_t) i];
@@ -453,7 +602,7 @@ std::vector<UnisonVoice> unisonSpread (int count, double detune, double mix, dou
         v.level = middle ? center : sideLevel;
         if (! middle)
         {
-            // 가운데에서 몇째인가 (1..ranks). 낮은 쪽과 높은 쪽이 자리마다 좌우를 번갈아 맡는다
+            // 가운데에서 몇째인지(1..ranks) 계산합니다. 낮은 쪽과 높은 쪽이 순위마다 좌우를 번갈아 맡습니다.
             const int rank = i < n / 2 ? n / 2 - i : i - (n - 1) / 2;
             const double side01 = (double) rank / ranks;
             const double sign = (rank % 2 == 1) == (i < n / 2) ? -1.0 : 1.0;
@@ -463,7 +612,9 @@ std::vector<UnisonVoice> unisonSpread (int count, double detune, double mix, dou
     return out;
 }
 
-// 프리셋에 그대로 있는 값 (매개변수의 기본값)
+/**
+ * 프리셋에 있는 값(파라미터의 기본값)을 반환합니다.
+ */
 double presetValue (const Preset& p, const std::string& key)
 {
     if (key == "detune") return 1.0;
@@ -503,7 +654,11 @@ double presetValue (const Preset& p, const std::string& key)
     return 0.0;   // levelDb
 }
 
-// 프리셋 위에 값을 덮는다. 표에 없는 키는 그 합성 방식에서 쓰지 않으므로 넘어간다.
+/**
+ * 프리셋 위에 values를 덮어씁니다.
+ *
+ * 표에 없는 키는 그 합성 방식에서 사용하지 않으므로 건너뜁니다.
+ */
 Preset applyValues (Preset p, const SynthValues& values)
 {
     auto get = [&values] (const char* key, double fallback)
@@ -616,7 +771,11 @@ double oscillator (Wave w, double phase, double dt)
 
 double midiToHz (double note) { return 440.0 * std::pow (2.0, (note - 69.0) / 12.0); }
 
-// 음높이에 따라 T60 을 로그로 보간한다 (낮은 음일수록 길다)
+/**
+ * 음높이에 따라 T60을 로그로 보간합니다.
+ *
+ * 낮은 음일수록 깁니다.
+ */
 double pitchDecay (int note, double lowSec, double highSec)
 {
     const double t = std::clamp ((note - 21) / 87.0, 0.0, 1.0);
@@ -642,7 +801,9 @@ struct Svf
         a3 = g * a2;
     }
 
-    // lowpass, bandpass 를 함께 돌려준다
+    /**
+     * lowpass와 bandpass 출력을 함께 반환합니다.
+     */
     void process (double v0, double& lp, double& bp)
     {
         const double v3 = v0 - ic2;
@@ -660,8 +821,16 @@ enum class Stage { attack, decay, sustain, release, off };
 struct Voice
 {
     bool active = false;
-    bool noteHeld = false;     // note-off 를 아직 받지 않았다
-    bool released = false;     // 소리가 사라지는 중
+
+    /**
+     * 노트 오프를 아직 수신하지 않았는지 여부
+     */
+    bool noteHeld = false;
+
+    /**
+     * 소리가 사라지는 중인지 여부
+     */
+    bool released = false;
     int note = 0;
     double velocity = 0.0;
     uint64_t age = 0;
@@ -674,17 +843,55 @@ struct Voice
     double releaseMul = 0.999;
 
     std::array<double, maxOscs> phase {};
-    std::array<double, maxOscs> driftRate {}, driftPhase {}, driftMul {};   // 오실레이터마다 느린 흔들림 (Hz, 위상, 지금 배율)
+
+    /**
+     * 오실레이터마다의 느린 흔들림(Hz, 위상, 현재 배율)
+     */
+    std::array<double, maxOscs> driftRate {}, driftPhase {}, driftMul {};
     Svf filter, filterR;
-    Svf stackHp, stackHpR;       // stack 층의 음높이 고역 통과
+
+    /**
+     * stack 층의 음높이 고역 통과 필터
+     */
+    Svf stackHp, stackHpR;
     double filterEnv = 1.0;
-    double filterEnvMul = 1.0;   // 표본마다 곱하는 필터 엔벨로프 감쇠
-    double keytrack = 1.0;       // (음높이 / C4)^filterKeytrack
-    double levelGain = 1.0;      // velocity^velocityCurve
-    double pitchEnvSemis = 0.0;  // 남은 음높이 엔벨로프 (반음)
-    double pitchEnvMul = 1.0;    // 표본마다 곱하는 음높이 엔벨로프 감쇠
-    double glideSemis = 0.0;     // 남은 글라이드 (반음, 0 으로 곧게 줄어든다)
-    double glideStep = 0.0;      // 표본마다 줄이는 반음
+
+    /**
+     * 샘플마다 곱하는 필터 엔벨로프 감쇠
+     */
+    double filterEnvMul = 1.0;
+
+    /**
+     * (음높이 / C4)^filterKeytrack
+     */
+    double keytrack = 1.0;
+
+    /**
+     * velocity^velocityCurve
+     */
+    double levelGain = 1.0;
+
+    /**
+     * 남은 음높이 엔벨로프(반음)
+     */
+    double pitchEnvSemis = 0.0;
+
+    /**
+     * 샘플마다 곱하는 음높이 엔벨로프 감쇠
+     */
+    double pitchEnvMul = 1.0;
+
+    /**
+     * 남은 글라이드(반음)
+     *
+     * 0으로 직선으로 줄어듭니다.
+     */
+    double glideSemis = 0.0;
+
+    /**
+     * 샘플마다 줄이는 반음
+     */
+    double glideStep = 0.0;
 
     // piano
     int partials = 0;
@@ -702,10 +909,26 @@ struct Voice
     bool choked = false;
     double dPhase = 0.0, hpX = 0.0, hpY = 0.0, hpX2 = 0.0, hpY2 = 0.0;
     Svf bandpass;
-    Svf bandpassR;               // 클럽 키트: 오른쪽 채널의 둘째 거르개
-    double fxLength = 0.0;       // 클럽 키트의 효과음: 박 수를 시작 자리의 템포 지도로 바꾼 초
+
+    /**
+     * 오른쪽 채널의 둘째 필터(클럽 키트)
+     */
+    Svf bandpassR;
+
+    /**
+     * 효과음의 길이(초, 클럽 키트)
+     *
+     * 박 수를 시작 위치의 템포 맵으로 변환한 초입니다.
+     */
+    double fxLength = 0.0;
     std::array<double, 4> partialPhase {};
-    uint32_t ticks = 0;          // 클럽 키트: 음이 시작한 뒤의 샘플 수 (쓸기 계수를 16 샘플마다)
+
+    /**
+     * 음표가 시작한 뒤의 샘플 수(클럽 키트)
+     *
+     * 스윕 필터의 계수를 16 샘플마다 계산할 때 사용합니다.
+     */
+    uint32_t ticks = 0;
 
     Random rng { 0 };
 };
@@ -741,7 +964,7 @@ public:
     {
         if (auto* fresh = next_.take())
         {
-            std::swap (preset_, *fresh);   // 문자열과 벡터는 옮기기만 한다 (할당 없음)
+            std::swap (preset_, *fresh);   // 문자열과 벡터는 이동만 하므로 할당이 없습니다.
             stacked_ = hasStack (preset_);
             next_.retire (fresh);
             retuneVoices();
@@ -760,7 +983,11 @@ public:
     }
 
 private:
-    // 바꿔 끼운 프리셋을 울리는 음에도 쓴다 (음이 시작할 때 계산해 둔 값)
+    /**
+     * 교체한 프리셋을 울리고 있는 음표에도 적용합니다.
+     *
+     * 음표가 시작할 때 계산해 둔 값을 다시 계산합니다.
+     */
     void retuneVoices()
     {
         if (preset_.engine == Engine::drums)
@@ -836,12 +1063,17 @@ private:
         return *oldest;
     }
 
-    // 목소리의 난수는 음높이와 시작 샘플로 정한다: 앞의 음이 몇 개였든(재생 위치를 옮겨도) 같은 음은 같게 울린다
+    /**
+     * 음표를 켭니다.
+     *
+     * 보이스의 난수는 음높이와 시작 샘플로 결정합니다.
+     * 그래서 앞의 음표 수나 재생 위치 이동과 상관없이 같은 음표는 같게 울립니다.
+     */
     void noteOn (int note, float velocity, int64_t sample)
     {
         if (preset_.engine == Engine::drums && preset_.kit == 2 && note == 44)
         {
-            // 예고편 키트의 끊기(44): 울리는 북을 모두 20ms 안에 멈춘다 (정적을 만들 때)
+            // 예고편 키트의 끊기(44)는 정적을 만들 때 사용하고 울리는 북을 모두 20ms 안에 멈춥니다.
             for (auto& v : voices_)
                 if (v.active)
                 {
@@ -852,9 +1084,9 @@ private:
         }
         double beats = 0.0;
         if (preset_.engine == Engine::drums && preset_.kit == 3 && clubDrumFor (note, beats) < 0)
-            return;   // 클럽 키트에 없는 건반은 소리가 없고 울리는 목소리도 빼앗지 않는다
+            return;   // 클럽 키트에 없는 건반은 소리가 없고 울리는 보이스도 빼앗지 않습니다.
         if (preset_.engine == Engine::drums && (note == 42 || note == 44))
-            for (auto& v : voices_)   // 닫힌 하이햇이 열린 하이햇을 끊는다
+            for (auto& v : voices_)   // 닫힌 하이햇이 열린 하이햇을 끊습니다.
                 if (v.active && v.note == 46)
                 {
                     v.choked = true;
@@ -915,8 +1147,12 @@ private:
 
     double pitchEnvMultiplier() const { return std::exp (-4.6 / (std::max (0.001, preset_.pitchEnvDecay) * sr_)); }
 
-    // 한 목소리: 놓지 않은 음이 울리고 있으면 그 목소리가 새 음으로 미끄러진다 (엔벨로프를 이어 간다).
-    // 없으면 남은 소리를 10ms 에 끊고 false (새 목소리로 친다).
+    /**
+     * 보이스 하나(mono)로 음표를 켭니다.
+     *
+     * 놓지 않은 음표가 울리고 있으면 그 보이스가 새 음표로 미끄러지고 엔벨로프는 이어집니다.
+     * 없으면 남은 소리를 10ms에 걸쳐 끊고 false를 반환하므로 새 보이스로 칩니다.
+     */
     bool monoNoteOn (int note)
     {
         if (heldCount_ == (int) held_.size())
@@ -943,7 +1179,9 @@ private:
         return false;
     }
 
-    // 지금 높이(남은 글라이드와 음높이 엔벨로프 포함)에서 새 음까지 glide 초에 걸쳐 곧게 옮긴다
+    /**
+     * 현재 음높이(남은 글라이드와 음높이 엔벨로프 포함)에서 새 음표까지 glide초에 걸쳐 직선으로 이동합니다.
+     */
     void glideTo (Voice& v, int note)
     {
         const double current = v.note + v.glideSemis + v.pitchEnvSemis;
@@ -960,7 +1198,7 @@ private:
     {
         if (preset_.engine == Engine::subtractive && preset_.mono)
         {
-            // 같은 음을 겹쳐 눌렀으면 먼저 누른 것부터 놓는다
+            // 같은 음을 겹쳐 눌렀으면 먼저 누른 음부터 놓습니다.
             if (auto it = std::find (held_.begin(), held_.begin() + heldCount_, note); it != held_.begin() + heldCount_)
             {
                 std::move (it + 1, held_.begin() + heldCount_, it);
@@ -970,7 +1208,7 @@ private:
                 if (v.active && v.noteHeld && v.note == note)
                 {
                     if (heldCount_ > 0)
-                        glideTo (v, held_[(size_t) heldCount_ - 1]);   // 아직 누르고 있는 음으로 돌아간다
+                        glideTo (v, held_[(size_t) heldCount_ - 1]);   // 아직 누르고 있는 음으로 돌아갑니다.
                     else
                     {
                         v.noteHeld = false;
@@ -981,7 +1219,7 @@ private:
                 }
             return;
         }
-        // 같은 음높이 중 가장 먼저 눌린 소리를 놓는다
+        // 같은 음높이 가운데 가장 먼저 누른 소리를 놓습니다.
         Voice* target = nullptr;
         for (auto& v : voices_)
             if (v.active && v.noteHeld && v.note == note && (target == nullptr || v.age < target->age))
@@ -1079,7 +1317,7 @@ private:
         if (v.drum == 2) v.bandpass.set (1900.0 * pitch, 0.3, sr_);
         if (v.drum == 3) v.bandpass.set (1200.0 * pitch, 0.5, sr_);
         if (v.drum == 9) v.bandpass.set (1150.0 * pitch, 0.55, sr_);
-        v.released = true;   // 원샷: 아래 사운드가 스스로 사라진다
+        v.released = true;   // 원샷이므로 아래의 소리가 스스로 사라집니다.
         v.stage = Stage::release;
     }
 
@@ -1087,14 +1325,14 @@ private:
     {
         switch (v.note)
         {
-            case 35: v.drum = 20; break;            // 붐
-            case 36: v.drum = 21; break;            // 큰 북
-            case 38: case 40: v.drum = 22; break;   // 큰 타격
-            case 41: v.drum = 23; break;            // 낮은 북
-            case 43: v.drum = 24; break;            // 가운데 북
-            case 45: case 47: v.drum = 25; break;   // 높은 북
-            case 56: v.drum = 26; break;            // 모루
-            case 39: v.drum = 9; break;             // 클랩
+            case 35: v.drum = 20; break;            // 붐입니다.
+            case 36: v.drum = 21; break;            // 큰 북입니다.
+            case 38: case 40: v.drum = 22; break;   // 큰 타격입니다.
+            case 41: v.drum = 23; break;            // 낮은 북입니다.
+            case 43: v.drum = 24; break;            // 가운데 북입니다.
+            case 45: case 47: v.drum = 25; break;   // 높은 북입니다.
+            case 56: v.drum = 26; break;            // 모루입니다.
+            case 39: v.drum = 9; break;             // 클랩입니다.
             default: v.drum = 21; break;
         }
         double pan = 0.5;
@@ -1103,7 +1341,7 @@ private:
         if (v.drum == 26) pan = 0.68;
         v.panL = std::cos (pan * 1.5707963267948966) * 1.4142135623730951;
         v.panR = std::sin (pan * 1.5707963267948966) * 1.4142135623730951;
-        const double skin[] = { 0.0, 380.0, 900.0, 430.0, 520.0, 640.0 };   // 21~25 의 가죽 소리 대역
+        const double skin[] = { 0.0, 380.0, 900.0, 430.0, 520.0, 640.0 };   // 21~25의 가죽 소리 대역입니다.
         const double pitch = drumPitch();
         if (v.drum >= 21 && v.drum <= 25)
             v.bandpass.set (skin[v.drum - 20] * pitch, 0.3, sr_);
@@ -1128,11 +1366,11 @@ private:
         };
         switch (v.drum)
         {
-            case 20:   // 붐: 60 Hz 에서 32 Hz 로 가라앉는 긴 저음과 둔탁한 충격
+            case 20:   // 붐: 60 Hz에서 32 Hz로 가라앉는 긴 저음과 둔탁한 충격입니다.
             {
                 const double f = (32.0 + 28.0 * std::exp (-t / 0.25)) * pitch;
                 v.dPhase += f / sr_;
-                v.hpY += (v.rng.symmetric() - v.hpY) * 0.02;   // 아주 낮게 거른 잡음
+                v.hpY += (v.rng.symmetric() - v.hpY) * 0.02;   // 아주 낮게 필터링한 노이즈입니다.
                 const double body = std::sin (twoPi * v.dPhase) * std::exp (-t / 1.8);
                 const double thump = 3.0 * v.hpY * std::exp (-t / 0.05);
                 length = 5.0;
@@ -1142,7 +1380,7 @@ private:
             case 23: length = 1.3; return tom (85.0, 50.0, 0.35, 0.8);
             case 24: length = 1.1; return tom (108.0, 55.0, 0.3, 0.8);
             case 25: length = 1.0; return tom (138.0, 60.0, 0.26, 0.8);
-            case 22:   // 큰 타격: 짧은 몸통과 저역을 깎은 잡음의 긴 꼬리
+            case 22:   // 큰 타격: 짧은 몸통과 저역을 깎은 노이즈의 긴 꼬리입니다.
             {
                 v.dPhase += (140.0 + 40.0 * std::exp (-t / 0.03)) * pitch / sr_;
                 double lp = 0.0, bp = 0.0;
@@ -1152,7 +1390,7 @@ private:
                 length = 2.0;
                 return std::tanh (1.3 * (body + noise + 0.6 * bp * std::exp (-t / 0.02)));
             }
-            case 26:   // 모루: 서로 어긋난 배음 넷이 각자의 빠르기로 사라진다
+            case 26:   // 모루: 서로 어긋난 배음 넷이 각자의 빠르기로 사라집니다.
             {
                 static const double ratios[4] = { 1.0, 2.76, 5.40, 8.93 };
                 static const double decays[4] = { 1.4, 0.9, 0.6, 0.4 };
@@ -1212,10 +1450,20 @@ private:
         return v.env;
     }
 
-    // CC74 (밝기): 127 이면 프리셋 그대로, 내릴수록 필터를 닫는다 (0 이면 6 옥타브 아래)
+    /**
+     * CC74(밝기)에 따른 필터 주파수 배율을 반환합니다.
+     *
+     * 127이면 프리셋 그대로이고 내릴수록 필터를 닫습니다.
+     * 0이면 6 옥타브 아래입니다.
+     */
     double brightnessMultiplier() const { return std::pow (2.0, 6.0 * (brightness_ - 1.0)); }
 
-    // 유니즌 층이 있는 프리셋: 오실레이터마다 느린 흔들림, stack 층은 따로 모아 음높이 고역 통과를 지난 뒤 나머지 층과 더한다
+    /**
+     * 유니즌 층이 있는 프리셋의 소리를 계산합니다.
+     *
+     * 오실레이터마다 느린 흔들림을 적용합니다.
+     * stack 층은 따로 모아 음높이 고역 통과 필터를 지난 뒤 나머지 층과 더합니다.
+     */
     void subtractiveStack (Voice& v, double hz, double& mixL, double& mixR)
     {
         if (((int) (v.time * sr_) & 15) == 0)
@@ -1431,7 +1679,9 @@ private:
         return y;
     }
 
-    // TR-808 의 심벌 회로처럼 여섯 사각파를 겹친 금속성 소리
+    /**
+     * TR-808의 심벌 회로처럼 사각파 여섯 개를 겹친 금속성 소리를 반환합니다.
+     */
     double metal (Voice& v, double pitch)
     {
         static const double freqs[6] = { 205.3, 304.4, 369.6, 522.7, 540.0, 800.0 };
@@ -1451,7 +1701,7 @@ private:
         const double t = v.time;
         switch (v.drum)
         {
-            case 1:   // 킥: 음높이가 빨리 내려앉는 사인파, 짧은 클릭, 포화
+            case 1:   // 킥: 음높이가 빨리 내려앉는 사인파, 짧은 클릭, 포화입니다.
             {
                 const double f = (46.0 + 165.0 * std::exp (-t / 0.032) + 40.0 * std::exp (-t / 0.004)) * pitch;
                 v.dPhase += f / sr_;
@@ -1462,7 +1712,7 @@ private:
                 length = 0.9;
                 return std::tanh (1.8 * s) / std::tanh (1.8);
             }
-            case 2:   // 스네어: 짧은 음과 저역을 깎은 잡음
+            case 2:   // 스네어: 짧은 음과 저역을 깎은 노이즈입니다.
             {
                 v.dPhase += (175.0 + 30.0 * std::exp (-t / 0.02)) * pitch / sr_;
                 const double tone = 0.55 * std::sin (twoPi * v.dPhase) * std::exp (-t / 0.07);
@@ -1470,7 +1720,7 @@ private:
                 length = 0.6;
                 return tone + nz;
             }
-            case 9:   // 클랩: 잡음 다발 셋과 꼬리
+            case 9:   // 클랩: 노이즈 다발 셋과 꼬리입니다.
             {
                 double e = 0.0;
                 for (int k = 0; k < 3; ++k)
@@ -1483,16 +1733,16 @@ private:
                 length = 0.6;
                 return 1.7 * bp * e;
             }
-            case 4:   // 닫힌 하이햇
+            case 4:   // 닫힌 하이햇입니다.
                 length = 0.25;
                 return 4.0 * highpass2 (v, 0.7 * metal (v, pitch) + 0.3 * v.rng.symmetric(), 6500.0 * pitch) * std::exp (-t / 0.035);
-            case 5:   // 열린 하이햇
+            case 5:   // 열린 하이햇입니다.
                 length = 1.2;
                 return 2.5 * highpass2 (v, 0.7 * metal (v, pitch) + 0.3 * v.rng.symmetric(), 6000.0 * pitch) * std::exp (-t / 0.28);
-            case 6:   // 크래시
+            case 6:   // 크래시입니다.
                 length = 4.0;
                 return 1.4 * highpass2 (v, 0.55 * v.rng.symmetric() + 0.45 * metal (v, pitch), 4500.0 * pitch) * std::exp (-t / 0.9) * std::min (1.0, t / 0.001);
-            case 7:   // 라이드
+            case 7:   // 라이드입니다.
             {
                 v.dPhase += 3100.0 * pitch / sr_;
                 length = 4.0;
@@ -1504,7 +1754,11 @@ private:
         }
     }
 
-    // 북의 음높이 배율: 트랙의 tune 과 지금의 피치 벤드
+    /**
+     * 북의 음높이 배율을 반환합니다.
+     *
+     * 트랙의 tune과 현재 피치 벤드를 반영합니다.
+     */
     double drumPitch() const { return preset_.tuneRatio * std::pow (2.0, bend_ * preset_.bendRange / 12.0); }
 
     void drumSample (Voice& v, double pitch, double& outL, double& outR)
@@ -1559,7 +1813,7 @@ private:
                 length = 3.5;
                 break;
             }
-            case 9:   // 클랩 (어쿠스틱 키트에서는 짧은 잡음)
+            case 9:   // 클랩입니다. 어쿠스틱 키트에서는 짧은 노이즈입니다.
             {
                 double lp = 0.0, bp = 0.0;
                 v.bandpass.process (v.rng.symmetric(), lp, bp);
@@ -1602,7 +1856,11 @@ private:
     enum ClubVoice { clubKick = 40, clubLongKick, clubSnare, clubRollSnare, clubClap, clubClosedHat, clubPedalHat, clubOpenHat, clubRide,
                      clubCrash, clubTom, clubImpact, clubRiser, clubDownlifter, clubReverse };
 
-    // 클럽 키트의 건반에서 소리와 효과음의 박 수. 배치에 없는 건반은 -1.
+    /**
+     * 클럽 키트의 건반에 해당하는 소리와 효과음의 박 수를 반환합니다.
+     *
+     * 배치에 없는 건반은 -1입니다.
+     */
     static int clubDrumFor (int note, double& beats)
     {
         beats = 0.0;
@@ -1632,7 +1890,12 @@ private:
         }
     }
 
-    // 효과음(62~69)의 길이는 박 수다: 음이 시작하는 자리에서 템포 지도로 초를 구해 그 박에서 끝난다
+    /**
+     * 클럽 키트의 소리를 시작합니다.
+     *
+     * 효과음(62~69)의 길이는 박 수입니다.
+     * 음표가 시작하는 위치에서 템포 맵으로 초를 구해 그 박에서 끝나게 합니다.
+     */
     void startClubDrum (Voice& v, int64_t sample)
     {
         double beats = 0.0;
@@ -1671,11 +1934,13 @@ private:
             case clubReverse: v.filter.set (3000.0 * pitch, 0.0, sr_); v.filterR.set (3000.0 * pitch, 0.0, sr_); break;
             default: break;
         }
-        v.released = true;   // 원샷: 아래 사운드가 스스로 사라진다
+        v.released = true;   // 원샷이므로 아래의 소리가 스스로 사라집니다.
         v.stage = Stage::release;
     }
 
-    // from 초부터 to 초까지 1 에서 0 으로 (올림 코사인)
+    /**
+     * from초부터 to초까지 1에서 0으로 줄어드는 값(올림 코사인)을 반환합니다.
+     */
     static double fadeOut (double t, double from, double to)
     {
         if (t <= from)
@@ -1693,7 +1958,9 @@ private:
         return s;
     }
 
-    // SVF 의 저역(0), 고역(1), 대역(2, 가운데에서 0 dB) 출력
+    /**
+     * SVF의 저역(0), 고역(1), 대역(2, 가운데에서 0 dB) 출력을 반환합니다.
+     */
     static double svfOut (Svf& f, double x, int mode)
     {
         double lp = 0.0, bp = 0.0;
@@ -1707,14 +1974,19 @@ private:
 
     static double dbGain (double db) { return std::exp (db * 0.11512925464970229); }
 
-    // 클럽 키트의 한 샘플. 좌우가 다른 소리면 true (l, r), 아니면 s.
+    /**
+     * 클럽 키트의 한 샘플을 계산합니다.
+     *
+     * 좌우가 다른 소리이면 true를 반환하고 l, r에 기록합니다.
+     * 아니면 s에 기록합니다.
+     */
     bool clubDrum (Voice& v, double pitch, double& s, double& l, double& r, double& length)
     {
         const double t = v.time;
-        const bool update = (v.ticks++ & 15) == 0;   // 쓸기 거르개의 계수는 16 샘플마다
+        const bool update = (v.ticks++ & 15) == 0;   // 스윕 필터의 계수는 16 샘플마다 계산합니다.
         switch (v.drum)
         {
-            case clubKick:   // 클릭(3 kHz 위 잡음 1ms)과 몸통: 852.5 Hz 에서 A1(55 Hz)으로 50ms 안에 내려앉고 0.36초에 사라진다
+            case clubKick:   // 클릭(3 kHz 위 노이즈 1ms)과 몸통입니다. 몸통은 852.5 Hz에서 A1(55 Hz)으로 50ms 안에 내려앉고 0.36초에 사라집니다.
             {
                 const double f = 55.0 * pitch * (1.0 + 4.5 * std::exp (-t / 0.030) + 10.0 * std::exp (-t / 0.003));
                 const double amp = (t < 0.02 ? 1.0 : std::exp (-(t - 0.02) / 0.075)) * fadeOut (t, 0.24, 0.36);
@@ -1723,7 +1995,7 @@ private:
                 length = 0.37;
                 return false;
             }
-            case clubLongKick:   // 같은 높이의 긴 몸통 (808 식), 1.35초에 사라진다
+            case clubLongKick:   // 같은 음높이의 긴 몸통(808 방식)이고 1.35초에 사라집니다.
             {
                 const double f = 55.0 * pitch * (1.0 + 2.0 * std::exp (-t / 0.045) + 8.0 * std::exp (-t / 0.003));
                 const double amp = (t < 0.03 ? 1.0 : std::exp (-(t - 0.03) / 0.30)) * fadeOut (t, 0.85, 1.35);
@@ -1732,7 +2004,7 @@ private:
                 length = 1.36;
                 return false;
             }
-            case clubSnare:   // 190 Hz 와 1.62배 음, 1.8 kHz 위 잡음과 4.2 kHz 대역, 0.3초에 사라진다
+            case clubSnare:   // 190 Hz와 1.62배 음, 1.8 kHz 위 노이즈와 4.2 kHz 대역이고 0.3초에 사라집니다.
             {
                 const double f = 190.0 * pitch * (1.0 + 0.5 * std::exp (-t / 0.012));
                 const double tone = 0.9 * sine (v.dPhase, f) * std::exp (-t / 0.05) + 0.35 * sine (v.phase[0], f * 1.62) * std::exp (-t / 0.03);
@@ -1743,7 +2015,7 @@ private:
                 length = 0.31;
                 return false;
             }
-            case clubRollSnare:   // 32분음표 롤용: 0.11초에 사라진다
+            case clubRollSnare:   // 32분음표 롤용이고 0.11초에 사라집니다.
             {
                 const double f = 210.0 * pitch * (1.0 + 0.4 * std::exp (-t / 0.008));
                 const double tone = 0.45 * sine (v.dPhase, f) * std::exp (-t / 0.018);
@@ -1752,7 +2024,7 @@ private:
                 length = 0.115;
                 return false;
             }
-            case clubClap:   // 잡음 다발 셋과 꼬리를 1.1 kHz 와 2.6 kHz 두 대역으로 겹친다. 오른쪽은 1.3ms 늦고 다른 잡음이다
+            case clubClap:   // 노이즈 다발 셋과 꼬리를 1.1 kHz와 2.6 kHz 두 대역으로 겹칩니다. 오른쪽은 1.3ms 늦고 다른 노이즈입니다.
             {
                 auto bursts = [] (double at)
                 {
@@ -1776,7 +2048,7 @@ private:
                 return true;
             }
             case clubClosedHat:
-            case clubPedalHat:   // 여섯 사각파와 잡음을 7 kHz 위로, 닫힌 하이햇 0.1초, 페달 하이햇 0.06초에 사라진다
+            case clubPedalHat:   // 사각파 여섯 개와 노이즈를 7 kHz 위로 통과시킵니다. 닫힌 하이햇은 0.1초, 페달 하이햇은 0.06초에 사라집니다.
             {
                 const bool pedal = v.drum == clubPedalHat;
                 const double m = metal (v, pitch);
@@ -1786,7 +2058,7 @@ private:
                 length = pedal ? 0.061 : 0.101;
                 return false;
             }
-            case clubOpenHat:   // 0.85초에 사라진다. 닫힌 하이햇(42, 44)이 끊는다
+            case clubOpenHat:   // 0.85초에 사라지고 닫힌 하이햇(42, 44)이 끊습니다.
             {
                 const double m = metal (v, pitch);
                 const double x = 0.6 * m + 0.4 * v.rng.symmetric();
@@ -1794,7 +2066,7 @@ private:
                 length = 0.86;
                 return false;
             }
-            case clubCrash:   // 잡음과 사각파를 좌우 따로 3.8 kHz 위로, 3.8초에 사라진다
+            case clubCrash:   // 노이즈와 사각파를 좌우 따로 3.8 kHz 위로 통과시키고 3.8초에 사라집니다.
             {
                 const double m = 0.45 * metal (v, pitch);
                 const double xl = 0.55 * v.rng.symmetric() + m;
@@ -1805,7 +2077,7 @@ private:
                 length = 3.81;
                 return true;
             }
-            case clubRide:   // 스틱 소리, 금속 배음 넷의 종소리, 4.5 kHz 위의 울림, 3.2초에 사라진다
+            case clubRide:   // 스틱 소리, 금속 배음 넷의 종소리, 4.5 kHz 위의 울림이고 3.2초에 사라집니다.
             {
                 static const double partials[4] = { 523.0, 1187.0, 2381.0, 3447.0 };
                 double bell = 0.0;
@@ -1822,7 +2094,7 @@ private:
                 length = 3.21;
                 return true;
             }
-            case clubTom:   // 41~50: 80~224 Hz, 0.8초에 사라진다
+            case clubTom:   // 41~50은 80~224 Hz이고 0.8초에 사라집니다.
             {
                 const double baseHz = (80.0 + (v.note - 41) * 16.0) * pitch;
                 const double body = sine (v.dPhase, baseHz * (1.0 + 0.5 * std::exp (-t / 0.05))) * std::exp (-t / 0.2);
@@ -1831,7 +2103,7 @@ private:
                 length = 0.81;
                 return false;
             }
-            case clubImpact:   // E1(41.2 Hz)로 가라앉는 서브 붐, 둔탁한 충격, 1.5 kHz 위 잡음, 3.6초에 사라진다
+            case clubImpact:   // E1(41.2 Hz)로 가라앉는 서브 붐, 둔탁한 충격, 1.5 kHz 위 노이즈이고 3.6초에 사라집니다.
             {
                 const double f = 41.2 * pitch * (1.0 + 1.3 * std::exp (-t / 0.11));
                 const double boom = sine (v.dPhase, f) * (t < 0.04 ? 1.0 : std::exp (-(t - 0.04) / 0.85));
@@ -1844,7 +2116,7 @@ private:
                 length = 3.61;
                 return true;
             }
-            case clubRiser:   // 백색 잡음의 대역(가운데의 3분의 1 에서 1.5배)이 220 Hz 에서 12 kHz 로 오르고 크기가 30 dB 커진다. 끝 박에서 12ms 안에 멈춘다
+            case clubRiser:   // 백색 노이즈의 대역(가운데의 3분의 1에서 1.5배)이 220 Hz에서 12 kHz로 오르고 음량이 30 dB 커집니다. 끝 박에서 12ms 안에 멈춥니다.
             {
                 const double len = std::max (0.05, v.fxLength), p = std::clamp (t / len, 0.0, 1.0);
                 const double centre = 220.0 * std::pow (12000.0 / 220.0, std::pow (p, 1.3)) * pitch;
@@ -1855,7 +2127,7 @@ private:
                     v.bandpass.set (centre / 3.0, 0.0, sr_);
                     v.bandpassR.set (centre / 3.0, 0.0, sr_);
                 }
-                // 대역이 넓어지는 만큼(가운데 주파수에 비례하는 힘) 덜어 크기의 곡선이 dB 로 곧다
+                // 대역이 넓어지는 만큼(가운데 주파수에 비례하는 전력) 줄여 음량이 dB 단위로 직선으로 변합니다.
                 const double env = dbGain (-30.0 + 30.0 * std::pow (p, 1.2)) * std::sqrt (12000.0 * pitch / centre) * std::min (1.0, t / 0.01)
                                    * fadeOut (t, len - 0.012, len);
                 l = 0.9 * svfOut (v.bandpass, svfOut (v.filter, v.rng.symmetric(), 0), 1) * env;
@@ -1863,7 +2135,7 @@ private:
                 length = len;
                 return true;
             }
-            case clubDownlifter:   // 저역 통과가 11 kHz 에서 150 Hz 로 내려가며 26 dB 작아지고, 마지막 5분의 1 동안 사라진다
+            case clubDownlifter:   // 저역 통과 필터가 11 kHz에서 150 Hz로 내려가며 26 dB 작아지고 마지막 5분의 1 동안 사라집니다.
             {
                 const double len = std::max (0.05, v.fxLength), p = std::clamp (t / len, 0.0, 1.0);
                 if (update)
@@ -1878,7 +2150,7 @@ private:
                 length = len;
                 return true;
             }
-            case clubReverse:   // 뒤집은 심벌: 크기가 끝으로 지수로 커지고(시작 -39 dB) 밝아진다, 끝 박에서 8ms 안에 멈춘다
+            case clubReverse:   // 뒤집은 심벌: 음량이 끝으로 갈수록 지수로 커지고(시작 -39 dB) 밝아집니다. 끝 박에서 8ms 안에 멈춥니다.
             {
                 const double len = std::max (0.05, v.fxLength), p = std::clamp (t / len, 0.0, 1.0);
                 if (update)
@@ -1908,7 +2180,7 @@ private:
             return;
         float* left = buffer.getWritePointer (0);
         float* right = buffer.getNumChannels() > 1 ? buffer.getWritePointer (1) : nullptr;
-        const double range = preset_.bendRange;   // 피치 벤드 범위 (반음)
+        const double range = preset_.bendRange;   // 피치 벤드 범위(반음)입니다.
         for (int i = start; i < end; ++i)
         {
             bend_ += (bendTarget_ - bend_) * smoothing_;
@@ -1942,18 +2214,43 @@ private:
         }
     }
 
-    Preset base_;     // 표의 프리셋 그대로 (값을 바꿀 때 여기서 다시 만든다)
-    Preset preset_;   // 지금 쓰는 프리셋 (오디오 스레드)
-    bool stacked_ = false;   // 유니즌 층이 있다 (subtractiveStack 으로 낸다)
+    /**
+     * 표의 프리셋 그대로
+     *
+     * 값을 변경할 때 여기서 다시 생성합니다.
+     */
+    Preset base_;
+
+    /**
+     * 현재 사용하는 프리셋(오디오 스레드)
+     */
+    Preset preset_;
+
+    /**
+     * 유니즌 층이 있는지 여부
+     *
+     * 있으면 subtractiveStack으로 소리를 냅니다.
+     */
+    bool stacked_ = false;
     Handoff<Preset> next_;
     uint64_t seed_ = 0;
-    std::shared_ptr<const TempoMap> tempo_;   // 박 단위 효과음의 길이 (없으면 120 BPM)
+
+    /**
+     * 박 단위 효과음의 길이에 사용하는 템포 맵
+     *
+     * 없으면 120 BPM입니다.
+     */
+    std::shared_ptr<const TempoMap> tempo_;
     double sr_ = 48000.0;
     double smoothing_ = 0.01;
     std::array<Voice, maxVoices> voices_ {};
     uint64_t counter_ = 0;
     bool sustain_ = false;
-    std::array<int, 16> held_ {};   // mono: 누르고 있는 음 (누른 순서)
+
+    /**
+     * 누르고 있는 음(mono, 누른 순서)
+     */
+    std::array<int, 16> held_ {};
     int heldCount_ = 0;
     double bend_ = 0.0, bendTarget_ = 0.0;
     double mod_ = 100.0 / 127.0, modTarget_ = 100.0 / 127.0;
@@ -2038,7 +2335,7 @@ std::vector<float> synthWaveform (const std::string& preset, const SynthValues& 
     if (it == presets().end() || it->second.engine != Engine::subtractive || points < 2)
         return out;
     const auto p = applyValues (it->second, values);
-    // 옥타브는 반영하고 디튠은 뺀다 (어긋난 오실레이터는 주기가 맞지 않는다). 한 옥타브 아래 오실레이터가 있으면 주기가 두 배다.
+    // 옥타브는 반영하고 디튠은 제외합니다. 디튠한 오실레이터는 주기가 맞지 않기 때문입니다. 한 옥타브 아래 오실레이터가 있으면 주기가 두 배입니다.
     double lowest = 0.0;
     for (const auto& o : p.oscs)
         lowest = std::min (lowest, o.octave);
@@ -2069,7 +2366,11 @@ std::optional<double> synthChoiceValue (const ParameterInfo& p, const std::strin
     return std::nullopt;
 }
 
-// 곡과 레지스트리의 신스 값 하나: 수, 또는 고르는 매개변수의 이름 (filterMode: "highpass")
+/**
+ * 곡과 레지스트리의 신스 값 하나를 읽습니다.
+ *
+ * 값은 수이거나 선택형 파라미터의 이름(filterMode: "highpass")입니다.
+ */
 std::optional<double> readSynthValue (json::ObjectReader& r, const std::string& key, const ParameterInfo& p, Diagnostics& d)
 {
     const auto* v = r.get (key);
@@ -2095,7 +2396,7 @@ std::optional<double> readSynthValue (json::ObjectReader& r, const std::string& 
 
 std::vector<double> synthFilterResponseDb (double cutoffHz, double resonance, double sampleRate, const std::vector<double>& frequenciesHz, int mode)
 {
-    // TPT SVF = 아날로그 1/(s^2 + k s + 1) (저역), s^2/(...) (고역), k s/(...) (대역) 의 쌍선형 변환 (Svf::set 과 같은 g, k)
+    // TPT SVF는 아날로그 1/(s^2 + k s + 1)(저역), s^2/(...)(고역), k s/(...)(대역)의 쌍선형 변환이고 g, k는 Svf::set과 같습니다.
     const double fc = std::clamp (cutoffHz, 20.0, sampleRate * 0.45);
     const double g = std::tan (3.141592653589793 * fc / sampleRate);
     const double k = 2.0 - 2.0 * std::clamp (resonance, 0.0, 0.95);

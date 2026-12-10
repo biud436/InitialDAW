@@ -13,7 +13,11 @@ namespace
 
 bool isScalar (const juce::var& v) { return ! v.isObject() && ! v.isArray(); }
 
-// 한 줄에 쓰는 자식: 스칼라, 또는 스칼라만 든 배열
+/**
+ * 한 줄에 작성하는 자식인지 판단합니다.
+ *
+ * 스칼라나 스칼라만 든 배열이 해당합니다.
+ */
 bool fitsOnOneLine (const juce::var& v)
 {
     if (const auto* arr = v.getArray())
@@ -141,7 +145,11 @@ const juce::Array<juce::var>* notesArray (const juce::var& trackJson)
     return trackJson.getProperty ("notes", juce::var()).getArray();
 }
 
-// 원래 값이 정수였고 새 값도 정수면 정수로 쓴다 (손으로 쓴 파일의 표기를 지킨다)
+/**
+ * 원래 값이 정수였고 새 값도 정수이면 정수로 반환합니다.
+ *
+ * 손으로 작성한 파일의 표기를 유지합니다.
+ */
 juce::var numberLike (const juce::var& original, double value)
 {
     if ((original.isInt() || original.isInt64()) && value == std::floor (value) && std::abs (value) < 1.0e9)
@@ -339,7 +347,7 @@ juce::var withLane (const juce::var& trackJson, int controller, const Automation
 
     const juce::var points = laneJson (lane);
 
-    if (t->hasProperty (key))   // 트랙 바로 아래에 있던 곡선
+    if (t->hasProperty (key))   // 트랙 바로 아래에 있던 오토메이션입니다.
     {
         if (points.isVoid())
             t->removeProperty (key);
@@ -414,7 +422,7 @@ juce::var withSends (const juce::var& track, const std::vector<SendSpec>& sends)
         so->setProperty ("levelDb", numberLike (so->getProperty ("levelDb"), sends[i].levelDb));
         if (so->hasProperty ("preFader") || sends[i].preFader)
             so->setProperty ("preFader", sends[i].preFader);
-        // 센드 크기의 곡선은 SendSpec 을 따른다 (같은 곡선이면 원래 표기를 둔다)
+        // 센드 크기의 오토메이션은 SendSpec을 따릅니다. 같은 오토메이션이면 원래 표기를 유지합니다.
         Diagnostics ignored;
         const auto oldLane = readAutomationLane (so->getProperty ("automation").getProperty ("levelDb", juce::var()), "$", -120.0, 12.0, ignored);
         const bool sameLane = std::equal (oldLane.points.begin(), oldLane.points.end(), sends[i].levelLane.points.begin(), sends[i].levelLane.points.end(),
@@ -467,7 +475,7 @@ juce::var withPluginState (const juce::var& track, const std::string& stateBase6
     if (plugin.getDynamicObject() == nullptr)
         plugin = juce::var (new juce::DynamicObject());
     auto* po = plugin.getDynamicObject();
-    // 상태가 모든 값을 담는다: 남은 program 과 parameters 는 다시 열 때 상태를 덮으므로 지운다
+    // 상태가 모든 값을 담습니다. 남은 program과 parameters는 다시 열 때 상태를 덮어쓰므로 삭제합니다.
     po->removeProperty ("program");
     po->removeProperty ("parameters");
     po->setProperty ("state", juce::String (stateBase64));

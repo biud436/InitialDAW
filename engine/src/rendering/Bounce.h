@@ -1,4 +1,9 @@
-// 트랙 하나를 그 트랙 사슬의 소리로 오디오 파일에 굳힌다 (바운스). 만들기(플러그인 악기는 메시지 스레드)와 돌리기를 나눈다.
+/**
+ * 트랙 하나를 그 트랙 체인의 소리로 오디오 파일에 바운스합니다.
+ *
+ * 준비 단계와 실행 단계를 나눕니다.
+ * 플러그인 악기는 준비 단계에서 메시지 스레드로 생성합니다.
+ */
 #pragma once
 
 #include "composition/Composition.h"
@@ -16,7 +21,14 @@ struct BounceOptions
 {
     double sampleRate = 48000.0;
     int bitDepth = 24;
-    bool postFader = false;               // 참이면 페이더와 밸런스(곡선 포함)까지, 아니면 악기와 트랙 효과까지
+
+    /**
+     * 페이더 뒤에서 바운스하는지 여부
+     *
+     * true이면 페이더와 밸런스(오토메이션 포함)까지 적용합니다.
+     * false이면 악기와 트랙 효과까지만 적용합니다.
+     */
+    bool postFader = false;
     const std::atomic<bool>* cancel = nullptr;
     std::atomic<float>* progress = nullptr;
     juce::File pluginCache;
@@ -25,26 +37,48 @@ struct BounceOptions
 
 struct BounceResult
 {
-    bool silent = false;       // 소리가 없다 (파일을 쓰지 않았다)
+    /**
+     * 소리가 없는지 여부
+     *
+     * true이면 파일을 저장하지 않았습니다.
+     */
+    bool silent = false;
     juce::File file;
-    double startBeat = 0.0;    // 소리가 시작되는 마디의 첫 박
+
+    /**
+     * 소리가 시작되는 마디의 첫 박
+     */
+    double startBeat = 0.0;
     double lengthSeconds = 0.0;
     double peakDb = -1.0e9;
     std::vector<Diagnostic> warnings;
 };
 
-// 바운스에 쓰는 곡: 그 트랙과 그 트랙의 사이드체인 키 트랙만 울리고(솔로는 지운다), 버스와 마스터의 효과와 목표 LUFS 는 뺀다
+/**
+ * 바운스에 사용하는 곡을 반환합니다.
+ *
+ * track과 그 트랙의 사이드체인 키 트랙만 울리고 솔로 설정은 삭제합니다.
+ * 버스와 마스터의 효과와 목표 LUFS는 제거합니다.
+ */
 Composition bounceComposition (const Composition& composition, size_t track);
 
 class BounceRender
 {
 public:
-    BounceRender (const Composition& composition, size_t track, const BounceOptions& options);   // 악기를 만든다
+    /**
+     * 바운스를 준비하고 악기를 생성합니다.
+     */
+    BounceRender (const Composition& composition, size_t track, const BounceOptions& options);
     ~BounceRender();
     BounceRender (const BounceRender&) = delete;
     BounceRender& operator= (const BounceRender&) = delete;
 
-    // output 에 24비트 WAV 를 쓴다 (있으면 실패). 소리의 앞은 그 마디의 첫 박에서, 끝은 마지막 소리 뒤 0.1초에서 자른다
+    /**
+     * output에 24비트 WAV를 저장합니다.
+     *
+     * output이 이미 있으면 실패합니다.
+     * 소리의 앞은 소리가 시작되는 마디의 첫 박에서 자르고 끝은 마지막 소리 뒤 0.1초에서 자릅니다.
+     */
     BounceResult run (const juce::File& output);
 
 private:

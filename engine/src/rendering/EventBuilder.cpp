@@ -52,7 +52,7 @@ void checkTrackAgainstInstrument (const TrackSpec& t, const InstrumentDef& def, 
     if (def.type == "sfz" && def.file == juce::File() && t.articulation.empty() && p.defaultArticulation.empty())
         d.error (t.path, "instrument '" + def.name + "' needs an articulation (it has no default file)");
 
-    // 내장 신스의 값은 그 프리셋의 엔진이 쓰는 것만 소리를 바꾼다 (북의 tune 은 패드에, bendRange 는 pluck 에 쓰이지 않는다)
+    // 내장 신스의 값은 그 프리셋의 엔진이 사용하는 값만 소리를 변경합니다. 북의 tune은 패드에, bendRange는 pluck에 사용하지 않습니다.
     if (def.type == "synth" && ! t.synth.empty())
     {
         const auto params = synthParameters (def.preset);
@@ -95,12 +95,23 @@ int legatoLanes (const TrackSpec& track, const InstrumentDef& def)
 namespace
 {
 
-// 레가토 잇기의 계획: 음마다 레인, 켜고 끄는 때, 레인마다의 게인 (초는 트랙 지연 앞의 곡 시간)
+/**
+ * 레가토 연결의 계획입니다.
+ *
+ * 음마다 레인과 켜고 끄는 시각을 담고 레인마다의 게인은 따로 계산합니다.
+ * 초는 트랙 지연을 적용하기 전의 곡 시간입니다.
+ */
 struct LegatoPlan
 {
     std::vector<int> lane;
     std::vector<double> on, off, heard;
-    std::vector<int> joinedFrom;   // 이은 앞 음 (없으면 -1)
+
+    /**
+     * 연결한 앞 음
+     *
+     * 없으면 -1입니다.
+     */
+    std::vector<int> joinedFrom;
 };
 
 struct LaneRamp
@@ -115,9 +126,9 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
 {
     const size_t count = notes.size();
     const double fade = settings.fadeMs / 1000.0, pre = settings.preMs / 1000.0, gap = settings.gapMs / 1000.0;
-    constexpr double sameTime = 0.04;    // 같은 때로 보는 차이 (화음, 휴머나이즈로 흔들린 시작과 끝)
-    constexpr double guard = 0.3;        // 끝난 음의 꼬리가 잦아드는 시간 (그 레인을 다시 열기 전에)
-    constexpr double edge = 0.005;       // 레인을 머리를 치는 음에 열거나 쉬는 레인을 닫는 시간
+    constexpr double sameTime = 0.04;    // 같은 시각으로 간주하는 차이입니다. 화음과 휴머나이즈로 흔들린 시작과 끝에 사용합니다.
+    constexpr double guard = 0.3;        // 레인을 다시 열기 전에 끝난 음의 꼬리가 잦아드는 시간입니다.
+    constexpr double edge = 0.005;       // 새로 치는 음의 레인을 열거나 쉬는 레인을 닫는 시간입니다.
 
     std::set<std::string> joinable (settings.articulations.begin(), settings.articulations.end());
     if (joinable.empty() && ! profile.defaultArticulation.empty())
@@ -141,8 +152,8 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
         order[i] = i;
     std::stable_sort (order.begin(), order.end(), [&] (size_t a, size_t b) { return notes[a].startSec < notes[b].startSec; });
 
-    // 앞 음 짝짓기: 끝이 이 음의 시작 둘레 gap 안이고 높이가 다른 음 가운데 가장 가까운 높이
-    // (같은 높이의 음이 그 자리에서 끝나면 다시 치는 음이라 잇지 않는다)
+    // 앞 음을 짝짓습니다. 끝이 이 음의 시작 주변 gap 안이고 음높이가 다른 음 가운데 음높이가 가장 가까운 음을 선택합니다.
+    // 같은 음높이의 음이 그 위치에서 끝나면 다시 치는 음이므로 연결하지 않습니다.
     std::vector<int> successor (count, -1);
     for (const size_t n : order)
     {
@@ -173,12 +184,12 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
         }
     }
 
-    // 레인의 상태: 넣은 음, 가장 늦은 음 끔, 게인이 0 으로 닫혔는가
+    // 레인의 상태입니다. 배정한 음, 가장 늦은 음 끔, 게인이 0으로 닫혔는지를 기록합니다.
     std::vector<std::vector<size_t>> members ((size_t) lanes);
     std::vector<double> lastOff ((size_t) lanes, -1.0e9);
     std::vector<bool> closed ((size_t) lanes, false);
-    std::vector<double> closeEnd ((size_t) lanes, -1.0e9);   // 닫는 바꾸기가 끝나는 때 (그 앞에 연 머리는 닫는 게인에 덮인다)
-    std::vector<double> silentUntil ((size_t) lanes, -1.0e9);  // 미리 켠 음이 기다리는 레인이 열리기 시작하는 때
+    std::vector<double> closeEnd ((size_t) lanes, -1.0e9);   // 닫는 전환이 끝나는 시각입니다. 그 앞에 연 머리는 닫는 게인에 덮입니다.
+    std::vector<double> silentUntil ((size_t) lanes, -1.0e9);  // 미리 켠 음이 기다리는 레인이 열리기 시작하는 시각입니다.
     auto soundingAt = [&] (size_t lane, double at)
     {
         std::vector<size_t> out;
@@ -195,8 +206,10 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
     };
     auto placeHead = [&] (size_t n)
     {
-        // 머리를 치는 음: 같이 시작하는 음이 있는 레인 (머리끼리는 같이 끝나는 화음, 이어진 음이면 그 음이 열리는 레인),
-        // 아니면 꼬리가 가장 먼저 잦아든 쉬는 레인, 아니면 켜진 음이 가장 적은 레인. 닫는 중인 레인은 피한다
+        // 새로 치는 음의 레인을 선택합니다.
+        // 같이 시작하는 음이 있으면 그 레인을 사용합니다. 새로 치는 음끼리는 같이 끝나는 화음이고 연결된 음이면 그 음이 열리는 레인입니다.
+        // 그렇지 않으면 꼬리가 가장 먼저 잦아든 쉬는 레인을 사용하고 그런 레인도 없으면 노트 온 상태인 음표가 가장 적은 레인을 사용합니다.
+        // 닫는 중인 레인은 피합니다.
         const double on = plan.on[n];
         int lane = -1;
         for (int l = 0; l < lanes && lane < 0; ++l)
@@ -240,7 +253,7 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
             plan.heard[n] = silentUntil[(size_t) lane];
         if (closed[(size_t) lane])
         {
-            // 닫는 바꾸기가 아직 끝나지 않았으면 끝난 뒤에 연다
+            // 닫는 전환이 아직 끝나지 않았으면 끝난 뒤에 엽니다.
             const double at = std::max (on, closeEnd[(size_t) lane] + edge);
             ramps.push_back ({ (size_t) lane, at - edge, at, 1.0f });
             closed[(size_t) lane] = false;
@@ -257,21 +270,22 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
             continue;
         }
         const size_t from = (size_t) plan.lane[(size_t) p];
-        const double t = notes[n].startSec;   // 들리는 박
+        const double t = notes[n].startSec;   // 들리는 시각입니다.
         const double fadeStart = t - fade * 0.5, fadeEnd = t + fade * 0.5;
         const double latestOn = std::min (plan.on[n], fadeStart - 0.01);
         const double wantOn = std::min (plan.on[n] - pre, latestOn);
 
-        // 앞 음의 레인을 닫을 수 있는가: 바꾸기 뒤에도 울리는 음이 모두 지금 끝나는 음이어야 한다.
-        // 닫지 못하면 (붙든 공통음이 같은 레인에 있다) 앞 음만 박까지 늘여 놓는다
+        // 앞 음의 레인을 닫을 수 있는지 판단합니다. 전환 뒤에도 울리는 음이 모두 지금 끝나는 음이어야 합니다.
+        // 붙든 공통음이 같은 레인에 있어 닫지 못하면 앞 음만 박까지 늘입니다.
         bool canClose = true;
         for (const size_t m : soundingAt (from, fadeStart))
             if (std::abs (notes[m].endSec - notes[(size_t) p].endSec) > gap)
                 canClose = false;
 
-        // 다음 음의 레인: 같은 바꾸기에서 이미 연 레인 (화음), 아니면 제때 켤 수 있는 레인 가운데 가장 일찍 켤 수 있는 레인.
-        // 닫힌 레인은 꼬리가 들리지 않아 앞 음이 끝난 뒤 곧 켜되 여는 때까지 꼬리가 잦아들어야 하고,
-        // 열린 레인은 꼬리가 잦아든 뒤에 닫고 켠다
+        // 다음 음의 레인을 선택합니다.
+        // 화음이면 같은 전환에서 이미 연 레인을 사용하고 아니면 제때 켤 수 있는 레인 가운데 가장 일찍 켤 수 있는 레인을 사용합니다.
+        // 닫힌 레인은 꼬리가 들리지 않으므로 앞 음이 끝난 뒤 곧 켭니다. 다만 여는 시각까지 꼬리가 잦아들어야 합니다.
+        // 열린 레인은 꼬리가 잦아든 뒤에 닫고 켭니다.
         int lane = -1;
         double on = wantOn;
         bool chord = false;
@@ -313,7 +327,7 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
 
         if (canClose)
         {
-            // 앞 음은 바꾸기 끝까지 울리고 그 레인은 바꾸기 동안 닫힌다
+            // 앞 음은 전환이 끝날 때까지 울리고 그 레인은 전환하는 동안 닫힙니다.
             for (const size_t m : soundingAt (from, fadeStart))
                 plan.off[m] = std::max (plan.off[m], fadeEnd);
             plan.off[(size_t) p] = std::max (plan.off[(size_t) p], fadeEnd);
@@ -328,7 +342,7 @@ LegatoPlan planLegato (const std::vector<PerformedNote>& notes, const std::vecto
             lastOff[from] = std::max (lastOff[from], t);
         }
 
-        // 다음 음은 닫힌 레인에서 켜고 바꾸기 동안 연다
+        // 다음 음은 닫힌 레인에서 켜고 전환하는 동안 레인을 엽니다.
         if (! chord)
         {
             if (! closed[(size_t) lane])
@@ -357,7 +371,8 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     auto push = [&] (int64_t sample, int priority, const juce::MidiMessage& m) { events.push_back ({ sample, priority, order++, m }); };
 
     // ---- 음과 아티큘레이션 ----
-    // 아티큘레이션마다의 지연: 음의 시작과 끝을 함께 옮긴다 (트랙의 articulationDelayMs 가 악기 정의를 덮는다). 옮긴 순서로 키스위치를 정한다
+    // 아티큘레이션 지연은 음의 시작과 끝을 함께 이동합니다. 트랙의 articulationDelayMs가 악기 정의를 덮어씁니다.
+    // 키스위치는 이동한 순서로 결정합니다.
     std::vector<double> delays (notes.size(), 0.0);
     bool anyShift = false;
     for (size_t i = 0; i < notes.size(); ++i)
@@ -371,7 +386,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         delays[i] = ms / 1000.0;
         anyShift = anyShift || ms != 0.0;
     }
-    // 레가토 레인: 이은 음은 쉬는 레인에서 미리 켜고, 앞 음은 바꾸기 끝까지 둔다 (채널 = 레인 + 1)
+    // 레가토 레인에서는 연결한 음을 쉬는 레인에서 미리 켜고 앞 음은 전환이 끝날 때까지 둡니다. 채널은 레인 + 1입니다.
     const int lanes = legatoLanes (ctx.track, def);
     LegatoPlan plan;
     std::vector<LaneRamp> ramps;
@@ -381,7 +396,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     {
         PerformedNote note;
         double heard = -1.0;
-        double due = -1.0;   // 앞당겨 켰으면 들려야 하는 때
+        double due = -1.0;   // 앞당겨 켰으면 들려야 하는 시각입니다.
     };
     std::vector<Placed> shifted;
     shifted.reserve (notes.size());
@@ -406,7 +421,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
     }
     if (anyShift || lanes > 0)
         std::stable_sort (shifted.begin(), shifted.end(), [] (const Placed& a, const Placed& b) { return a.note.startSec < b.note.startSec; });
-    std::map<int, std::string> currentKeyswitch;   // 레인마다 (레인이 없으면 하나)
+    std::map<int, std::string> currentKeyswitch;   // 레인마다 하나이고 레인이 없으면 하나입니다.
     std::string currentProgram, currentCcs;
     for (const auto& placed : shifted)
     {
@@ -457,7 +472,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
             ctx.laneGains->ramp (r.lane, std::max<int64_t> (0, toSample (r.from)), std::max<int64_t> (0, toSample (r.to)), r.target);
     }
 
-    // ---- 악기로 보내는 컨트롤러 곡선 ----
+    // ---- 악기로 보내는 컨트롤러 오토메이션 ----
     for (const auto& [id, lane] : ctx.track.automation)
     {
         if (lane.empty())
@@ -468,7 +483,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
             if (mode != ControllerMode::native && mode != ControllerMode::both)
                 continue;
         }
-        // 정해진 간격의 점과 곡선의 꺾이는 점에서 읽는다
+        // 일정한 간격의 위치와 오토메이션이 꺾이는 포인트에서 읽습니다.
         std::set<int64_t> samples;
         const double first = ctx.tempo.secondsAt (lane.points.front().beat);
         const double last = ctx.tempo.secondsAt (lane.points.back().beat);
@@ -508,7 +523,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         }
     }
 
-    // 트랙 지연: 모든 이벤트를 같은 만큼 옮긴다 (곡의 처음보다 앞은 처음에)
+    // 트랙 지연만큼 모든 이벤트를 이동합니다. 곡의 처음보다 앞으로 간 이벤트는 처음에 둡니다.
     if (const int64_t delay = toSample (ctx.track.delayMs / 1000.0); delay != 0)
     {
         for (auto& e : events)
@@ -529,7 +544,7 @@ std::vector<ScheduledEvent> buildTrackEvents (const std::vector<PerformedNote>& 
         if (a.priority != b.priority) return a.priority < b.priority;
         return a.order < b.order;
     });
-    // 곡의 처음보다 앞으로 당긴 이벤트는 처음에 둔다 (순서는 그대로, 오프라인 렌더가 첫 블록에 보내는 차례와 같다)
+    // 곡의 처음보다 앞으로 당긴 이벤트는 처음에 둡니다. 순서는 유지하고 오프라인 렌더링이 첫 블록에 보내는 순서와 같습니다.
     for (auto& e : events)
     {
         if (e.sample >= 0)

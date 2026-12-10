@@ -1,5 +1,10 @@
-// 트랙 하나의 신호 사슬: 악기, 연주 처리한 이벤트, 표현 단계, 트랙 효과, 페이더, 센드.
-// 오프라인 렌더러와 실시간 재생기가 같은 함수로 만들어 두 결과가 갈라지지 않는다.
+/**
+ * 트랙 하나의 신호 체인입니다.
+ *
+ * 악기, 연주 처리한 이벤트, 표현 단계, 트랙 효과, 페이더, 센드로 이루어집니다.
+ * 오프라인 렌더러와 실시간 재생기가 같은 함수로 체인을 생성합니다.
+ * 그래서 두 결과가 달라지지 않습니다.
+ */
 #pragma once
 
 #include "composition/Composition.h"
@@ -26,8 +31,20 @@ struct TrackChainOptions
 {
     double sampleRate = 48000.0;
     int blockSize = 512;
-    uint64_t seed = 0;                     // 악곡 또는 명령행의 씨앗 (트랙 이름과 섞는다)
-    std::optional<uint64_t> seedOverride;  // 명령행 --seed (연주 처리의 씨앗을 덮는다)
+
+    /**
+     * 곡이나 명령줄의 시드
+     *
+     * 트랙 이름과 섞어 사용합니다.
+     */
+    uint64_t seed = 0;
+
+    /**
+     * 명령줄 --seed
+     *
+     * 연주 처리의 시드를 덮어씁니다.
+     */
+    std::optional<uint64_t> seedOverride;
     juce::File pluginCache;
     bool realtime = false;
 };
@@ -37,29 +54,68 @@ struct TrackSend
     size_t bus = 0;
     float gain = 1.0f;
     bool preFader = false;
-    SampleLane level;   // automation.levelDb (dB). 있으면 gain 대신 쓴다.
+
+    /**
+     * 센드 크기 오토메이션(automation.levelDb, dB)
+     *
+     * 있으면 gain 대신 사용합니다.
+     */
+    SampleLane level;
 };
 
-// 센드 하나를 만든다 (곡선이 있으면 tempo 를 복사해 둔다)
+/**
+ * 센드 하나를 생성합니다.
+ *
+ * 오토메이션이 있으면 tempo를 복사해 둡니다.
+ */
 TrackSend makeTrackSend (const SendSpec& send, size_t bus, const TempoMap& tempo, double sampleRate);
 
-// source 의 [sourceStart, +n) 를 센드 크기로 destination 의 [destStart, +n) 에 더한다. position 은 source 의 첫 샘플이 곡의 몇째
-// 샘플인지 (정렬된 신호). 곡선이 있는 센드만 position 을 쓴다.
+/**
+ * source의 [sourceStart, +n)을 센드 크기만큼 destination의 [destStart, +n)에 더합니다.
+ *
+ * position은 정렬된 신호에서 source의 첫 샘플이 곡의 몇 번째 샘플인지 나타냅니다.
+ * 오토메이션이 있는 센드만 position을 사용합니다.
+ */
 void addSend (juce::AudioBuffer<float>& destination, int destStart, const juce::AudioBuffer<float>& source, int sourceStart, int n,
               const TrackSend& send, BlockPosition position);
-// 센드의 곡 위치에서의 게인 (곡선이 없으면 고정값)
+
+/**
+ * 곡 위치 position에서 센드의 게인을 반환합니다.
+ *
+ * 오토메이션이 없으면 고정값을 반환합니다.
+ */
 float sendGainAt (const TrackSend& send, int64_t position);
 
-// 음과 컨트롤러 곡선에서 나오는 부분: 연주 처리한 이벤트와 표현 단계. 편집하면 이것만 새로 만든다.
+/**
+ * 음표와 컨트롤러 오토메이션에서 생성하는 부분입니다.
+ *
+ * 연주 처리한 이벤트와 표현 단계를 담습니다.
+ * 편집하면 이 부분만 새로 생성합니다.
+ */
 struct TrackContent
 {
-    TrackSpec spec;                      // 표현 단계가 이 안의 곡선을 가리킨다 (만든 뒤 옮기지 않는다)
+    /**
+     * 트랙 설정
+     *
+     * 표현 단계가 이 안의 오토메이션을 가리키므로 생성한 뒤 이동하지 않습니다.
+     */
+    TrackSpec spec;
     std::vector<ScheduledEvent> events;
-    LaneGains laneGains;                 // 레가토 레인의 게인 (레인이 없으면 비었다)
+
+    /**
+     * 레가토 레인의 게인
+     *
+     * 레인이 없으면 비어 있습니다.
+     */
+    LaneGains laneGains;
     ExpressionStage expression;
     size_t notes = 0;
     double lastNoteEndSec = 0.0;
-    int64_t maxLead = 0;                 // 앞당겨 켠 음이 들려야 하는 때보다 가장 많이 앞선 샘플 수
+
+    /**
+     * 앞당겨 켠 음이 들려야 하는 샘플보다 가장 많이 앞선 샘플 수
+     */
+    int64_t maxLead = 0;
 };
 
 struct TrackChain
@@ -68,32 +124,66 @@ struct TrackChain
     CreatedInstrument created;
     std::unique_ptr<TrackContent> content;
     int instrumentLatency = 0;
-    int latency = 0;                 // 악기와 트랙 효과의 지연 합
+
+    /**
+     * 악기와 트랙 효과의 레이턴시 합
+     */
+    int latency = 0;
     float instrumentGain = 1.0f;
     ChannelGains fader;
-    FaderLanes faderLanes;           // mixer.automation (비면 fader)
+
+    /**
+     * 페이더 오토메이션(mixer.automation)
+     *
+     * 비어 있으면 fader를 사용합니다.
+     */
+    FaderLanes faderLanes;
     std::vector<TrackSend> sends;
     EffectChain effects;
     std::vector<Diagnostic> warnings;
 };
 
-// 실패하면 Failure 를 던진다 (악기를 만들 수 없음, 트랙이 악기 프로필과 맞지 않음).
+/**
+ * 트랙 체인을 생성합니다.
+ *
+ * 악기를 생성할 수 없거나 트랙이 악기 프로필과 맞지 않으면 Failure를 던집니다.
+ */
 TrackChain buildTrackChain (const Composition& composition, const TrackSpec& track, const Registry& registry,
                             const TempoMap& tempo, const std::map<std::string, size_t>& busIndex, const TrackChainOptions& options);
 
-// track 의 음과 곡선으로 내용을 만든다. 트랙이 악기 프로필과 맞지 않으면 Failure 를 던진다. 경고는 warnings 에 더한다.
+/**
+ * track의 음표와 오토메이션으로 트랙 내용을 생성합니다.
+ *
+ * 트랙이 악기 프로필과 맞지 않으면 Failure를 던집니다.
+ * 경고는 warnings에 추가합니다.
+ */
 std::unique_ptr<TrackContent> buildTrackContent (const Composition& composition, const TrackSpec& track, const InstrumentDef& instrument,
                                                  const TempoMap& tempo, const TrackChainOptions& options,
                                                  std::vector<Diagnostic>& warnings);
 
-// 트랙을 처리할 순서: 사이드체인 키가 되는 트랙이 그 키를 쓰는 트랙보다 먼저 온다 (같은 조건이면 원래 순서).
+/**
+ * 트랙을 처리할 순서를 반환합니다.
+ *
+ * 사이드체인 키 트랙은 그 키를 사용하는 트랙보다 먼저 처리합니다.
+ * 조건이 같으면 원래 순서를 유지합니다.
+ */
 std::vector<size_t> trackProcessOrder (const Composition& composition);
 
-// 트랙 효과의 사이드체인 키를 압축기 자리의 소리에 맞추고 트랙의 지연(latency)을 다시 잰다. 키는 키 트랙의 정렬 전 신호다.
-// chains 는 곡의 트랙 차례, nullptr 은 만들지 않은 트랙 (키는 무음, 지연 0).
+/**
+ * 트랙 효과의 사이드체인 키를 컴프레서 위치의 소리에 맞춥니다.
+ *
+ * 트랙의 레이턴시(latency)도 다시 계산합니다.
+ * 키는 키 트랙의 정렬 전 신호입니다.
+ * chains는 곡의 트랙 순서이고 nullptr은 생성하지 않은 트랙입니다. 그런 트랙의 키는 무음이고 레이턴시는 0입니다.
+ */
 void alignTrackSidechains (const Composition& composition, const std::vector<TrackChain*>& chains);
 
-// 곡이 끝나는 시각(초, 꼬리 앞): 마지막 음의 끝과 컨트롤러 곡선의 마지막 점 중 늦은 쪽, 또는 render.endBeat.
+/**
+ * 곡이 끝나는 시각(초, 꼬리 앞)을 반환합니다.
+ *
+ * 마지막 음표의 끝과 컨트롤러 오토메이션의 마지막 포인트 가운데 늦은 쪽을 사용합니다.
+ * render.endBeat가 있으면 그 박을 사용합니다.
+ */
 double songEndSeconds (const Composition& composition, const TempoMap& tempo, double lastNoteEndSec,
                        std::vector<Diagnostic>* warnings = nullptr);
 

@@ -23,7 +23,7 @@ void PluginEffect::prepare (double sampleRate, int maxBlockSize)
 {
     sampleRate_ = sampleRate;
     plugin_->setNonRealtime (! realtime_);
-    // 스테레오로 묶는다 (안 되면 플러그인의 배치 그대로)
+    // 버스를 스테레오로 설정합니다. 설정할 수 없으면 플러그인의 배치를 그대로 사용합니다.
     auto layout = plugin_->getBusesLayout();
     if (! layout.inputBuses.isEmpty())
         layout.inputBuses.getReference (0) = juce::AudioChannelSet::stereo();

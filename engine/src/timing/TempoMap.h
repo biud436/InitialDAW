@@ -1,4 +1,8 @@
-// 박과 초의 변환. 템포는 구간마다 고정이거나(ramp=false) 다음 점까지 bpm 이 선형으로 바뀐다(ramp=true).
+/**
+ * 박과 초를 서로 변환합니다.
+ *
+ * 템포는 포인트에서 다음 포인트까지 고정되거나(ramp=false) bpm이 선형으로 변합니다(ramp=true).
+ */
 #pragma once
 
 #include "composition/Composition.h"
@@ -18,14 +22,24 @@ public:
     double beatAt (double seconds) const;
     double bpmAt (double beat) const;
     int64_t sampleAt (double beat, double sampleRate) const;
-    // 곡 전체에서 가장 느린 템포 (점 사이의 램프는 양 끝 중 하나가 가장 느리다)
+
+    /**
+     * 곡 전체에서 가장 느린 템포를 반환합니다.
+     *
+     * 포인트 사이의 램프는 양 끝 가운데 하나가 가장 느립니다.
+     */
     double slowestBpm() const;
     const std::vector<TempoPoint>& points() const noexcept { return points_; }
 
 private:
     struct Segment
     {
-        double beat0 = 0.0, beat1 = 0.0;   // 마지막 구간의 beat1 은 무한대
+        /**
+         * 시작 박과 끝 박
+         *
+         * 마지막 segment의 beat1은 무한대입니다.
+         */
+        double beat0 = 0.0, beat1 = 0.0;
         double bpm0 = 120.0, bpm1 = 120.0;
         double sec0 = 0.0;
         bool ramp = false;

@@ -1,5 +1,6 @@
-// 직접 만든 구현이 지금까지 쓰던 JUCE 구현과 같은 결과를 내는지 본다 (JUCE 를 걷어내는 동안만 둔다, docs/plans/own-framework.md).
-// 같은 입력을 양쪽에 넣고 비트나 바이트까지 견준다.
+// 직접 작성한 구현이 지금까지 사용하던 JUCE 구현과 같은 결과를 내는지 확인합니다.
+// 이 테스트는 JUCE를 제거하는 동안만 유지합니다 (docs/plans/own-framework.md).
+// 같은 입력으로 양쪽을 실행하고 결과를 비트나 바이트까지 비교합니다.
 #include "TestFramework.h"
 #include "TestUtil.h"
 
@@ -75,7 +76,7 @@ TEST (parity_freeverb_matches_juce)
             theirs.setParameters (tp);
             ours.setParameters (op);
         };
-        // 엔진과 같은 순서: 매개변수, 샘플레이트, 다시 매개변수, 지우기
+        // 엔진과 같은 순서로 파라미터, 샘플레이트, 다시 파라미터, 초기화를 실행합니다.
         setBoth (0.8f, 0.3f, 0.4f, 0.6f, 1.0f, 0.0f);
         theirs.setSampleRate (rate);
         ours.setSampleRate (rate);
@@ -88,7 +89,7 @@ TEST (parity_freeverb_matches_juce)
         int block = 0;
         for (const int size : { 512, 1, 333, 4096, 64, 9000, 2048, 31000 })
         {
-            // 블록마다 매개변수를 바꿔 0.01초 선형 변화를 지난다
+            // 블록마다 파라미터를 변경해 0.01초 선형 변화를 지납니다.
             if (block == 2)
                 setBoth (0.2f, 0.9f, 1.0f / 3.0f, 0.0f, 0.5f, 0.0f);
             if (block == 4)
@@ -108,7 +109,7 @@ TEST (parity_freeverb_matches_juce)
 
 TEST (parity_midi_file_matches_juce)
 {
-    // 같은 이벤트를 같은 순서로 넣는다: 겹친 같은 음, 같은 시각의 켜고 끄기, 메타, 컨트롤러, 피치 벤드
+    // 겹친 같은 음, 같은 시각의 노트 온과 노트 오프, 메타, 컨트롤러, 피치 벤드를 같은 순서로 양쪽에 입력합니다.
     std::mt19937 rng (11);
     juce::MidiMessageSequence theirs;
     midi::Sequence ours;
@@ -166,7 +167,7 @@ TEST (parity_midi_file_matches_juce)
     const auto bytes = midi::write (mine);
     CHECK (bytes.size() == stream.getDataSize() && std::memcmp (bytes.data(), stream.getData(), bytes.size()) == 0);
 
-    // 읽기: JUCE 가 읽은 것과 같은 이벤트, 같은 음 끔의 짝
+    // 읽기: JUCE가 읽은 것과 같은 이벤트와 같은 노트 오프 짝입니다.
     juce::MidiFile read;
     juce::MemoryInputStream in (stream.getData(), stream.getDataSize(), false);
     REQUIRE (read.readFrom (in, true));
@@ -214,7 +215,7 @@ TEST (parity_xml_matches_juce)
     juce::XmlElement::TextFormat format;
     format.dtd = "<!DOCTYPE score-partwise>";
     format.lineWrapLength = 1000;
-    format.newLineChars = "\n";   // 이전 MusicXML 쓰기는 파일에 쓸 때 줄바꿈을 \n 으로 바꿨다
+    format.newLineChars = "\n";   // 이전 MusicXML 작성 코드는 파일에 저장할 때 줄바꿈을 \n으로 변환했습니다.
     const auto expected = theirs.toString (format).toStdString();
     CHECK_EQ (ours.document ("<!DOCTYPE score-partwise>"), expected);
 }
@@ -234,7 +235,7 @@ juce::AudioBuffer<float> testSignal (int channels, int frames, uint32_t seed)
     for (int c = 0; c < channels; ++c)
         for (int i = 0; i < frames; ++i)
             b.setSample (c, i, 0.5f * std::sin ((float) i * 0.01f * (float) (c + 1)) + 0.3f * d (rng));
-    b.setSample (0, 10, 1.0f);    // 양 끝 자르기
+    b.setSample (0, 10, 1.0f);    // 양 끝 자르기를 확인합니다.
     b.setSample (0, 11, -1.0f);
     b.setSample (0, 12, 1.5f);
     return b;
@@ -264,7 +265,11 @@ std::vector<const float*> pointers (const juce::AudioBuffer<float>& b)
     return p;
 }
 
-// Ogg 페이지마다 스트림 번호와 CRC 를 지운다 (JUCE 는 번호를 무작위로 고른다)
+/**
+ * Ogg 페이지마다 스트림 번호와 CRC를 0으로 변경합니다.
+ *
+ * JUCE는 번호를 무작위로 선택합니다.
+ */
 std::vector<uint8_t> withoutSerials (std::vector<uint8_t> bytes)
 {
     for (size_t pos = 0; pos + 27 <= bytes.size();)
@@ -301,7 +306,7 @@ TEST (parity_wav_matches_juce)
             const auto p = pointers (b);
             const auto ours = codec::encodeWav (p.data(), channels, b.getNumSamples(), 48000.0, bits);
             CHECK (theirs == ours);
-            // 읽기: JUCE 가 읽은 float 와 같다
+            // 읽기: JUCE가 읽은 float와 같습니다.
             std::string error;
             const auto decoded = codec::decodeFile (tempFile ("parity.wav", ours), error);
             REQUIRE (decoded.has_value());

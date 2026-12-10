@@ -62,11 +62,11 @@ TEST (document_round_trip_keeps_unknown_fields_and_key_order)
     CHECK (text.find ("\"comment\": \"이 주석은 \\\"남는다\\\"\"") != std::string::npos);
     CHECK (text.find ("\"title\": \"시험 곡\"") < text.find ("\"tempo\": 96"));
     CHECK (text.find ("\"timeSignature\": [3, 4]") != std::string::npos);
-    // 값이 스칼라뿐인 객체는 한 줄 (음표 하나가 한 줄)
+    // 값이 스칼라뿐인 객체는 한 줄에 기록하므로 음표 하나가 한 줄입니다.
     CHECK (text.find ("{\"pitch\": \"Bb4\", \"startBeat\": 0, \"durationBeat\": 1, \"velocity\": 90, \"comment\": \"첫 음\"}") != std::string::npos);
     CHECK (text.find ("\"startBeat\": 1.5") != std::string::npos);
 
-    // 다시 읽으면 같은 곡, 다시 쓰면 같은 글
+    // 다시 읽으면 같은 곡이고 다시 저장하면 같은 텍스트입니다.
     std::string error;
     auto again = CompositionDocument::fromText (juce::String::fromUTF8 (text.c_str()), doc.file(), error);
     REQUIRE (again.has_value());
@@ -98,11 +98,11 @@ TEST (document_writes_edited_notes_into_their_original_objects)
     REQUIRE (notes.size() == 3);
     auto added = addNotes (notes, { Note { 62, 0.5, 0.25, 64 } });
     REQUIRE (added.selection.size() == 1);
-    CHECK_EQ (added.selection[0], (size_t) 1);   // 시작 순서의 자리 (0 다음, 1.5 앞)
+    CHECK_EQ (added.selection[0], (size_t) 1);   // 시작 순서에 맞는 위치(0 다음, 1.5 앞)입니다.
     auto& edited = added.notes;
-    edited[0].note.pitch += 1;          // Bb4 -> B4 (이름으로 남는다)
-    edited[0].note.startBeat = 4.0;     // 원래 정수였으므로 정수로
-    edited[2].note.pitch -= 2;          // 67 -> 65 (번호로 남는다)
+    edited[0].note.pitch += 1;          // Bb4 -> B4이고 이름으로 남습니다.
+    edited[0].note.startBeat = 4.0;     // 원래 정수였으므로 정수로 남습니다.
+    edited[2].note.pitch -= 2;          // 67 -> 65이고 번호로 남습니다.
     edited[3].note.velocity = 30;
     doc.setTrack (0, withNotes (doc.track (0), edited));
 
@@ -144,9 +144,9 @@ TEST (document_writes_controller_curves_where_they_were)
     auto doc = document (songJson);
     AutomationLane lane;
     lane.points = { { 0.0, 10.0, CurveShape::linear }, { 2.0, 90.0, CurveShape::step } };
-    doc.setTrack (0, withLane (doc.track (0), 11, lane));   // 트랙 바로 아래의 cc11
-    doc.setTrack (0, withLane (doc.track (0), 1, lane));    // 새 곡선은 automation 안에
-    doc.setTrack (1, withLane (doc.track (1), 1, AutomationLane {}));   // 빈 곡선은 지우고, 빈 automation 도 지운다
+    doc.setTrack (0, withLane (doc.track (0), 11, lane));   // 트랙 바로 아래의 cc11입니다.
+    doc.setTrack (0, withLane (doc.track (0), 1, lane));    // 새 오토메이션은 automation 안에 기록합니다.
+    doc.setTrack (1, withLane (doc.track (1), 1, AutomationLane {}));   // 빈 오토메이션은 삭제하고 빈 automation도 삭제합니다.
     const auto text = doc.toJson();
     CHECK (text.find ("\"cc11\": [\n") != std::string::npos);
     CHECK (text.find ("{\"beat\": 2.0, \"value\": 90.0, \"curve\": \"step\"}") != std::string::npos);
@@ -208,13 +208,13 @@ TEST (note_edits_move_copy_and_resize_stay_in_range)
     auto doc = document (songJson);
     const auto notes = notesOf (doc, 0);   // Bb4(70)@0, 67@1.5, C5(72)@2
 
-    // 시작 0 인 음이 있으므로 왼쪽으로는 0 까지만, 위로는 127 까지만
+    // 시작이 0인 음표가 있으므로 왼쪽으로는 0까지만, 위로는 127까지만 이동합니다.
     auto moved = moveNotes (notes, { 0, 2 }, -1.0, 100);
     CHECK_EQ (moved.notes[0].note.startBeat, 0.0);
     CHECK_EQ (moved.notes[2].note.startBeat, 2.0);
     CHECK_EQ (moved.notes[2].note.pitch, 127);
     CHECK_EQ (moved.notes[0].note.pitch, 125);
-    CHECK_EQ (moved.notes[1].note.pitch, 67);   // 고르지 않은 음
+    CHECK_EQ (moved.notes[1].note.pitch, 67);   // 선택하지 않은 음표입니다.
     CHECK (moved.selection == (NoteSelection { 0, 2 }));
 
     auto copied = copyNotes (notes, { 1 }, 4.0, 12);
@@ -223,7 +223,7 @@ TEST (note_edits_move_copy_and_resize_stay_in_range)
     CHECK_EQ (copied.notes[3].note.pitch, 79);
     CHECK_EQ (copied.notes[3].note.startBeat, 5.5);
     CHECK (copied.notes[3].source.isVoid());
-    CHECK (! copied.notes[3].note.humanize);   // 음의 설정은 사본에도
+    CHECK (! copied.notes[3].note.humanize);   // 음표의 설정은 사본에도 남습니다.
 
     auto resized = resizeNotes (notes, all (notes), -0.9, 0.125);
     CHECK_EQ (resized.notes[0].note.durationBeat, 0.125);
@@ -240,7 +240,7 @@ TEST (note_edits_quantize_delete_paste_and_select)
     for (const double start : { 0.1, 0.9, 2.3, 3.74 })
         notes.push_back ({ Note { 60, start, 0.5, 90 }, juce::var() });
 
-    auto q = quantizeNotes (notes, {}, 0.5);   // 선택이 없으면 모두
+    auto q = quantizeNotes (notes, {}, 0.5);   // 선택이 없으면 모든 음표에 적용합니다.
     CHECK_EQ (q.notes[0].note.startBeat, 0.0);
     CHECK_EQ (q.notes[1].note.startBeat, 1.0);
     CHECK_EQ (q.notes[2].note.startBeat, 2.5);
@@ -260,7 +260,7 @@ TEST (note_edits_quantize_delete_paste_and_select)
     CHECK_EQ (p.notes[4].note.startBeat, 2.3);
 
     CHECK (notesInRange (notes, 0.7, 2.4, 59, 61) == (NoteSelection { 1, 2 }));
-    CHECK (notesInRange (notes, 0.5, 0.6, 59, 61) == (NoteSelection { 0 }));   // 걸치기만 해도
+    CHECK (notesInRange (notes, 0.5, 0.6, 59, 61) == (NoteSelection { 0 }));   // 걸치기만 해도 포함합니다.
     CHECK (notesInRange (notes, 0.0, 10.0, 61, 70).empty());
     CHECK_EQ (selectedNotes (notes, { 3 }).front().startBeat, 3.74);
 }
@@ -274,7 +274,7 @@ TEST (document_writes_mixer_sends_and_effects_into_their_objects)
           "sends": [ { "bus": "hall", "levelDb": -12, "comment": "작게" } ], "notes": [] },
         { "name": "B", "instrument": "synth.pad", "notes": [] } ] })");
 
-    // 원래 있던 필드는 바꾸고, 없던 필드는 기본값과 다를 때만 더한다
+    // 원래 있던 필드는 변경하고 없던 필드는 기본값과 다를 때만 추가합니다.
     MixerSettings m;
     m.gainDb = -3.5;
     m.pan = 0.25;
@@ -282,13 +282,13 @@ TEST (document_writes_mixer_sends_and_effects_into_their_objects)
     CHECK_EQ (writeJson (doc.track (0)["mixer"]), std::string (R"({"gainDb": -3.5, "note": "keep", "pan": 0.25})"));
     CHECK (! doc.track (0)["mixer"].hasProperty ("mute"));
     doc.setTrack (1, withMixer (doc.track (1), MixerSettings {}));
-    CHECK (! doc.track (1).hasProperty ("mixer"));   // 모두 기본값이면 mixer 를 더하지 않는다
+    CHECK (! doc.track (1).hasProperty ("mixer"));   // 모두 기본값이면 mixer를 추가하지 않습니다.
     MixerSettings muted;
     muted.mute = true;
     doc.setTrack (1, withMixer (doc.track (1), muted));
     CHECK_EQ (writeJson (doc.track (1)["mixer"]), std::string (R"({"mute": true})"));
 
-    // 센드: 같은 자리의 객체에 쓰고(주석이 남는다), 더하고, 지운다
+    // 센드: 같은 위치의 객체에 기록하고(주석이 남습니다) 추가하고 삭제합니다.
     SendSpec s0 { "hall", -9.0, true };
     SendSpec s1 { "hall", -20.0, false };
     doc.setTrack (0, withSends (doc.track (0), { s0, s1 }));
@@ -297,7 +297,7 @@ TEST (document_writes_mixer_sends_and_effects_into_their_objects)
     doc.setTrack (0, withSends (doc.track (0), {}));
     CHECK (! doc.track (0).hasProperty ("sends"));
 
-    // 효과: 매개변수 바꾸기, 지우기, 목록 바꾸기 (주석이 남는다)
+    // 효과: 파라미터 변경, 삭제, 목록 교체를 확인하고 주석이 남습니다.
     auto buses = doc.property ("buses");
     auto effects = effectsJson (buses[0]);
     effects[0] = withEffectParameter (effects[0], "decaySeconds", 3.2);
@@ -310,7 +310,7 @@ TEST (document_writes_mixer_sends_and_effects_into_their_objects)
               std::string ("[\n {\"type\": \"reverb\", \"comment\": \"IR 없음\", \"decaySeconds\": 3.2, \"bypass\": true},\n {\"type\": \"eq\", \"highCutHz\": 6000}\n]"));
     CHECK (! withEffects (doc.track (1), {}).hasProperty ("effects"));
 
-    // 마스터가 없던 곡에 마스터 페이더
+    // 마스터가 없던 곡에 마스터 페이더를 추가합니다.
     MixerSettings master;
     master.gainDb = -2.0;
     doc.setProperty ("master", withMixer (doc.property ("master"), master));
@@ -328,17 +328,17 @@ TEST (document_writes_plugin_state_instruments_and_articulations)
       "tracks": [ { "name": "EP", "instrument": "dexed", "plugin": { "program": 3, "parameters": { "Cutoff": 0.4 }, "comment": "warm" },
                     "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 90, "articulation": "staccato" },
                                { "pitch": 62, "startBeat": 1, "durationBeat": 1, "velocity": 90 } ] } ] })");
-    // 상태를 쓰면 program 과 parameters 를 지우고 주석은 남긴다
+    // 상태를 기록하면 program과 parameters를 삭제하고 주석은 남깁니다.
     doc.setTrack (0, withPluginState (doc.track (0), "AAEC"));
     CHECK_EQ (writeJson (doc.track (0)["plugin"]), std::string (R"({"comment": "warm", "state": "AAEC"})"));
-    // 악기를 바꾸면 앞 악기의 플러그인 설정을 지운다
+    // 악기를 변경하면 앞 악기의 플러그인 설정을 삭제합니다.
     CHECK (! withInstrument (doc.track (0), "synth.ep").hasProperty ("plugin"));
     CHECK (withInstrument (doc.track (0), "synth.ep")["instrument"] == juce::var ("synth.ep"));
-    // 곡 안의 정의: 파일 경로는 남기고 객체를 더한다, 두 번째는 같은 객체에
+    // 곡 안의 악기 정의: 파일 경로는 남기고 객체를 추가하며 두 번째는 같은 객체에 기록합니다.
     auto instruments = withInlineInstrument (doc.property ("instruments"), "surge", juce::JSON::parse (R"({ "type": "vst3", "pluginName": "Surge XT" })"));
     instruments = withInlineInstrument (instruments, "dls", juce::JSON::parse (R"({ "type": "au", "plugin": "AudioUnit:Synths/aumu,dls ,appl" })"));
     CHECK_EQ (writeJson (instruments), std::string ("[\n \"extra.json\",\n {\n  \"surge\": {\"type\": \"vst3\", \"pluginName\": \"Surge XT\"},\n  \"dls\": {\"type\": \"au\", \"plugin\": \"AudioUnit:Synths/aumu,dls ,appl\"}\n }\n]"));
-    // 아티큘레이션: 바꾸고, 지우고, 원래 객체의 다른 필드는 남는다
+    // 아티큘레이션: 변경하고 삭제하며 원래 객체의 다른 필드는 남습니다.
     auto notes = notesOf (doc, 0);
     auto changed = setArticulation (notes, { 0, 1 }, "legato");
     doc.setTrack (0, withNotes (doc.track (0), changed.notes));
@@ -363,10 +363,10 @@ TEST (lyrics_are_parsed_kept_through_edits_and_saved)
     CHECK_EQ (c.tracks[0].notes[1].lyric, std::string ("은"));
     CHECK (isLyricExtension (c.tracks[0].notes[2].lyric));
     CHECK (c.tracks[0].notes[3].lyric.empty());
-    for (const auto& w : doc.parse().diagnostics.warnings)   // 아는 필드
+    for (const auto& w : doc.parse().diagnostics.warnings)   // 아는 필드입니다.
         CHECK (w.path.find ("lyric") == std::string::npos);
 
-    // 옮기기, 길이, 세기: 원래 객체에 쓰고 가사와 주석은 남는다
+    // 이동, 길이, 벨로시티: 원래 객체에 기록하고 가사와 주석은 남습니다.
     auto notes = notesOf (doc, 0);
     auto edited = moveNotes (notes, { 0, 1 }, 4.0, 2).notes;
     edited = resizeNotes (edited, { 2 }, 0.5, 0.125).notes;
@@ -378,7 +378,7 @@ TEST (lyrics_are_parsed_kept_through_edits_and_saved)
     CHECK (text.find (R"({"pitch": 70, "startBeat": 2, "durationBeat": 1.0, "velocity": 80, "lyric": "-"})") != std::string::npos);
     CHECK (text.find (R"({"pitch": 72, "startBeat": 3, "durationBeat": 1, "velocity": 80})") != std::string::npos);
 
-    // 저장 왕복: 다시 읽으면 같은 가사, 다시 쓰면 같은 글
+    // 저장 왕복: 다시 읽으면 같은 가사이고 다시 저장하면 같은 텍스트입니다.
     std::string error;
     auto again = CompositionDocument::fromText (juce::String::fromUTF8 (text.c_str()), doc.file(), error);
     REQUIRE (again.has_value());
@@ -387,7 +387,7 @@ TEST (lyrics_are_parsed_kept_through_edits_and_saved)
     CHECK_EQ (back.tracks[0].notes[0].lyric, std::string ("늦"));
     CHECK_EQ (back.tracks[0].notes[0].startBeat, 4.0);
 
-    // 사본과 붙여 넣은 음은 새 객체지만 가사를 가져간다. 새로 그린 음에는 없다
+    // 사본과 붙여넣은 음표는 새 객체지만 가사를 가져갑니다. 새로 그린 음표에는 가사가 없습니다.
     auto copied = copyNotes (notesOf (*again, 0), { 0 }, 8.0, 0);
     CHECK (copied.notes.back().source.isVoid());
     CHECK_EQ (copied.notes.back().note.lyric, std::string ("늦"));
@@ -399,7 +399,7 @@ TEST (lyrics_are_parsed_kept_through_edits_and_saved)
     CHECK (out.find (R"({"pitch": 70, "startBeat": 16.0, "durationBeat": 1.0, "velocity": 80, "lyric": "은"})") != std::string::npos);
     CHECK (out.find (R"({"pitch": 60, "startBeat": 20.0, "durationBeat": 1.0, "velocity": 90})") != std::string::npos);
 
-    // 가사를 바꾸고 지우기 (원래 객체의 다른 필드는 남는다)
+    // 가사를 변경하고 삭제해도 원래 객체의 다른 필드는 남습니다.
     auto relyric = notesOf (*again, 0);
     relyric[0].note.lyric = "편";
     relyric[1].note.lyric.clear();
@@ -407,7 +407,7 @@ TEST (lyrics_are_parsed_kept_through_edits_and_saved)
     CHECK (again->track (0)["notes"][0]["lyric"] == juce::var (juce::String::fromUTF8 ("편")));
     CHECK (! again->track (0)["notes"][1].hasProperty ("lyric"));
 
-    // 문자열이 아니거나 빈 가사는 오류
+    // 문자열이 아니거나 빈 가사는 오류입니다.
     auto bad = mrtest::parse (R"({ "tempo": 72, "tracks": [ { "name": "Lead", "instrument": "synth.piano", "notes": [
       { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 80, "lyric": 3 },
       { "pitch": 62, "startBeat": 1, "durationBeat": 1, "velocity": 80, "lyric": "" } ] } ] })");

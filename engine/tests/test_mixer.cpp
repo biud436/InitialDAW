@@ -72,7 +72,7 @@ TEST (track_gain_pan_mute_and_solo)
     CHECK (level (left, 1) < 1.0e-6f);
     CHECK_NEAR (level (left, 0), level (base, 0), 1e-4);
 
-    // B 만 솔로: A 가 사라지고 B 만 남는다
+    // B만 솔로: A가 사라지고 B만 남습니다.
     const auto solo = render (twoTones ({}, R"(, "mixer": { "solo": true })"), "mix_solo.wav");
     const auto onlyB = render (twoTones (R"(, "mixer": { "mute": true })", {}), "mix_onlyb.wav");
     double maxDiff = 0.0;
@@ -83,16 +83,16 @@ TEST (track_gain_pan_mute_and_solo)
 
 TEST (sends_feed_buses_pre_and_post_fader)
 {
-    // A: 게인 -6 dB, 포스트 센드 0 dB → 버스 = A 의 포스트 페이더. 마스터 = 2 × 포스트
+    // A: 게인 -6 dB, 포스트 센드 0 dB이면 버스는 A의 포스트 페이더 소리이고 마스터는 2 × 포스트입니다.
     const auto post = render (twoTones (R"(, "mixer": { "gainDb": -6.0206 }, "sends": [ { "bus": "fx" } ])", R"(, "mixer": { "mute": true })",
                                         R"("buses": [ { "name": "fx" } ],)"), "mix_post.wav");
     const auto plain = render (twoTones ({}, R"(, "mixer": { "mute": true })"), "mix_plain.wav");
     CHECK_NEAR (level (post, 0) / level (plain, 0), 1.0, 0.003);
-    // 프리 센드: 버스는 트랙 게인과 상관없다. 마스터 = 0.5 + 1.0 = 1.5 × 원래
+    // 프리 센드: 버스는 트랙 게인과 상관없고 마스터는 0.5 + 1.0 = 1.5 × 원래입니다.
     const auto pre = render (twoTones (R"(, "mixer": { "gainDb": -6.0206 }, "sends": [ { "bus": "fx", "preFader": true } ])", R"(, "mixer": { "mute": true })",
                                        R"("buses": [ { "name": "fx" } ],)"), "mix_pre.wav");
     CHECK_NEAR (level (pre, 0) / level (plain, 0), 1.5, 0.004);
-    // 버스 게인과 마스터 게인
+    // 버스 게인과 마스터 게인을 확인합니다.
     const auto busGain = render (twoTones (R"(, "sends": [ { "bus": "fx", "levelDb": -6.0206 } ])", R"(, "mixer": { "mute": true })",
                                            R"("buses": [ { "name": "fx", "mixer": { "gainDb": -6.0206 } } ], "master": { "mixer": { "gainDb": -6.0206 } },)"), "mix_busgain.wav");
     CHECK_NEAR (level (busGain, 0) / level (plain, 0), 0.5 * (1.0 + 0.25), 0.004);
@@ -134,7 +134,7 @@ TEST (mixer_validation_errors)
     CHECK (! r.composition.has_value());
     CHECK (mrtest::hasError (r.diagnostics, "$.buses[1].name", "duplicate"));
     CHECK (mrtest::hasError (r.diagnostics, "$.buses[2].name", "reserved"));
-    CHECK (! mrtest::hasError (r.diagnostics, "$.buses[3].effects"));   // 버스 효과는 5단계에서 구현되었다
+    CHECK (! mrtest::hasError (r.diagnostics, "$.buses[3].effects"));   // 버스 효과는 5단계에서 구현되었습니다.
     bool suggested = false;
     for (const auto& e : r.diagnostics.errors)
         suggested = suggested || (e.path == "$.tracks[0].sends[0].bus" && e.hint.find ("hall") != std::string::npos);
@@ -149,7 +149,7 @@ TEST (muted_bus_is_silent_in_the_render)
     const auto muted = render (c, "bus_muted.wav");
     const auto open = render (twoTones (R"(, "mixer": { "gainDb": -120 }, "sends": [ { "bus": "fx", "levelDb": 0, "preFader": true } ])", {},
                                         R"("buses": [ { "name": "fx" } ],)"), "bus_open.wav");
-    // A 는 페이더를 내리고 프리 페이더 센드로만 버스에 간다: 버스를 끄면 B 만 남는다
+    // A는 페이더를 내리고 프리 페이더 센드로만 버스에 보냅니다. 버스를 끄면 B만 남습니다.
     const auto onlyB = render (twoTones (R"(, "mixer": { "mute": true })"), "bus_only_b.wav");
     double maxDiff = 0.0;
     for (int i = 0; i < muted.buffer.getNumSamples(); ++i)

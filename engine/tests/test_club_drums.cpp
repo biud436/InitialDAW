@@ -37,7 +37,11 @@ juce::AudioBuffer<float> render (const Composition& c, const std::string& name)
     return readAudioFile (o.output).buffer;
 }
 
-// 한 음 하나: 클럽 키트의 그 건반을 박 0 에서 (템포, 트랙의 synth 값, 곡선은 json 조각으로)
+/**
+ * 클럽 키트의 건반 하나를 박 0에서 치는 음표 하나를 렌더링합니다.
+ *
+ * 템포, 트랙의 synth 값, 오토메이션은 json 조각으로 지정합니다.
+ */
 juce::AudioBuffer<float> hit (int pitch, const std::string& name, double tempo = 120.0, const std::string& synth = {}, double tail = 1.0,
                               const std::string& extra = {})
 {
@@ -66,7 +70,9 @@ double maxAbs (const juce::AudioBuffer<float>& b, double fromSec, double toSec)
     return m;
 }
 
-// 2ms 창의 RMS 가운데 가장 큰 값 (dB)
+/**
+ * 2ms 창의 RMS 가운데 가장 큰 값(dB)을 반환합니다.
+ */
 double peakDb (const juce::AudioBuffer<float>& b)
 {
     double best = -200.0;
@@ -75,7 +81,11 @@ double peakDb (const juce::AudioBuffer<float>& b)
     return best;
 }
 
-// 20~maxHz 에서 가장 센 성분 (힘으로 찾는다: 포화한 저음은 영점 교차로 세면 틀린다)
+/**
+ * 20~maxHz에서 가장 센 성분을 반환합니다.
+ *
+ * 전력으로 찾습니다. 포화한 저음은 영점 교차로 세면 틀립니다.
+ */
 double strongestHz (const juce::AudioBuffer<float>& b, double fromSec, double toSec, double maxHz = 400.0)
 {
     const int from = (int) (fromSec * kRate), to = (int) (toSec * kRate);
@@ -99,7 +109,11 @@ double strongestHz (const juce::AudioBuffer<float>& b, double fromSec, double to
     return bestHz;
 }
 
-// 고역(cutoff 위)의 몫 (dB): juce 2차 고역 통과 두 단
+/**
+ * 고역(cutoff 위)의 비율(dB)을 반환합니다.
+ *
+ * juce의 2차 고역 통과 필터를 두 단 사용합니다.
+ */
 double highShareDb (const juce::AudioBuffer<float>& b, double fromSec, double toSec, double cutoffHz)
 {
     juce::IIRFilter hp1, hp2;
@@ -200,7 +214,7 @@ TEST (club_snares_clap_and_hats_have_realistic_lengths)
 
 TEST (club_key_outside_the_kit_does_not_take_a_voice)
 {
-    // 48 목소리가 모두 크래시로 울리는 중에 배치에 없는 건반(37)을 쳐도 울리는 소리가 끊기지 않는다
+    // 보이스 48개가 모두 크래시로 울리는 중에 배치에 없는 건반(37)을 쳐도 울리는 소리가 끊기지 않습니다.
     auto song = [] (bool unmapped)
     {
         std::string notes;

@@ -24,7 +24,7 @@ void MidiRecorder::start (const RecordOptions& options, double startBeat)
 Note MidiRecorder::closedNote (int pitch, const Held& held, double endBeat) const
 {
     double end = endBeat;
-    if (end < held.start)   // 반복이 되돌아간 뒤에 뗐다
+    if (end < held.start)   // 반복이 되돌아간 뒤에 건반을 뗐습니다.
         end = options_.loopEndBeat && *options_.loopEndBeat > held.start ? *options_.loopEndBeat : held.start + kMinLength;
     Note n;
     n.pitch = pitch;
@@ -73,7 +73,7 @@ void MidiRecorder::controller (double beat, int controller, double value)
             last.value = value;
             return;
         }
-        if (beat < last.beat)   // 반복이 되돌아갔다: 박 순서로 끼워 넣는다
+        if (beat < last.beat)   // 반복이 되돌아갔으므로 박 순서에 맞게 삽입합니다.
         {
             mergeLanePoints (lane, { { beat, value, curve } });
             return;

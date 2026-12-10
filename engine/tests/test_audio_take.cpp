@@ -12,7 +12,11 @@ using namespace mr;
 namespace
 {
 
-// 블록 하나 (두 채널, 왼쪽은 사인파, 오른쪽은 그 반)
+/**
+ * 블록 하나를 생성합니다.
+ *
+ * 두 채널이고 왼쪽은 사인파, 오른쪽은 그 절반입니다.
+ */
 struct Block
 {
     std::vector<float> left, right;
@@ -41,7 +45,7 @@ TEST (audio_take_records_the_playing_blocks_with_their_song_position)
     std::string error;
     REQUIRE (recorder.start (file, 48000.0, 2, error));
 
-    // 카운트인(재생 전)은 받지 않는다
+    // 카운트인(재생 전)은 입력받지 않습니다.
     Block early (512, 0);
     recorder.push (early.channels, 2, 512, 488, false);
     CHECK_EQ (recorder.startPosition(), (int64_t) -1);
@@ -52,7 +56,7 @@ TEST (audio_take_records_the_playing_blocks_with_their_song_position)
     }
     CHECK_EQ (recorder.startPosition(), (int64_t) 1000);
     CHECK_EQ (recorder.samplesWritten(), (int64_t) 1536);
-    // 위치가 끊기면 (반복, 탐색) 테이크는 끝난다
+    // 반복이나 탐색으로 위치가 끊기면 테이크는 끝납니다.
     Block jump (512, 5000);
     recorder.push (jump.channels, 2, 512, 5000, true);
     CHECK (recorder.ended());
@@ -82,7 +86,7 @@ TEST (audio_take_loop_passes_continue_in_one_file)
     AudioTakeRecorder recorder;
     std::string error;
     REQUIRE (recorder.start (file, 48000.0, 2, error, true));
-    // 1000 에서 세 블록, 반복 시작 1000 으로 돌아가 두 블록, 다시 돌아가 한 블록
+    // 1000에서 세 블록, 반복 시작 1000으로 돌아가 두 블록, 다시 돌아가 한 블록을 입력합니다.
     for (const auto& [pos, count] : std::vector<std::pair<int64_t, int>> { { 1000, 3 }, { 1000, 2 }, { 1000, 1 } })
         for (int k = 0; k < count; ++k)
         {
@@ -97,7 +101,7 @@ TEST (audio_take_loop_passes_continue_in_one_file)
     CHECK (take->passes[0].fileStart == 0 && take->passes[0].startPosition == 1000 && take->passes[0].samples == 1536);
     CHECK (take->passes[1].fileStart == 1536 && take->passes[1].startPosition == 1000 && take->passes[1].samples == 1024);
     CHECK (take->passes[2].fileStart == 2560 && take->passes[2].samples == 512);
-    // 반복 녹음이 아니면 반복 하나
+    // 반복 녹음이 아니면 반복은 하나입니다.
     const auto single = mrtest::outputDir().getChildFile ("take_single.wav");
     single.deleteFile();
     AudioTakeRecorder plain;
@@ -118,7 +122,7 @@ TEST (audio_take_mono_input_and_empty_takes)
     REQUIRE (recorder.start (file, 44100.0, 1, error));
     Block b (256, 0);
     recorder.push (b.channels, 1, 256, 0, true);
-    recorder.push (b.channels, 1, 256, 999, false);   // 멈췄다
+    recorder.push (b.channels, 1, 256, 999, false);   // 멈춘 상태입니다.
     CHECK (recorder.ended());
     const auto take = recorder.stop();
     REQUIRE (take.has_value());
@@ -126,14 +130,14 @@ TEST (audio_take_mono_input_and_empty_takes)
     CHECK_EQ (readAudioFile (file).buffer.getNumChannels(), 1);
     CHECK (recorder.peak() > 0.4f);
 
-    // 받은 것이 없으면 파일을 지운다
+    // 입력받은 것이 없으면 파일을 삭제합니다.
     const auto empty = mrtest::outputDir().getChildFile ("take_empty.wav");
     empty.deleteFile();
     REQUIRE (recorder.start (empty, 44100.0, 2, error));
     recorder.push (b.channels, 2, 256, 0, false);
     CHECK (! recorder.stop().has_value());
     CHECK (! empty.exists());
-    // 있는 파일에는 쓰지 않는다
+    // 있는 파일에는 기록하지 않습니다.
     CHECK (! recorder.start (file, 44100.0, 2, error));
 }
 
@@ -151,13 +155,13 @@ TEST (realtime_player_reports_its_output_latency)
     int most = 0;
     for (size_t i = 0; i < player.trackCount(); ++i)
         most = std::max (most, player.trackInfo (i).latencySamples);
-    CHECK (most > 0);   // 리미터는 미리 본다
+    CHECK (most > 0);   // 리미터는 미리 보기를 사용합니다.
     CHECK_EQ (player.outputLatencySamples(), most);
 }
 
 TEST (input_monitoring_goes_through_the_track)
 {
-    // 오디오 트랙 (클립 없음, -6 dB, 밸런스 0.5)과 다른 트랙. 입력 모니터링을 켜면 입력이 그 트랙의 페이더와 밸런스를 지난다
+    // 오디오 트랙(클립 없음, -6 dB, 밸런스 0.5)과 다른 트랙이 있습니다. 입력 모니터링을 켜면 입력이 그 트랙의 페이더와 밸런스를 지납니다.
     auto r = mrtest::parse (R"({ "tempo": 120, "tracks": [
         { "name": "Mic", "instrument": "audio", "mixer": { "gainDb": -6, "pan": 0.5 } },
         { "name": "Keys", "instrument": "synth.piano", "mixer": { "mute": true }, "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 1 } ] } ] })");
@@ -182,9 +186,9 @@ TEST (input_monitoring_goes_through_the_track)
     };
     for (int k = 0; k < 4; ++k)
         run();
-    CHECK (out.getMagnitude (0, 0, n) < 1.0e-6f && out.getMagnitude (1, 0, n) < 1.0e-6f);   // 꺼져 있으면 들리지 않는다
+    CHECK (out.getMagnitude (0, 0, n) < 1.0e-6f && out.getMagnitude (1, 0, n) < 1.0e-6f);   // 꺼져 있으면 들리지 않습니다.
     player.setInputMonitor (0);
-    for (int k = 0; k < 4; ++k)   // 페이더가 잇는 짧은 시간을 지난다
+    for (int k = 0; k < 4; ++k)   // 페이더가 연결하는 짧은 시간을 지납니다.
         run();
     const auto g = faderGains (r.composition->tracks[0].mixer);
     double worst = 0.0;
@@ -195,7 +199,7 @@ TEST (input_monitoring_goes_through_the_track)
     }
     CHECK (worst < 1.0e-5);
     CHECK (g.right > g.left);
-    // 멈춘 채로도 들리고 (연주자는 재생 전에 소리를 맞춘다), 끄면 그친다
+    // 멈춘 채로도 들리고 끄면 그칩니다. 연주자는 재생 전에 소리를 맞춥니다.
     CHECK (! player.isPlaying());
     player.setInputMonitor (-1);
     for (int k = 0; k < 4; ++k)

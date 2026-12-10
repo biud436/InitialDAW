@@ -31,7 +31,7 @@ Failure::Failure (std::string code, const std::string& message, std::vector<Diag
 
 int editDistance (const std::string& a, const std::string& b)
 {
-    // 제한된 Damerau-Levenshtein: 이웃한 두 글자의 자리 바꿈도 한 번으로 센다 (pinao → piano)
+    // 제한된 Damerau-Levenshtein 거리입니다. 이웃한 두 글자의 자리 바꿈도 한 번으로 셉니다(pinao → piano).
     auto same = [] (char x, char y) { return std::tolower ((unsigned char) x) == std::tolower ((unsigned char) y); };
     const size_t n = a.size(), m = b.size();
     std::vector<std::vector<int>> d (n + 1, std::vector<int> (m + 1, 0));
@@ -57,7 +57,7 @@ std::string closestMatch (const std::string& word, const std::vector<std::string
     for (const auto& c : candidates)
     {
         int d = editDistance (word, c);
-        // 단위 접미사를 빼고도 견준다 (treshold → thresholdDb)
+        // 단위 접미사를 뺀 이름과도 비교합니다(treshold → thresholdDb).
         for (const char* suffix : { "Db", "Hz", "Ms", "Seconds", "Beat" })
         {
             const std::string s (suffix);

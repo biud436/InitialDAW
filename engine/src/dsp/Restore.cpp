@@ -23,7 +23,12 @@ double medianOf (std::vector<float> v)
     return *mid;
 }
 
-// 최소 제곱 선형 예측의 계수: x[t] 를 Σ c[k] x[t-1-k] 로 (작은 능선 값으로 사인파처럼 차수가 남아도 풀린다)
+/**
+ * 최소 제곱 선형 예측의 계수를 계산합니다.
+ *
+ * x[t]를 Σ c[k] x[t-1-k]로 예측합니다.
+ * 작은 능선 값을 더하므로 사인파처럼 차수가 남는 신호에서도 해를 구합니다.
+ */
 std::vector<double> predictor (const double* x, int length, int order)
 {
     std::vector<double> c ((size_t) order, 0.0);
@@ -46,7 +51,7 @@ std::vector<double> predictor (const double* x, int length, int order)
     const double ridge = 1.0e-7 * trace / order;
     for (int i = 0; i < order; ++i)
         m[(size_t) (i * order + i)] += ridge;
-    // 숄레스키 분해 (아래 삼각만 쓴다)
+    // 숄레스키 분해입니다. 아래 삼각 행렬만 사용합니다.
     std::vector<double> l ((size_t) (order * order), 0.0);
     for (int i = 0; i < order; ++i)
         for (int j = 0; j <= i; ++j)
@@ -77,7 +82,9 @@ std::vector<double> predictor (const double* x, int length, int order)
     return c;
 }
 
-// history 뒤로 count 개를 예측해 붙인다
+/**
+ * history 뒤로 count개의 샘플을 예측해 덧붙입니다.
+ */
 std::vector<double> extrapolate (std::vector<double> history, int count)
 {
     const int length = (int) history.size();
@@ -94,20 +101,26 @@ std::vector<double> extrapolate (std::vector<double> history, int count)
     return std::vector<double> (history.begin() + length, history.end());
 }
 
-// 예측을 쓰는 최소 제곱 메우기: y 의 [gap, gap+length) 를 모르고 그 밖은 안다. 예측기는 y[t] 를 Σ c_j y[t - lags_j] 로 놓고,
-// 계수는 모르는 샘플이 없는 자리에서 최소 제곱으로 잰다. 빈 곳은 예측 오차의 제곱합이 가장 작은 값으로 채운다
+/**
+ * 예측기를 사용해 최소 제곱으로 빈 범위를 메웁니다.
+ *
+ * y의 [gap, gap+length)는 모르는 샘플이고 그 밖의 샘플은 알고 있습니다.
+ * 예측기는 y[t]를 Σ c_j y[t - lags_j]로 놓습니다.
+ * 계수는 모르는 샘플이 들어가지 않는 위치에서 최소 제곱으로 계산합니다.
+ * 빈 범위는 예측 오차의 제곱합이 가장 작은 값으로 채웁니다.
+ */
 bool fillWithPredictor (std::vector<double>& y, int gap, int length, const std::vector<int>& lags)
 {
     const int n = (int) y.size(), q = (int) lags.size(), maxLag = lags.back();
     if (gap < maxLag || gap + length + maxLag > n)
         return false;
     auto unknown = [&] (int k) { return k >= gap && k < gap + length; };
-    // 계수
+    // 계수를 계산합니다.
     std::vector<double> m ((size_t) (q * q), 0.0), r ((size_t) q, 0.0), x ((size_t) q);
     for (int t = maxLag; t < n; ++t)
     {
         if (unknown (t) || (t - maxLag < gap + length && t - 1 >= gap))
-            continue;   // 예측에 모르는 샘플이 들어가는 자리
+            continue;   // 예측에 모르는 샘플이 들어가는 위치는 건너뜁니다.
         for (int a = 0; a < q; ++a)
             x[(size_t) a] = y[(size_t) (t - lags[(size_t) a])];
         for (int a = 0; a < q; ++a)
@@ -160,7 +173,7 @@ bool fillWithPredictor (std::vector<double>& y, int gap, int length, const std::
     if (! solve (m, r, q, 1.0e-7))
         return false;
     const auto& c = r;
-    // 빈 곳: e[t] = y[t] - Σ c_j y[t - lag_j] 가운데 모르는 샘플이 들어가는 t 의 제곱합
+    // 빈 범위를 계산합니다. e[t] = y[t] - Σ c_j y[t - lag_j]에서 모르는 샘플이 들어가는 t의 제곱합을 최소로 만듭니다.
     std::vector<double> mm ((size_t) (length * length), 0.0), rhs ((size_t) length, 0.0);
     std::vector<std::pair<int, double>> entries;
     for (int t = gap; t < gap + length + maxLag; ++t)
@@ -194,7 +207,12 @@ bool fillWithPredictor (std::vector<double>& y, int gap, int length, const std::
     return true;
 }
 
-// 빈 곳 앞의 소리에서 음높이 주기 (샘플): 정규화 자기상관이 가장 큰 지연 (50~500 Hz). 0.6 보다 작으면 0
+/**
+ * 빈 범위 앞의 소리에서 음높이 주기(샘플)를 측정합니다.
+ *
+ * 50~500 Hz에서 정규화 자기상관이 가장 큰 지연을 반환합니다.
+ * 자기상관이 0.6보다 작으면 0을 반환합니다.
+ */
 int pitchPeriod (const std::vector<double>& y, int gap, double sampleRate)
 {
     const int minLag = (int) (sampleRate / 500.0), maxLag = (int) (sampleRate / 50.0);
@@ -231,8 +249,14 @@ double rmsOf (const float* x, int64_t from, int64_t to)
     return n > 0 ? std::sqrt (sum / (double) n) : 0.0;
 }
 
-// 험 지우기: 배음마다 노치 (RBJ, 대역폭 2 Hz) 둘을 앞으로 잇달아 건다 (깊이는 앞뒤로 거는 것과 같고, 울림은 소리의 뒤에 생겨 그 소리에 묻힌다).
-// 필터가 처음부터 자리를 잡도록, 처음 0.5 초에서 잰 험 (배음마다 크기와 위상) 을 1 초 앞에 이어 붙여 데운다
+/**
+ * 험을 제거합니다.
+ *
+ * 배음마다 노치(RBJ, 대역폭 2 Hz) 두 개를 정방향으로 연달아 적용합니다.
+ * 깊이는 정방향과 역방향으로 적용한 것과 같습니다.
+ * 필터의 울림은 소리 뒤에 생기므로 그 소리에 묻힙니다.
+ * 필터가 처음부터 안정되도록 처음 0.5초에서 측정한 험(배음마다 크기와 위상)을 1초 앞에 덧붙여 예열합니다.
+ */
 void removeHum (float* x, int64_t n, double sampleRate, const std::vector<double>& frequencies)
 {
     const int count = (int) frequencies.size();
@@ -240,7 +264,7 @@ void removeHum (float* x, int64_t n, double sampleRate, const std::vector<double
         return;
     const int fit = (int) std::min<int64_t> (n, (int64_t) (0.5 * sampleRate));
     const int pre = (int) sampleRate;
-    // 처음 fit 샘플에 배음의 사인과 코사인을 최소 제곱으로 맞춘다
+    // 처음 fit 샘플에 배음의 사인과 코사인을 최소 제곱으로 맞춥니다.
     const int q = 2 * count;
     std::vector<double> m ((size_t) (q * q), 0.0), r ((size_t) q, 0.0), basis ((size_t) q);
     for (int t = 0; t < fit; ++t)
@@ -262,7 +286,7 @@ void removeHum (float* x, int64_t n, double sampleRate, const std::vector<double
     {
         for (int a = 0; a < q; ++a)
             m[(size_t) (a * q + a)] += 1.0e-9 * fit;
-        // 가우스 소거 (작은 행렬)
+        // 작은 행렬이므로 가우스 소거로 풉니다.
         for (int col = 0; col < q; ++col)
         {
             int pivot = col;
@@ -306,7 +330,7 @@ void removeHum (float* x, int64_t n, double sampleRate, const std::vector<double
     for (const double frequency : frequencies)
     {
         const double w0 = 2.0 * pi * frequency / sampleRate;
-        const double alpha = std::sin (w0) / (2.0 * (frequency / 2.0));   // Q = 주파수 / 대역폭 2 Hz
+        const double alpha = std::sin (w0) / (2.0 * (frequency / 2.0));   // Q는 주파수 / 대역폭 2 Hz입니다.
         const double cosw = std::cos (w0), a0 = 1.0 + alpha;
         const double b0 = 1.0 / a0, b1 = -2.0 * cosw / a0, b2 = 1.0 / a0, a1 = -2.0 * cosw / a0, a2 = (1.0 - alpha) / a0;
         for (int pass = 0; pass < 2; ++pass)
@@ -345,7 +369,7 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
     Fft fft (order);
     std::vector<float> work ((size_t) size * 2);
     auto frameStart = [&] (int64_t f) { return f * hop - pad; };
-    // 프레임 f, 채널 ch 의 창을 씌운 스펙트럼을 work 에 (N/2+1 칸의 복소수)
+    // 프레임 f, 채널 ch의 창을 씌운 스펙트럼을 work에 N/2+1개 bin의 복소수로 저장합니다.
     auto spectrum = [&] (int64_t f, int ch)
     {
         const float* x = buffer.getReadPointer (ch);
@@ -360,7 +384,9 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
     };
     auto power = [&] (int k) { return (double) work[(size_t) (2 * k)] * work[(size_t) (2 * k)] + (double) work[(size_t) (2 * k + 1)] * work[(size_t) (2 * k + 1)]; };
 
-    // 잡음 지문: 고른 구간의 프레임 평균, 없으면 소리 안의 가장 조용한 10% 프레임의 칸마다 중앙값 (지수 분포의 중앙값이라 ln 2 로 나눈다)
+    // 노이즈 프로필은 선택한 범위의 프레임 평균입니다.
+    // 선택한 범위가 없으면 소리 안의 가장 조용한 10% 프레임에서 bin마다 중앙값을 사용합니다.
+    // 이 값은 지수 분포의 중앙값이므로 ln 2로 나눕니다.
     std::vector<int64_t> chosen;
     bool median = false;
     if (settings.profileStart)
@@ -387,7 +413,7 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
                 for (int i = 0; i < size; ++i)
                     e += (double) x[s + i] * x[s + i] * window[(size_t) i] * window[(size_t) i];
             }
-            if (e > 1.0e-14 * size)   // 디지털 무음은 잡음이 아니다
+            if (e > 1.0e-14 * size)   // 디지털 무음은 노이즈로 간주하지 않습니다.
                 energy.push_back ({ e, f });
         }
         if (energy.empty())
@@ -400,7 +426,8 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
             chosen.push_back (energy[i].second);
             quiet += energy[i].first / (double) count;
         }
-        // 큰 쪽 10% 프레임이 조용한 쪽보다 6 dB 넘게 크지 않으면 조용한 곳이 없다 (쉬지 않고 이어지는 음, 또는 잡음뿐)
+        // 큰 쪽 10% 프레임이 조용한 쪽보다 6 dB 넘게 크지 않으면 조용한 곳이 없다고 판단합니다.
+        // 쉬지 않고 이어지는 음이나 노이즈만 있는 녹음이 여기에 해당합니다.
         if (energy[energy.size() * 9 / 10].first < 4.0 * quiet)
         {
             report.noiseSkipped = "no quiet part to measure the noise from; give a profile range where only the noise is heard";
@@ -435,7 +462,7 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
             }
         }
     }
-    // 잡음의 샘플 RMS: 프레임의 창 씌운 에너지 (1/N)Σ|X|² 를 창의 제곱합 (3N/8) 으로 나눈다
+    // 노이즈의 샘플 RMS는 프레임의 창 씌운 에너지 (1/N)Σ|X|²를 창의 제곱합(3N/8)으로 나눈 값입니다.
     {
         double total = noise[0] + noise[(size_t) (bins - 1)];
         for (int k = 1; k < bins - 1; ++k)
@@ -445,21 +472,23 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
             return;
         if (median && variance > 1.0e-3)
         {
-            // -30 dBFS 보다 큰 잡음은 쉿 소리가 아니라 음악이다
+            // -30 dBFS보다 큰 노이즈는 쉿 소리로 보지 않고 음악으로 간주합니다.
             report.noiseSkipped = "the quietest part is louder than -30 dBFS, so it is music, not noise; give a profile range where only the noise is heard";
             return;
         }
         report.noiseFloorDb = 10.0 * std::log10 (variance);
     }
 
-    // 판정 지향 위너 이득, 주파수 방향으로 두 번 다듬고, 줄어들 때는 60 ms 에 걸쳐, 아래는 noiseDb 에서 멈춘다
+    // 판정 지향 위너 이득을 사용합니다.
+    // 이득은 주파수 방향으로 두 번 평활합니다.
+    // 이득이 줄어들 때는 60 ms에 걸쳐 줄이고 noiseDb 아래로는 줄이지 않습니다.
     const double floorGain = std::pow (10.0, -settings.noiseDb / 20.0);
     const double alpha = 0.98;
     const double release = std::exp (-(double) hop / (sampleRate * 0.06));
     std::vector<double> lastGainGamma ((size_t) bins, 0.0), lastGain ((size_t) bins, 1.0), gain ((size_t) bins), smooth ((size_t) bins);
     std::vector<std::vector<std::complex<float>>> spectra ((size_t) channels, std::vector<std::complex<float>> ((size_t) bins));
     std::vector<std::vector<double>> sum ((size_t) channels, std::vector<double> ((size_t) size, 0.0));
-    const double norm = 1.0 / 1.5;   // 홉 N/4 의 한 창을 두 번 씌운 합
+    const double norm = 1.0 / 1.5;   // 홉 N/4에서 창을 두 번 씌운 합입니다.
     for (int64_t f = 0; f < frameCount; ++f)
     {
         std::vector<double> p ((size_t) bins, 0.0);
@@ -510,7 +539,7 @@ void denoise (juce::AudioBuffer<float>& buffer, double sampleRate, const Restore
             auto& acc = sum[(size_t) ch];
             for (int i = 0; i < size; ++i)
                 acc[(size_t) i] += (double) work[(size_t) i] * window[(size_t) i] * norm;
-            // 앞의 hop 칸은 더 겹칠 프레임이 없다: 버퍼에 쓴다 (다음 프레임은 그 뒤만 읽는다)
+            // 앞의 hop개 샘플은 더 겹칠 프레임이 없으므로 버퍼에 기록합니다. 다음 프레임은 그 뒤만 읽습니다.
             float* x = buffer.getWritePointer (ch);
             const bool last = f == frameCount - 1;
             const int done = last ? size : hop;
@@ -534,7 +563,7 @@ std::vector<ClickSpan> findClicks (const float* x, int64_t frames, double sample
     std::vector<float> d ((size_t) frames, 0.0f);
     for (int64_t i = 1; i + 1 < frames; ++i)
         d[(size_t) i] = std::abs (x[i + 1] - 2.0f * x[i] + x[i - 1]);
-    // 둘레의 크기: 256 샘플 칸마다 중앙값, 앞뒤 넷까지 아홉 칸의 중앙값
+    // 주변 음량은 256 샘플 블록마다 중앙값을 구하고 앞뒤 네 블록까지 아홉 블록의 중앙값을 사용합니다.
     constexpr int block = 256;
     const int64_t blocks = (frames + block - 1) / block;
     std::vector<float> blockMedian ((size_t) blocks);
@@ -575,7 +604,7 @@ std::vector<ClickSpan> findClicks (const float* x, int64_t frames, double sample
                 peak = std::max (peak, d[(size_t) k]);
             }
         i = last + 1;
-        // 꼬리까지: 둘레의 세 배 위로 이어지는 앞뒤 샘플을 더한다 (사라지는 클릭의 끝이 남지 않게)
+        // 사라지는 클릭의 끝이 남지 않도록 주변의 세 배를 넘는 앞뒤 샘플까지 클릭에 포함합니다.
         auto tail = [&] (int64_t k) { return d[(size_t) k] > std::max (0.3e-4f, 3.0f * scale[(size_t) (k / block)]); };
         while (first > 1 && last - first < maxLength && tail (first - 1))
             --first;
@@ -589,15 +618,15 @@ std::vector<ClickSpan> findClicks (const float* x, int64_t frames, double sample
     {
         const auto& k = candidates[c];
         if (k.end - k.start > maxLength)
-            continue;   // 길게 튀는 자리는 어택이다
+            continue;   // 길게 튀는 범위는 어택으로 간주합니다.
         int alike = 0;
         for (size_t o = c; o-- > 0 && candidates[o].end > k.start - period;)
             alike += candidates[o].peak > k.peak / 3.0f ? 1 : 0;
         for (size_t o = c + 1; o < candidates.size() && candidates[o].start < k.end + period; ++o)
             alike += candidates[o].peak > k.peak / 3.0f ? 1 : 0;
         if (alike >= 2)
-            continue;   // 되풀이되는 튐은 소리의 일부다
-        // 뒤의 소리가 앞보다 12 dB 넘게 크면 소리의 시작이다 (북의 어택 따위): 두지 않는다
+            continue;   // 되풀이되는 튐은 소리의 일부로 간주합니다.
+        // 뒤의 소리가 앞보다 12 dB 넘게 크면 북의 어택 같은 소리의 시작이므로 클릭에서 제외합니다.
         const double before = rmsOf (x, std::max<int64_t> (0, k.start - context), k.start);
         const double after = rmsOf (x, k.end, std::min (frames, k.end + context));
         if (after > 4.0 * before + 1.0e-6)
@@ -613,7 +642,8 @@ void fillGap (float* x, int64_t frames, const ClickSpan& gap, double sampleRate)
     const int length = gap.length;
     if (length <= 0 || a < 0 || b > frames)
         return;
-    // 양쪽에 문맥이 넉넉하면 최소 제곱 메우기: 짧은 예측(40차)과 음높이 한 주기 앞의 다섯 샘플, 주기가 없으면 짧은 예측 80차
+    // 양쪽 샘플이 충분하면 최소 제곱으로 메웁니다.
+    // 예측기는 짧은 예측(40차)과 음높이 한 주기 앞의 다섯 샘플을 사용하고 주기가 없으면 짧은 예측 80차를 사용합니다.
     {
         constexpr int side = 2048;
         if (a >= side && frames - b >= side)
@@ -647,7 +677,7 @@ void fillGap (float* x, int64_t frames, const ClickSpan& gap, double sampleRate)
         std::vector<double> reversed ((size_t) afterLength);
         for (int k = 0; k < afterLength; ++k)
             reversed[(size_t) k] = x[b + afterLength - 1 - k];
-        backward = extrapolate (std::move (reversed), length);   // backward[j] 는 x[b - 1 - j]
+        backward = extrapolate (std::move (reversed), length);   // backward[j]는 x[b - 1 - j]입니다.
     }
     for (int j = 0; j < length; ++j)
     {
@@ -673,8 +703,13 @@ void fillGap (float* x, int64_t frames, const ClickSpan& gap, double sampleRate)
 namespace
 {
 
-// 험은 녹음 내내 고르게 울린다: 0.7 초 남짓의 짧은 구간마다 f0, 2f0, 3f0 가운데 하나가 둘레보다 6 dB 넘게 솟아야 하고,
-// 그런 구간이 소리가 있는 구간의 4분의 3 이상이어야 한다 (사라지는 음과 북은 처음에만 솟는다)
+/**
+ * f0의 험이 녹음 내내 고르게 울리는지 판단합니다.
+ *
+ * 0.7초 남짓의 짧은 범위마다 f0, 2f0, 3f0 가운데 하나가 주변보다 6 dB 넘게 솟아야 합니다.
+ * 그런 범위가 소리가 있는 범위의 4분의 3 이상이어야 험으로 판단합니다.
+ * 사라지는 음과 북은 처음에만 솟으므로 험으로 판단하지 않습니다.
+ */
 bool steadyThroughout (const float* x, int64_t frames, double sampleRate, double f0)
 {
     int order = 12;
@@ -682,7 +717,7 @@ bool steadyThroughout (const float* x, int64_t frames, double sampleRate, double
         ++order;
     const int size = 1 << order;
     if ((int64_t) size > frames)
-        return true;   // 짧으면 긴 구간의 봉우리를 믿는다
+        return true;   // 녹음이 짧으면 긴 범위에서 측정한 피크를 그대로 신뢰합니다.
     const double binHz = sampleRate / size;
     Fft fft (order);
     std::vector<float> work ((size_t) size * 2);
@@ -699,7 +734,7 @@ bool steadyThroughout (const float* x, int64_t frames, double sampleRate, double
             work[(size_t) i] = v * (float) (0.5 - 0.5 * std::cos (2.0 * pi * i / size));
         }
         if (energy < 1.0e-12 * size)
-            continue;   // 디지털 무음
+            continue;   // 디지털 무음은 건너뜁니다.
         std::fill (work.begin() + size, work.end(), 0.0f);
         fft.forwardReal (work.data(), true);
         auto power = [&] (int k) { return (double) work[(size_t) (2 * k)] * work[(size_t) (2 * k)] + (double) work[(size_t) (2 * k + 1)] * work[(size_t) (2 * k + 1)]; };
@@ -754,7 +789,8 @@ HumEstimate measureHum (const float* x, int64_t frames, double sampleRate, doubl
         for (int k = 0; k <= size / 2; ++k)
             power[(size_t) k] += (double) work[(size_t) (2 * k)] * work[(size_t) (2 * k)] + (double) work[(size_t) (2 * k + 1)] * work[(size_t) (2 * k + 1)];
     }
-    // f 둘레 ±halfWidth 의 봉우리: 로그 크기의 포물선으로 주파수를 다듬고, 둘레(3~20 Hz 밖)의 중앙값과 견준 높이
+    // f 주변 ±halfWidth의 피크를 찾습니다.
+    // 주파수는 로그 크기의 포물선으로 보정하고 높이는 주변(3~20 Hz 밖)의 중앙값과 비교한 값입니다.
     struct Peak
     {
         double frequency = 0.0, prominence = 0.0;
@@ -781,11 +817,11 @@ HumEstimate measureHum (const float* x, int64_t frames, double sampleRate, doubl
     double bestScore = 0.0;
     for (const double candidate : nominal < 0.0 ? std::vector<double> { 50.0, 60.0 } : std::vector<double> { nominal })
     {
-        // 기본 주파수를 낮은 배음에서 먼저 정한다 (가장 솟은 것)
+        // 기본 주파수는 낮은 배음 가운데 가장 솟은 것에서 먼저 결정합니다.
         double f0 = 0.0, strongest = 10.0;
         for (int k = 1; k <= 3; ++k)
         {
-            const auto p = peakNear (k * candidate, 0.3 * k);   // 전기의 주파수는 공칭값에서 0.3 Hz 안이다
+            const auto p = peakNear (k * candidate, 0.3 * k);   // 전기의 주파수는 공칭값에서 0.3 Hz 안에 있습니다.
             if (p.prominence > strongest)
             {
                 strongest = p.prominence;
@@ -794,7 +830,8 @@ HumEstimate measureHum (const float* x, int64_t frames, double sampleRate, doubl
         }
         if (f0 <= 0.0 || ! steadyThroughout (x, frames, sampleRate, f0))
             continue;
-        // 뚜렷한 배음(둘레보다 10 dB 위)으로 기본 주파수를 다듬고, 노치는 배음 열 개 모두에 건다 (뚜렷하지 않은 배음은 k 배 자리)
+        // 뚜렷한 배음(주변보다 10 dB 위)으로 기본 주파수를 보정합니다.
+        // 노치는 배음 열 개 모두에 적용하고 뚜렷하지 않은 배음은 기본 주파수의 k배 위치를 사용합니다.
         std::vector<std::pair<int, double>> measured;
         std::vector<float> fundamentals;
         double score = 0.0;
@@ -846,7 +883,7 @@ RestoreReport restoreAudio (juce::AudioBuffer<float>& buffer, double sampleRate,
     };
     if (settings.declick)
     {
-        // 클릭은 채널 평균에서 찾고 채널마다 같은 자리를 메운다
+        // 클릭은 채널 평균에서 찾고 채널마다 같은 위치를 메웁니다.
         const auto m = mono();
         const auto clicks = findClicks (m.data(), frames, sampleRate);
         for (const auto& c : clicks)

@@ -86,7 +86,7 @@ TEST (plugin_scan_finds_the_test_synth)
 
 TEST (plugin_outside_the_installed_folders_is_refused)
 {
-    // 곡 폴더에 딸려 온 플러그인 파일 (시험용 신스의 사본)
+    // 곡 폴더에 함께 들어 있는 플러그인 파일(테스트용 신스의 사본)입니다.
     const auto folder = mrtest::outputDir().getChildFile ("song_with_plugin");
     folder.deleteRecursively();
     const auto copy = folder.getChildFile ("fx/Bundled.vst3");
@@ -101,10 +101,10 @@ TEST (plugin_outside_the_installed_folders_is_refused)
     CHECK (refused == nullptr);
     CHECK (error.find ("outside the installed plugin folders") != std::string::npos);
     CHECK (! pluginLocationAllowed (copy, emptyCache));
-    // .. 으로 설치 폴더를 지나는 경로도 실제 경로로 견준다
+    // ..으로 설치 폴더를 지나는 경로도 실제 경로로 비교합니다.
     const auto dotted = juce::File ("/Library/Audio/Plug-Ins/../../../" + copy.getFullPathName().substring (1));
     CHECK (! pluginLocationAllowed (dotted, emptyCache));
-    // 곡의 악기도 같다: 레지스트리 항목이 사본을 가리키면 렌더링하지 않는다
+    // 곡의 악기도 같습니다. 레지스트리 항목이 사본을 가리키면 렌더링하지 않습니다.
     const auto registry = writeFile ("bundled_registry.json", R"({ "instruments": {
         "bundled": { "type": "vst3", "plugin": ")" + copy.getFullPathName().toStdString() + R"(" } } })");
     bool threw = false;
@@ -118,7 +118,7 @@ TEST (plugin_outside_the_installed_folders_is_refused)
     }
     CHECK (threw);
 
-    // 플러그인 찾기로 캐시에 들어간 것, 사용자가 직접 지정한 것은 불러온다
+    // 플러그인 검색으로 캐시에 들어간 것과 사용자가 직접 지정한 것은 불러옵니다.
     const auto cache = mrtest::outputDir().getChildFile ("bundled_plugin_cache.json");
     std::vector<Diagnostic> problems;
     PluginHost::get().allowLocation (folder.getFullPathName().toStdString());
@@ -133,10 +133,10 @@ TEST (plugin_outside_the_installed_folders_is_refused)
 TEST (plugin_renders_the_composition_with_exact_timing)
 {
     const auto buffer = renderWith (toneOn ("testsynth"), testRegistry(), "plugin_tone.wav");
-    CHECK_EQ (buffer.getNumSamples(), 96000);    // 끝 = 3박(1.5초) + 꼬리 0.5초
+    CHECK_EQ (buffer.getNumSamples(), 96000);    // 끝은 3박(1.5초)에 꼬리 0.5초를 더한 위치입니다.
     const int onset = firstSampleAbove (buffer, 1.0e-4f);
-    CHECK (onset >= 24000 && onset <= 24002);    // 1박 = 0.5초 = 24000 샘플
-    // 사인 440 Hz, 진폭 = Level 0.8 * 벨로시티 1.0 * 0.5
+    CHECK (onset >= 24000 && onset <= 24002);    // 1박은 0.5초이고 24000 샘플입니다.
+    // 사인 440 Hz, 진폭은 Level 0.8 * 벨로시티 1.0 * 0.5입니다.
     CHECK_NEAR (buffer.getMagnitude (0, 30000, 30000), 0.4, 0.002);
     int crossings = 0;
     for (int i = 30001; i < 66000; ++i)
@@ -153,13 +153,13 @@ TEST (plugin_parameters_programs_and_state_apply)
     const auto byProgram = renderWith (toneOn ("prog"), testRegistry (R"(, "prog": { "type": "vst3", "plugin": ")" + testPluginPath() + R"(", "program": 1 })"), "plugin_program.wav");
     CHECK_NEAR (byProgram.getMagnitude (0, 30000, 30000), 0.125, 0.002);
 
-    // 상태: 호스트에서 Level 을 0.5 로 바꾸고 저장한 상태를 레지스트리의 stateFile 로 준다
+    // 상태: 호스트에서 Level을 0.5로 변경하고 저장한 상태를 레지스트리의 stateFile로 지정합니다.
     juce::PluginDescription chosen;
     std::string error;
     auto instance = PluginHost::get().load ("vst3", testPluginPath(), "", 48000.0, 512, chosen, error);
     REQUIRE (instance != nullptr);
     PluginSettings s;
-    s.parameters["level"] = 0.5;   // 매개변수 ID 로도 찾는다
+    s.parameters["level"] = 0.5;   // 파라미터 ID로도 찾습니다.
     std::vector<Diagnostic> problems;
     applyPluginSettings (*instance, s, "$", problems);
     CHECK (problems.empty());
@@ -170,7 +170,7 @@ TEST (plugin_parameters_programs_and_state_apply)
     const auto fromState = renderWith (toneOn ("saved"), testRegistry (R"(, "saved": { "type": "vst3", "plugin": ")" + testPluginPath() + R"(", "stateFile": ")" + stateFile.getFullPathName().toStdString() + R"(" })"), "plugin_state.wav");
     CHECK_NEAR (fromState.getMagnitude (0, 30000, 30000), 0.25, 0.002);
 
-    // 모르는 매개변수 이름은 제안과 함께 실패한다
+    // 모르는 파라미터 이름은 제안과 함께 실패합니다.
     PluginSettings bad;
     bad.parameters["Levle"] = 0.5;
     problems.clear();
@@ -181,7 +181,7 @@ TEST (plugin_parameters_programs_and_state_apply)
 
 TEST (plugin_receives_a_controller_set_once_at_the_start)
 {
-    // 곡 처음에 한 번 정하고 바꾸지 않는 CC1 도 플러그인에 닿는다 (첫 값은 이웃 값 뒤에 보낸다)
+    // 곡 처음에 한 번 설정하고 변경하지 않는 CC1도 플러그인에 전달됩니다. 첫 값은 이웃 값 뒤에 보냅니다.
     auto c = toneOn ("testsynth");
     c.tracks[0].automation[1].points = { { 0.0, 64.0, CurveShape::step } };
     const auto buffer = renderWith (c, testRegistry(), "plugin_cc_start.wav");
@@ -206,7 +206,7 @@ TEST (plugin_latency_is_compensated_sample_exactly)
 
 TEST (latency_alignment_keeps_mixed_tracks_in_time)
 {
-    // 지연이 있는 플러그인 트랙과 지연이 없는 신스 트랙을 섞어도, 지연이 없을 때와 샘플까지 같다
+    // 레이턴시가 있는 플러그인 트랙과 레이턴시가 없는 신스 트랙을 섞어도 레이턴시가 없을 때와 샘플까지 같습니다.
     auto twoTracks = [] (const std::string& pluginInstrument)
     {
         auto r = mrtest::parse (R"({ "tempo": 120, "render": { "tailSeconds": 0.5 }, "buses": [ { "name": "fx" } ],
@@ -233,7 +233,11 @@ TEST (latency_alignment_keeps_mixed_tracks_in_time)
 namespace
 {
 
-// 시험용 신스를 곡 안의 악기 정의로 쓰는 곡 (레지스트리 파일 없이)
+/**
+ * 테스트용 신스를 곡 안의 악기 정의로 사용하는 곡입니다.
+ *
+ * 레지스트리 파일이 없습니다.
+ */
 std::string inlineSong (const std::string& trackExtra)
 {
     return R"({ "tempo": 120, "render": { "tailSeconds": 0.5 },
@@ -278,7 +282,7 @@ juce::AudioBuffer<float> pullPlayer (RealtimePlayer& p, double seconds)
 
 TEST (song_defines_instruments_and_track_plugin_settings_follow_the_registry)
 {
-    // 곡 안의 정의(Level 0.5)로 렌더링하고, 트랙의 설정이 그 뒤에 덮는다
+    // 곡 안의 악기 정의(Level 0.5)로 렌더링하고 트랙의 설정이 그 위에 덮어씁니다.
     const auto plain = renderSong (parsedSong (inlineSong ("")), "inline_plain.wav");
     CHECK_NEAR (plain.getMagnitude (0, 30000, 30000), 0.25, 0.002);
     const auto quieter = renderSong (parsedSong (inlineSong (R"(, "plugin": { "parameters": { "Level": 0.25 } })")), "inline_track.wav");
@@ -286,7 +290,7 @@ TEST (song_defines_instruments_and_track_plugin_settings_follow_the_registry)
     const auto byProgram = renderSong (parsedSong (inlineSong (R"(, "plugin": { "program": 1 })")), "inline_program.wav");
     CHECK_NEAR (byProgram.getMagnitude (0, 30000, 30000), 0.125, 0.002);
 
-    // 트랙의 상태: 플러그인에서 Level 을 0.9 로 바꾼 상태를 base64 로
+    // 트랙의 상태: 플러그인에서 Level을 0.9로 변경한 상태를 base64로 기록합니다.
     juce::PluginDescription chosen;
     std::string error;
     auto instance = PluginHost::get().load ("vst3", testPluginPath(), "", 48000.0, 512, chosen, error);
@@ -299,7 +303,7 @@ TEST (song_defines_instruments_and_track_plugin_settings_follow_the_registry)
     const auto fromState = renderSong (parsedSong (inlineSong (R"(, "plugin": { "state": ")" + state + R"(" })")), "inline_state.wav");
     CHECK_NEAR (fromState.getMagnitude (0, 30000, 30000), 0.45, 0.002);
 
-    // 곡 안의 정의의 잘못은 그 자리의 경로로, 트랙 설정의 잘못은 파서가 알린다
+    // 곡 안의 악기 정의의 오류는 그 위치의 경로로 알리고 트랙 설정의 오류는 파서가 알립니다.
     auto badDef = mrtest::parse (R"({ "tempo": 120, "instruments": [ { "x": { "type": "vst4" } } ],
         "tracks": [ { "name": "A", "instrument": "x", "notes": [] } ] })");
     REQUIRE (badDef.composition.has_value());
@@ -310,9 +314,9 @@ TEST (song_defines_instruments_and_track_plugin_settings_follow_the_registry)
     CHECK (! d.ok() && d.errors[0].path.find ("$.instruments[0].x.type") != std::string::npos);
     auto badState = mrtest::parse (R"({ "tempo": 120, "tracks": [ { "name": "A", "instrument": "synth.sine", "plugin": { "state": "%%%", "level": 1 }, "notes": [] } ] })");
     CHECK (mrtest::hasError (badState.diagnostics, "$.tracks[0].plugin.state"));
-    CHECK (! badState.diagnostics.warnings.empty());   // 모르는 키
+    CHECK (! badState.diagnostics.warnings.empty());   // 모르는 키입니다.
 
-    // 플러그인이 아닌 악기에 준 설정은 경고만 한다
+    // 플러그인이 아닌 악기에 지정한 설정은 경고만 합니다.
     auto onSynth = parsedSong (R"({ "tempo": 120, "tracks": [ { "name": "A", "instrument": "synth.sine", "plugin": { "program": 2 },
         "notes": [ { "pitch": 60, "startBeat": 0, "durationBeat": 1, "velocity": 90 } ] } ] })");
     RenderOptions o2;
@@ -335,13 +339,13 @@ TEST (realtime_apply_puts_track_plugin_settings_into_the_running_plugin)
     const auto before = pullPlayer (player, 1.0);
     CHECK_NEAR (before.getMagnitude (0, 30000, 18000), 0.25, 0.003);
 
-    // 매개변수: 같은 플러그인 객체에 넣는다 (다시 만들지 않는다)
+    // 파라미터: 다시 생성하지 않고 같은 플러그인 객체에 설정합니다.
     CHECK (player.apply (parsedSong (inlineSong (R"(, "plugin": { "parameters": { "Level": 0.25 } })"))));
     CHECK (player.pluginInstance (0) == plugin);
     const auto quieter = pullPlayer (player, 0.5);
     CHECK_NEAR (quieter.getMagnitude (0, 6000, 12000), 0.125, 0.003);
 
-    // 같은 설정을 다시 반영하면 상태가 그대로이고, 트랙 설정을 지우면 곡 안의 정의(Level 0.5)로 돌아간다
+    // 같은 설정을 다시 반영하면 상태가 그대로이고 트랙 설정을 삭제하면 곡 안의 악기 정의(Level 0.5)로 돌아갑니다.
     const auto edited = pluginStateBase64 (*plugin);
     CHECK (player.apply (parsedSong (inlineSong (R"(, "plugin": { "parameters": { "Level": 0.25 } }, "comment": "same")"))));
     CHECK (pluginStateBase64 (*plugin) == edited);
@@ -350,7 +354,7 @@ TEST (realtime_apply_puts_track_plugin_settings_into_the_running_plugin)
     const auto restored = pullPlayer (player, 0.5);
     CHECK_NEAR (restored.getMagnitude (0, 6000, 12000), 0.25, 0.003);
 
-    // 상태로 주면 상태대로, 없는 매개변수는 거절하고 아무것도 바꾸지 않는다
+    // 상태로 지정하면 상태대로 설정하고 없는 파라미터는 거절하며 아무것도 변경하지 않습니다.
     PluginSettings louder;
     louder.parameters["Level"] = 1.0;
     std::vector<Diagnostic> problems;
@@ -368,14 +372,14 @@ TEST (realtime_apply_puts_track_plugin_settings_into_the_running_plugin)
     CHECK (threw);
     CHECK_NEAR ((double) plugin->getParameters()[0]->getValue(), 1.0, 1.0e-6);
 
-    // 악기 정의를 바꾸면 다시 만들어야 한다
+    // 악기 정의를 변경하면 다시 생성해야 합니다.
     auto redefined = inlineSong ("");
     redefined.replace (redefined.find ("\"Level\": 0.5"), 12, "\"Level\": 0.6");
     CHECK (! player.apply (parsedSong (redefined)));
 }
 TEST (realtime_plugin_receives_a_controller_set_once_at_the_start)
 {
-    // 실시간 재생도 처음에 한 번 정한 CC1 을 플러그인에 보낸다 (멈춘 채 쌓은 블록 뒤에 재생해도)
+    // 실시간 재생도 처음에 한 번 설정한 CC1을 플러그인에 보냅니다. 멈춘 채 쌓은 블록 뒤에 재생해도 같습니다.
     const auto song = parsedSong (inlineSong (R"(, "cc1": [ { "beat": 0, "value": 64, "curve": "step" } ])"));
     PlayerOptions po;
     po.useDefaultRegistry = false;

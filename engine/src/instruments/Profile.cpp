@@ -7,13 +7,13 @@ namespace mr
 
 ControllerMode InstrumentProfile::defaultMode (int controller, const std::string& type, int dynamicsController)
 {
-    // 볼륨과 팬은 어느 악기든 엔진이 처리한다 (악기마다 해석이 달라 결과를 예측하기 어렵다)
+    // 볼륨과 밸런스는 어느 악기든 엔진이 처리합니다. 악기마다 해석이 달라 결과를 예측하기 어렵기 때문입니다.
     if (controller == 7 || controller == 10)
         return ControllerMode::engine;
     if (type == "sfz")
     {
         if (controller == dynamicsController)
-            return ControllerMode::both;    // 레이어 크로스페이드(악기)와 게인, 밝기(엔진)
+            return ControllerMode::both;    // 층 크로스페이드는 악기가, 게인과 밝기는 엔진이 처리합니다.
         if (controller == 11)
             return ControllerMode::engine;
     }

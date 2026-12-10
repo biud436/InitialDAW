@@ -27,7 +27,11 @@ double tidyBeat (double beat)
     return r == 0.0 ? 0.0 : r;
 }
 
-// 가져오지 않는 컨트롤러: 뱅크, 데이터 입력과 RPN, 채널 모드
+/**
+ * 가져오지 않는 컨트롤러인지 판단합니다.
+ *
+ * 뱅크, 데이터 입력과 RPN, 채널 모드는 가져오지 않습니다.
+ */
 bool skippedController (int cc)
 {
     return cc == 0 || cc == 32 || cc == 6 || cc == 38 || (cc >= 96 && cc <= 101) || cc >= 120;
@@ -42,7 +46,7 @@ std::string instrumentForProgram (int program, bool drums, const Registry* regis
     auto known = [registry] (const char* name) { return registry == nullptr || registry->find (name) != nullptr; };
     if (drums)
         return known ("drum-kit") ? "drum-kit" : "";
-    // GM 묶음마다 가까운 악기 (앞에서부터 등록된 것)
+    // GM 묶음마다 가까운 악기를 앞에서부터 찾고 등록된 악기를 선택합니다.
     std::vector<const char*> candidates;
     const int p = std::clamp (program, 0, 127);
     if (p <= 7) candidates = { "grand-piano", "piano" };
@@ -104,7 +108,7 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
         throw Failure ("midi", "not a standard MIDI file: " + file.getFullPathName().toStdString());
     auto& smf = *parsed;
 
-    // 박 = 틱 / ppq. SMPTE 시간은 초로 바꿔 120 BPM 으로 읽는다
+    // 박은 틱 / ppq입니다. SMPTE 시간은 초로 변환해 120 BPM으로 읽습니다.
     const int timeFormat = smf.timeFormat;
     double ppq = timeFormat > 0 ? (double) timeFormat : 0.0;
     if (ppq <= 0.0)
@@ -116,11 +120,11 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
     auto beatOf = [ppq] (double stamp) { return tidyBeat (ppq > 0.0 ? stamp / ppq : stamp * 2.0); };
 
     // ---- 템포, 박자, 마커 (모든 트랙에서) ----
-    std::map<double, double> tempoAt;   // 박 -> bpm (같은 박은 뒤의 것)
+    std::map<double, double> tempoAt;   // 박 -> bpm입니다. 같은 박이면 뒤의 값을 사용합니다.
     std::vector<std::pair<double, std::string>> markers;
     std::optional<std::pair<int, int>> timeSignature;
-    std::map<double, std::pair<int, int>> meterAt;   // 곡 중간의 박자 바꾸기
-    std::map<double, KeySignature> keyAt;             // 조표 (FF 59)
+    std::map<double, std::pair<int, int>> meterAt;   // 곡 중간의 박자 변경
+    std::map<double, KeySignature> keyAt;             // 조표(FF 59)
     for (const auto& seq : smf.tracks)
     {
         for (size_t i = 0; i < seq.size(); ++i)
@@ -172,17 +176,17 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
         juce::String name;
         int program = -1;
         juce::Array<juce::var> notes;
-        std::map<int, AutomationLane> lanes;   // 컨트롤러 번호 -> 곡선
-        std::map<double, std::vector<int>> noteIndexAt;   // 박 -> 음의 번호 (가사를 붙인다)
+        std::map<int, AutomationLane> lanes;   // 컨트롤러 번호 -> 오토메이션
+        std::map<double, std::vector<int>> noteIndexAt;   // 박 -> 음표 번호입니다. 가사를 붙일 때 사용합니다.
     };
     std::vector<Part> parts;
-    juce::String conductorName;   // 음이 없는 첫 트랙의 이름 (형식 1 의 곡 제목)
+    juce::String conductorName;   // 음표가 없는 첫 트랙의 이름입니다. 형식 1에서는 곡 제목입니다.
     double lastBeat = 0.0;
     for (int t = 0; t < (int) smf.tracks.size(); ++t)
     {
         const auto& seq = smf.tracks[(size_t) t];
         juce::String trackName;
-        std::map<int, size_t> partOf;   // 채널 -> parts 의 번호
+        std::map<int, size_t> partOf;   // 채널 -> parts의 번호
         auto part = [&] (int channel) -> Part&
         {
             if (auto it = partOf.find (channel); it != partOf.end())
@@ -255,7 +259,7 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
                     lane.points.push_back ({ beat, v, CurveShape::step });
             }
         }
-        // 가사: 같은 박에서 시작하는 음 가운데 아직 가사가 없는 첫 음에
+        // 가사는 같은 박에서 시작하는 음표 가운데 아직 가사가 없는 첫 음표에 붙입니다.
         for (const auto& [beat, text] : lyrics)
         {
             bool placed = false;
@@ -309,7 +313,7 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
             den = 4;
         root->setProperty ("timeSignature", timeSignatureJson (std::clamp (timeSignature->first, 1, 32), std::min (den, 32)));
     }
-    // 박자 바꾸기: 앞 박자의 마디 줄에 맞추고, 같은 박자가 이어지면 넣지 않는다
+    // 박자 변경은 앞 박자의 마디선에 맞추고 같은 박자가 이어지면 추가하지 않습니다.
     std::vector<MeterChange> importedMeters;
     if (! meterAt.empty())
     {
@@ -341,7 +345,8 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
             root->setProperty ("meterChanges", arr);
         importedMeters = changes;
     }
-    // 조: 0 박의 것은 처음 조, 뒤의 것은 마디 줄에 맞춘 조 바꾸기 (같은 조가 이어지면 넣지 않는다)
+    // 0박의 조표는 처음 조로 사용하고 뒤의 조표는 마디선에 맞춘 조 변경으로 추가합니다.
+    // 같은 조가 이어지면 추가하지 않습니다.
     if (! keyAt.empty())
     {
         auto pow2 = [] (int d) { return d >= 1 && d <= 32 && (d & (d - 1)) == 0 ? d : 4; };
@@ -362,7 +367,7 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
                 continue;
             if (! current)
             {
-                root->setProperty ("key", juce::String (keyName (key)));   // 처음 조표가 늦게 왔다
+                root->setProperty ("key", juce::String (keyName (key)));   // 처음 조표가 0박보다 늦게 나왔습니다.
                 current = key;
                 continue;
             }
@@ -399,7 +404,7 @@ juce::var importMidi (const juce::File& file, const MidiImportOptions& options, 
     for (auto& p : parts)
     {
         if (p.notes.isEmpty())
-            continue;   // 음이 없는 트랙(지휘 트랙, 곡선만)은 넣지 않는다
+            continue;   // 음표가 없는 트랙(지휘 트랙, 오토메이션만 있는 트랙)은 추가하지 않습니다.
         const bool drums = p.channel == 10;
         auto instrument = instrumentForProgram (p.program < 0 ? 0 : p.program, drums, options.registry);
         if (instrument.empty())

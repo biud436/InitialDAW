@@ -41,9 +41,9 @@ TEST (pdf_pages_xref_and_lossless_images)
     CHECK_EQ (count (s, "/Type /Page /Parent"), (size_t) 2);
     CHECK (s.find ("/Count 2") != std::string::npos);
     CHECK (s.find ("/MediaBox [0 0 100.00 50.50]") != std::string::npos);
-    CHECK (s.find ("/Title <FEFFC545BCF4>") != std::string::npos);   // 「악보」 의 UTF-16BE
+    CHECK (s.find ("/Title <FEFFC545BCF4>") != std::string::npos);   // 「악보」의 UTF-16BE입니다.
 
-    // 상호 참조 표의 자리마다 그 번호의 객체가 시작한다
+    // 상호 참조 표의 위치마다 그 번호의 객체가 시작합니다.
     const auto sx = s.rfind ("startxref\n");
     REQUIRE (sx != std::string::npos);
     const size_t xref = (size_t) std::stoul (s.substr (sx + 10));
@@ -51,10 +51,10 @@ TEST (pdf_pages_xref_and_lossless_images)
     std::istringstream table (s.substr (xref + 5));
     size_t first = 0, objects = 0;
     table >> first >> objects;
-    CHECK_EQ (objects, (size_t) 10);   // 0, 카탈로그, 쪽 목록, 정보, 쪽마다 셋
+    CHECK_EQ (objects, (size_t) 10);   // 0, 카탈로그, 쪽 목록, 정보, 쪽마다 셋입니다.
     std::string line;
     std::getline (table, line);
-    std::getline (table, line);   // 0 번
+    std::getline (table, line);   // 0번입니다.
     for (size_t id = 1; id < objects; ++id)
     {
         std::getline (table, line);
@@ -63,7 +63,7 @@ TEST (pdf_pages_xref_and_lossless_images)
         CHECK (s.compare (at, head.size(), head) == 0);
     }
 
-    // 첫 그림을 풀면 넣은 픽셀 그대로
+    // 첫 그림을 디코딩하면 입력한 픽셀 그대로입니다.
     const auto im = s.find ("/Subtype /Image");
     REQUIRE (im != std::string::npos);
     const auto lenAt = s.find ("/Length ", im) + 8;

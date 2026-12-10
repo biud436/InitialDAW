@@ -12,7 +12,9 @@ namespace mr
 namespace
 {
 
-// 고른 음 전체가 범위 안에 머무는 이동량
+/**
+ * 선택한 음표 전체가 허용 범위 안에 머물도록 이동량을 제한합니다.
+ */
 void limitMove (const std::vector<EditNote>& notes, const NoteSelection& selection, double& deltaBeats, int& deltaPitch)
 {
     for (const size_t i : selection)
@@ -25,7 +27,11 @@ void limitMove (const std::vector<EditNote>& notes, const NoteSelection& selecti
 
 NoteEditResult unchanged (const std::vector<EditNote>& notes, const NoteSelection& selection) { return { notes, selection }; }
 
-// 고른 음 (비면 모두)
+/**
+ * 선택한 음표의 번호를 반환합니다.
+ *
+ * 선택이 비어 있으면 모든 음표의 번호를 반환합니다.
+ */
 NoteSelection chosen (const std::vector<EditNote>& notes, const NoteSelection& selection)
 {
     if (! selection.empty())
@@ -137,7 +143,7 @@ NoteEditResult addNotes (const std::vector<EditNote>& notes, const std::vector<N
     std::vector<bool> fresh (notes.size(), false);
     for (const auto& n : added)
     {
-        // 시작이 이 음보다 늦은 첫 음의 앞 (같은 시작이면 그 뒤)
+        // 시작이 이 음표보다 늦은 첫 음표의 앞에 둡니다. 시작이 같으면 그 뒤에 둡니다.
         size_t at = merged.size();
         for (size_t i = 0; i < merged.size(); ++i)
             if (merged[i].note.startBeat > n.startBeat)
@@ -206,7 +212,7 @@ NoteEditResult quantizeNotes (const std::vector<EditNote>& notes, const NoteSele
         const double index = std::round (beat / o.grid);
         double t = index * o.grid;
         if (((long long) index) % 2 != 0)
-            t += o.grid / 3.0 * std::clamp (o.swing, 0.0, 1.0);   // 둘째 칸을 늦춘다
+            t += o.grid / 3.0 * std::clamp (o.swing, 0.0, 1.0);   // 둘째 칸을 늦춥니다.
         return t;
     };
     for (const size_t i : chosen (notes, selection))
@@ -394,7 +400,9 @@ namespace mr
 namespace
 {
 
-// 같은 시작의 고른 음 묶음 (시작 차례)
+/**
+ * 시작이 같은 선택한 음표의 묶음을 시작 순서로 반환합니다.
+ */
 std::vector<std::vector<size_t>> chordsOf (const std::vector<EditNote>& notes, const NoteSelection& pick)
 {
     std::vector<size_t> order (pick.begin(), pick.end());
@@ -424,7 +432,7 @@ NoteEditResult arpeggiateNotes (const std::vector<EditNote>& notes, const NoteSe
     {
         if (chord.size() < 2)
         {
-            added.push_back (notes[chord.front()]);   // 홑음은 그대로 (자리를 옮겨 다시 넣는다)
+            added.push_back (notes[chord.front()]);   // 홑음은 그대로 두고 위치만 이동해 다시 삽입합니다.
             drop[chord.front()] = true;
             continue;
         }
@@ -449,7 +457,7 @@ NoteEditResult arpeggiateNotes (const std::vector<EditNote>& notes, const NoteSe
             EditNote e = notes[from];
             if (used[from])
             {
-                e.source = juce::var();   // 되풀이한 음은 새 음 (가사는 처음 음에만)
+                e.source = juce::var();   // 반복한 음표는 새 음표이고 가사는 처음 음표에만 둡니다.
                 e.note.lyric.clear();
             }
             used[from] = true;
@@ -462,7 +470,7 @@ NoteEditResult arpeggiateNotes (const std::vector<EditNote>& notes, const NoteSe
     for (size_t i = 0; i < notes.size(); ++i)
         if (! drop[i])
             kept.push_back (notes[i]);
-    // 새 음을 시작 차례의 자리에 넣고 고른다
+    // 새 음표를 시작 순서에 맞는 위치에 삽입하고 선택합니다.
     std::vector<bool> fresh (kept.size(), false);
     for (const auto& e : added)
     {

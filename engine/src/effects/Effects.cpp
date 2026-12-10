@@ -79,7 +79,11 @@ struct Biquad
     }
 };
 
-// 12 dB/oct 는 Q 0.7071 하나, 24 dB/oct 는 버터워스 두 단 (Q 0.5412, 1.3066)
+/**
+ * 차단 필터를 out에 추가합니다.
+ *
+ * 12 dB/oct는 Q 0.7071 필터 하나이고 24 dB/oct는 버터워스 두 단(Q 0.5412, 1.3066)입니다.
+ */
 void addCut (std::vector<Biquad>& out, const std::string& kind, double fs, double f, int slope)
 {
     if (slope >= 24)
@@ -103,7 +107,11 @@ std::string paramText (const juce::var& v, const char* key, const std::string& f
     return p.isString() ? p.toString().toStdString() : fallback;
 }
 
-// 매개변수 값, 없으면 표의 기본값
+/**
+ * 파라미터 값을 반환합니다.
+ *
+ * 값이 없으면 표의 기본값을 반환합니다.
+ */
 double value (const juce::var& v, const char* type, const char* key)
 {
     const auto* info = findEffectParameter (type, key);
@@ -111,7 +119,11 @@ double value (const juce::var& v, const char* type, const char* key)
     return param (v, key, info != nullptr ? info->defaultValue : 0.0);
 }
 
-// 효과를 만들 때 곡선이 쓰는 것: 템포 지도, 표본율, 매개변수마다의 곡선
+/**
+ * 효과를 생성할 때 오토메이션이 사용하는 정보입니다.
+ *
+ * 템포 맵, 샘플레이트, 파라미터마다의 오토메이션을 담습니다.
+ */
 struct LaneContext
 {
     std::shared_ptr<const TempoMap> tempo;
@@ -119,7 +131,11 @@ struct LaneContext
     std::map<std::string, AutomationLane> lanes;
 };
 
-// 고정값이거나 곡선인 매개변수. 곡선이면 격자 점의 값을 낸다.
+/**
+ * 고정값이거나 오토메이션인 파라미터입니다.
+ *
+ * 오토메이션이면 격자 위치의 값을 반환합니다.
+ */
 struct Param
 {
     double constant = 0.0;
@@ -151,7 +167,12 @@ SampleLane laneFor (const LaneContext& ctx, const char* key)
 
 double dbToGain (double db) { return std::pow (10.0, db / 20.0); }
 
-// eq 의 필터 목록. 역할(roles)은 바꿔 끼울 때 같은 자리의 필터 상태를 잇는 데 쓴다 (차단 단, 대역 번호).
+/**
+ * eq의 필터 목록을 생성합니다.
+ *
+ * 역할(roles)은 차단 단이나 대역 번호입니다.
+ * 효과를 교체할 때 같은 위치의 필터 상태를 이어받는 데 사용합니다.
+ */
 void buildEqFilters (const juce::var& params, double fs, std::vector<Biquad>& filters, std::vector<int>& roles)
 {
     filters.clear();
@@ -225,7 +246,7 @@ private:
 
 // ---------------------------------------------------------------------------
 // 컴프레서 (피드포워드, 스테레오 연동 피크 검출, 소프트 니, dB 영역 평활)
-// 사이드체인 키는 setSidechainAlignment 로 이 자리의 소리와 같은 곡 시각에 맞춘다 (키나 소리를 늦춘다).
+// 사이드체인 키는 setSidechainAlignment로 이 위치의 소리와 같은 곡 시각에 맞춥니다. 키나 소리를 늦춰 맞춥니다.
 // ---------------------------------------------------------------------------
 class CompressorEffect final : public Effect
 {
@@ -293,7 +314,7 @@ public:
     {
         float* l = buffer.getWritePointer (0);
         float* r = buffer.getWritePointer (1);
-        // 사이드체인이면 키 신호를 보고, 키를 받지 못한 블록은 무음으로 본다
+        // 사이드체인이면 키 신호를 검출하고 키를 받지 못한 블록은 무음으로 간주합니다.
         const bool keyed = ! sidechain_.empty();
         const float* kl = keyed ? keyL_ : l;
         const float* kr = keyed ? keyR_ : r;
@@ -333,7 +354,9 @@ public:
     }
 
 private:
-    // 검출 값 하나로 게인 감소를 갱신하고 이 샘플의 게인을 낸다
+    /**
+     * 검출 값 하나로 게인 감소를 갱신하고 이 샘플의 게인을 반환합니다.
+     */
     double gainFor (double peak)
     {
         const double level = 20.0 * std::log10 (peak + 1.0e-12);
@@ -357,12 +380,16 @@ private:
     const float* keyR_ = nullptr;
     double attack_ = 0.0, release_ = 0.0, gr_ = 0.0;
     int keyDelay_ = 0, audioDelay_ = 0;
-    std::vector<float> keyLine_, audioLine_;   // 좌우를 번갈아 담은 고리
+
+    /**
+     * 좌우 샘플을 번갈아 담은 링 버퍼
+     */
+    std::vector<float> keyLine_, audioLine_;
     int keyPos_ = 0, audioPos_ = 0;
 };
 
 // ---------------------------------------------------------------------------
-// 디스토션: tanh 웨이브셰이퍼 뒤에 2극 저역 통과(톤). 저음 금관이나 신스를 거칠게 만들 때 (예고편의 브람)
+// 디스토션: tanh 웨이브셰이퍼 뒤에 2극 저역 통과 필터(톤)를 둡니다. 예고편의 브람처럼 저음 금관이나 신스를 거칠게 만들 때 사용합니다.
 // ---------------------------------------------------------------------------
 class DistortionEffect final : public Effect
 {
@@ -403,7 +430,7 @@ public:
             }
             return;
         }
-        // 드라이브는 격자 점의 선형 게인 사이를, 비율은 그 값 사이를 직선으로 잇는다
+        // 드라이브는 격자 위치의 선형 게인 사이를 직선으로 보간하고 비율은 그 값 사이를 직선으로 보간합니다.
         forEachGridStep (position_, n, [&] (int offset, int count, int64_t grid)
         {
             const double d0 = dbToGain (driveDb_.atGrid (grid)), d1 = dbToGain (driveDb_.atGrid (grid + kAutomationGrid));
@@ -426,7 +453,7 @@ private:
     {
         const double dry = in;
         double wet = std::tanh (drive * dry);
-        st[0] = (1.0 - a_) * wet + a_ * st[0];   // 1극 둘을 이어 12 dB/oct
+        st[0] = (1.0 - a_) * wet + a_ * st[0];   // 1극 필터 둘을 이어 12 dB/oct를 만듭니다.
         st[1] = (1.0 - a_) * st[0] + a_ * st[1];
         wet = st[1];
         return (float) ((dry * (1.0 - mix) + wet * mix) * output_);
@@ -440,9 +467,9 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 딜레이: 스테레오 또는 핑퐁. 되먹임 경로에 저역 차단과 고역 차단(1극)이 있어 반복할수록 얇고 어두워진다.
-// 핑퐁은 입력의 합을 왼쪽에 넣고, 왼쪽의 메아리가 오른쪽으로, 오른쪽이 다시 왼쪽으로 간다.
-// timeBeats 이면 메아리는 언제나 그 박 수 앞의 소리다 (템포 램프에서는 길이가 격자마다 바뀌고 4점 보간으로 읽는다).
+// 딜레이: 스테레오나 핑퐁입니다. 피드백 경로에 저역 차단과 고역 차단(1극) 필터가 있어 반복할수록 얇고 어두워집니다.
+// 핑퐁은 입력의 합을 왼쪽에 입력하고 왼쪽의 반복음이 오른쪽으로, 오른쪽의 반복음이 다시 왼쪽으로 갑니다.
+// timeBeats를 사용하면 반복음은 언제나 그 박 수 앞의 소리입니다. 템포 램프에서는 길이가 격자마다 바뀌고 4점 보간으로 읽습니다.
 // ---------------------------------------------------------------------------
 class DelayEffect final : public Effect
 {
@@ -458,7 +485,9 @@ public:
     void setPosition (BlockPosition s) override { position_ = s; }
     bool followsPosition() const override { return timeBeats_ > 0.0 || feedback_.automated() || mix_.automated(); }
 
-    // 박에 맞춘 지연이 가장 느린 템포에서 필요한 길이 (초)
+    /**
+     * 박에 맞춘 딜레이가 가장 느린 템포에서 필요한 길이(초)를 반환합니다.
+     */
     static double longestSeconds (double timeBeats, const TempoMap& tempo) { return timeBeats * 60.0 / tempo.slowestBpm(); }
 
     void prepare (double fs, int) override
@@ -477,7 +506,11 @@ public:
             hpX_[ch] = hpY_[ch] = lpY_[ch] = 0.0;
     }
 
-    // 줄의 길이가 달라도 가장 최근의 샘플부터 옮긴다 (짧아지면 오래된 쪽을 버린다)
+    /**
+     * 딜레이 라인의 길이가 달라도 가장 최근의 샘플부터 복사합니다.
+     *
+     * 짧아지면 오래된 쪽을 버립니다.
+     */
     void continueFrom (Effect& previous) override
     {
         auto* p = dynamic_cast<DelayEffect*> (&previous);
@@ -534,13 +567,15 @@ public:
     }
 
 private:
-    // 메아리 하나를 내고 지연선에 새 샘플을 쓴다
+    /**
+     * 반복음 하나를 출력하고 딜레이 라인에 새 샘플을 기록합니다.
+     */
     void step (float* const* io, int i, const double (&echo)[2], double feedback, double mix)
     {
         double fb[2];
         for (int ch = 0; ch < 2; ++ch)
         {
-            // 되먹임 경로의 색: 1극 고역 통과(저역 차단) 뒤 1극 저역 통과(고역 차단)
+            // 피드백 경로의 음색: 1극 고역 통과(저역 차단) 뒤에 1극 저역 통과(고역 차단)를 둡니다.
             const double hp = hpA (ch, echo[ch]);
             lpY_[ch] = (1.0 - highA_) * hp + highA_ * lpY_[ch];
             fb[ch] = lpY_[ch] * feedback;
@@ -561,14 +596,20 @@ private:
         pos_ = (pos_ + 1) % length_;
     }
 
-    // 곡의 샘플에서 timeBeats 앞의 박까지의 시간 (샘플)
+    /**
+     * 곡의 샘플 위치에서 timeBeats 앞의 박까지의 시간(샘플)을 반환합니다.
+     */
     double delaySamplesAt (int64_t sample) const
     {
         const double t = (double) sample / fs_;
         return (t - tempo_->secondsAt (tempo_->beatAt (t) - timeBeats_)) * fs_;
     }
 
-    // length 샘플 앞의 값 (4점 3차 에르미트 보간). length 는 3 이상이라 아직 쓰지 않은 칸을 읽지 않는다.
+    /**
+     * length 샘플 앞의 값을 4점 3차 에르미트 보간으로 읽습니다.
+     *
+     * length는 3 이상이므로 아직 기록하지 않은 칸을 읽지 않습니다.
+     */
     double readFractional (const std::vector<float>& line, double length) const
     {
         const double at = (double) pos_ - length + (double) length_;
@@ -604,8 +645,8 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 룩어헤드 브릭월 리미터. 필요 게인 g_req 의 [-L, +L] 최솟값을 다시 [-L, +L] 로 평균 내므로 각 샘플의
-// 게인은 그 샘플의 g_req 보다 크지 않다 (넘침이 없다). 회복은 releaseMs 로 천천히. 지연 = 2L.
+// 룩어헤드 브릭월 리미터입니다. 필요 게인 g_req의 [-L, +L] 최솟값을 다시 [-L, +L]로 평균하므로 각 샘플의 게인은
+// 그 샘플의 g_req보다 크지 않고 넘침이 없습니다. 회복은 releaseMs로 천천히 합니다. 레이턴시는 2L입니다.
 // ---------------------------------------------------------------------------
 class LimiterEffect final : public Effect
 {
@@ -616,7 +657,12 @@ public:
     {
     }
     std::string type() const override { return "limiter"; }
-    // truePeak: 샘플 사이의 봉우리(4배 보간)까지 보고 깎는다. 검출이 보간 탭의 절반(6샘플)만큼 늦어 지연도 그만큼 늘어난다.
+
+    /**
+     * truePeak이면 샘플 사이의 피크(4배 보간)까지 확인하고 깎습니다.
+     *
+     * 검출이 보간 탭의 절반(6샘플)만큼 늦으므로 레이턴시도 그만큼 늘어납니다.
+     */
     int latencySamples() const override { return 2 * look_ + interpDelay(); }
     int interpDelay() const { return truePeak_ ? 6 : 0; }
 
@@ -625,7 +671,7 @@ public:
         look_ = std::max (1, (int) std::lround (lookaheadMs_ * 0.001 * fs));
         release_ = 1.0 - std::exp (-1.0 / (releaseMs_ * 0.001 * fs));
         const int d = 2 * look_ + interpDelay();
-        delay_.assign (2, std::vector<float> ((size_t) d, 0.0f));   // 지연 = 2L (+ 보간 지연): 게인을 계산한 샘플과 맞물린다
+        delay_.assign (2, std::vector<float> ((size_t) d, 0.0f));   // 레이턴시는 2L(+ 보간 레이턴시)이고 게인을 계산한 샘플과 맞물립니다.
         for (auto& h : history_)
             h.fill (0.0f);
         historyPos_ = 0;
@@ -651,7 +697,7 @@ public:
             double peak = std::max (std::abs ((double) l[i]), std::abs ((double) r[i]));
             if (truePeak_)
             {
-                // 최근 12샘플로 6샘플 앞의 샘플과 그 다음 샘플 사이 세 점을 보간한다
+                // 최근 12샘플로 6샘플 앞의 샘플과 그 다음 샘플 사이의 세 위치를 보간합니다.
                 history_[0][(size_t) historyPos_] = l[i];
                 history_[1][(size_t) historyPos_] = r[i];
                 historyPos_ = (historyPos_ + 1) % 12;
@@ -671,7 +717,7 @@ public:
                 }
             }
             const double req = peak > ceiling_ ? ceiling_ / peak : 1.0;
-            // [t-2L, t] 의 최솟값 = 가운데 t-L 의 g_min (값이 오름차순인 대기열, 고정 크기 고리)
+            // [t-2L, t]의 최솟값은 가운데 t-L의 g_min입니다. 값이 오름차순인 대기열을 고정 크기 링 버퍼로 유지합니다.
             const int cap = (int) minT_.size();
             while (minCount_ > 0 && minV_[(size_t) ((minHead_ + minCount_ - 1) % cap)] >= req)
                 --minCount_;
@@ -684,7 +730,7 @@ public:
                 --minCount_;
             }
             const double gMin = minV_[(size_t) minHead_];
-            // g_min 을 2L+1 로 평균 = t-2L 의 평활 게인
+            // g_min을 2L+1로 평균한 값이 t-2L의 평활 게인입니다.
             boxSum_ += gMin - boxRing_[(size_t) boxPos_];
             boxRing_[(size_t) boxPos_] = gMin;
             boxPos_ = (boxPos_ + 1) % (int) boxRing_.size();
@@ -697,7 +743,7 @@ public:
             const double smooth = std::min (1.0, boxSum_ / (double) boxRing_.size());
             out_ = smooth < out_ ? smooth : std::min (smooth, out_ + (smooth - out_) * release_);
 
-            // t-2L 의 입력을 꺼내고 지금 입력을 넣는다
+            // t-2L의 입력을 꺼내고 지금 입력을 저장합니다.
             const size_t readPos = (size_t) delayPos_;
             const float dl = delay_[0][readPos], dr = delay_[1][readPos];
             delay_[0][readPos] = l[i];
@@ -708,7 +754,11 @@ public:
         }
     }
 
-    // 미리 보기 길이와 truePeak 가 같을 때만 잇는다 (지연이 같다)
+    /**
+     * 미리 보기 길이와 truePeak이 같을 때만 상태를 이어받습니다.
+     *
+     * 이때 레이턴시가 같습니다.
+     */
     void continueFrom (Effect& previous) override
     {
         auto* p = dynamic_cast<LimiterEffect*> (&previous);
@@ -748,7 +798,11 @@ private:
     int delayPos_ = 0, boxPos_ = 0;
 };
 
-// 링크위츠-라일리 4차 (버터워스 2차 두 단) 나누기: 낮은 쪽과 높은 쪽을 더하면 크기가 평평한 올패스다
+/**
+ * 버터워스 2차 두 단으로 구성한 링크위츠-라일리 4차 크로스오버입니다.
+ *
+ * 낮은 쪽과 높은 쪽을 더하면 크기가 평평한 올패스입니다.
+ */
 struct Crossover
 {
     Biquad low[2], high[2];
@@ -766,10 +820,17 @@ struct Crossover
     }
 };
 
-// 스테레오 배치: 폭(width)으로 옆 성분을 줄이고, 가운데 성분을 등전력 팬으로 무대 위치(pan)에 놓는다.
-// 밸런스와 달리 한쪽 채널을 끄지 않고 소리의 상 자체를 옮긴다 (스테레오로 녹음한 섹션을 무대에 앉힐 때).
-// 먼저 채널의 위상 뒤집기와 좌우 바꾸기, 끝에 monoBelowHz 아래를 모노로 (링크위츠-라일리 8차로 나누고 낮은 쪽만 가운데로 모은다.
-// 8차는 나눔 주파수의 1.3 옥타브 아래에서 높은 쪽이 -63 dB 라 좌우 차이가 거기서 -60 dB 아래, 두 쪽을 더하면 크기가 평평한 올패스다).
+/**
+ * 스테레오 배치 효과입니다.
+ *
+ * 폭(width)으로 옆 성분을 줄이고 가운데 성분을 등전력 팬으로 무대 위치(pan)에 놓습니다.
+ * 밸런스와 달리 한쪽 채널을 끄지 않고 소리의 상 자체를 이동합니다.
+ * 스테레오로 녹음한 악기군을 무대에 배치할 때 사용합니다.
+ * 먼저 채널의 위상 반전과 좌우 교체를 처리하고 끝에 monoBelowHz 아래를 모노로 변환합니다.
+ * 모노 처리는 링크위츠-라일리 8차로 나누고 낮은 쪽만 가운데로 모읍니다.
+ * 8차는 나눔 주파수의 1.3옥타브 아래에서 높은 쪽이 -63 dB이므로 좌우 차이가 거기서 -60 dB 아래입니다.
+ * 두 쪽을 더하면 크기가 평평한 올패스입니다.
+ */
 class StereoEffect final : public Effect
 {
 public:
@@ -789,7 +850,7 @@ public:
         gainR_ = std::sin (theta) * std::sqrt (2.0);
         if (monoBelow_ > 0.0)
         {
-            // 버터워스 4차 (Q 0.5412, 1.3066) 를 두 번: 링크위츠-라일리 8차
+            // 버터워스 4차(Q 0.5412, 1.3066)를 두 번 적용해 링크위츠-라일리 8차를 만듭니다.
             const double f = std::min (monoBelow_, fs * 0.45), q[4] = { 0.5411961, 1.3065630, 0.5411961, 1.3065630 };
             for (int k = 0; k < 4; ++k)
             {
@@ -861,11 +922,19 @@ private:
 };
 
 #if MUSIC_RENDER_HAS_STRETCH
-// 피치 시프터: Signalsmith Stretch 의 실시간 처리 (늘이지 않고 음높이만 옮긴다). 늘 64 샘플 조각으로 넘겨 블록 크기와 상관없이
-// 같은 소리를 낸다 (Stretch 의 무음 판정이 넘긴 조각마다라서). 지연 = Stretch 의 입력과 출력 지연 + 조각. 마른 소리도 같은 만큼 늦춰 섞는다.
-// Stretch 는 입력의 곡 위치가 처음 0 에 닿을 때 시작한다: 실시간의 버스는 트랙 정렬만큼 곡 앞의 무음을 먼저 받는데, 그것을 넘기면
-// 분석 프레임의 격자가 오프라인과 어긋난다. 시작한 뒤 지연만큼은 젖은 소리를 내지 않는다 (분석 창이 앞을 내다봐 음 머리가 번져 나오는
-// 곡 앞의 자리이고, 오프라인은 이 샘플을 버린다. 실시간에서 뒤의 효과가 이 소리를 받으면 상태가 오프라인과 달라진다).
+/**
+ * 피치 시프터입니다.
+ *
+ * Signalsmith Stretch의 실시간 처리로 길이를 유지하며 음높이만 변경합니다.
+ * 늘 64 샘플 조각으로 넘겨 블록 크기와 상관없이 같은 소리를 냅니다. Stretch의 무음 판정이 넘긴 조각마다 이루어지기 때문입니다.
+ * 레이턴시는 Stretch의 입력과 출력 레이턴시에 조각 길이를 더한 값입니다.
+ * 원음(dry)도 같은 만큼 늦춰 섞습니다.
+ * Stretch는 입력의 곡 위치가 처음 0에 닿을 때 시작합니다.
+ * 실시간의 버스는 트랙 정렬만큼 곡 앞의 무음을 먼저 입력받는데 그 무음을 넘기면 분석 프레임의 격자가 오프라인과 어긋납니다.
+ * 시작한 뒤 레이턴시만큼은 처리음(wet)을 내지 않습니다.
+ * 그 범위는 분석 창이 앞을 내다봐 음 머리가 번져 나오는 곡 앞의 위치이고 오프라인은 이 샘플을 버립니다.
+ * 실시간에서 뒤의 효과가 이 소리를 입력받으면 상태가 오프라인과 달라집니다.
+ */
 class PitchEffect final : public Effect
 {
 public:
@@ -880,8 +949,8 @@ public:
     bool followsPosition() const override { return true; }
     void prepare (double fs, int) override
     {
-        // 블록 0.2초, 간격 15 ms: 기본값 (0.12초, 30 ms) 은 순음을 2~10 센트 어긋나게 옮겼다. 이 값은 ±24 반음에서 2 센트 안.
-        // 계산을 간격마다 나눠 실시간에서 튀지 않게 한다 (지연이 한 간격 는다)
+        // 블록 0.2초, 간격 15 ms를 사용합니다. 기본값(0.12초, 30 ms)은 순음을 2~10센트 어긋나게 이동했고 이 값은 ±24반음에서 2센트 안입니다.
+        // 계산을 간격마다 나눠 실시간에서 튀지 않게 합니다. 그만큼 레이턴시가 한 간격 늘어납니다.
         stretch_.configure (2, (int) std::lround (fs * 0.2), (int) std::lround (fs * 0.015), true);
         stretch_.setTransposeSemitones ((float) semitones_);
         if (formant_)
@@ -980,7 +1049,7 @@ public:
             buffer.applyGain (0, n, gain_);
             return;
         }
-        // 격자 점의 선형 게인 사이를 직선으로 잇는다
+        // 격자 위치의 선형 게인 사이를 직선으로 보간합니다.
         forEachGridStep (position_, n, [&] (int offset, int count, int64_t grid)
         {
             const double g0 = dbToGain (gainDb_.atGrid (grid)), g1 = dbToGain (gainDb_.atGrid (grid + kAutomationGrid));
@@ -1002,7 +1071,12 @@ private:
 // ---------------------------------------------------------------------------
 // 리버브
 // ---------------------------------------------------------------------------
-// 리버브의 원음과 잔향 크기. dryDb 와 wetDb 는 있으면(고정값이나 곡선) mix 대신 쓴다. 곡선이면 격자 점의 선형 게인 사이를 잇는다.
+/**
+ * 리버브의 원음과 잔향 크기입니다.
+ *
+ * dryDb와 wetDb가 고정값이나 오토메이션으로 있으면 mix 대신 사용합니다.
+ * 오토메이션이면 격자 위치의 선형 게인 사이를 보간합니다.
+ */
 class ReverbLevels
 {
 public:
@@ -1018,7 +1092,9 @@ public:
     double dryAt (int64_t grid) const { return dryInDb_ ? dbToGain (dryDb_.atGrid (grid)) : 1.0 - mix_.atGrid (grid); }
     double wetAt (int64_t grid) const { return wetInDb_ ? dbToGain (wetDb_.atGrid (grid)) : mix_.atGrid (grid); }
 
-    // 블록의 샘플마다 fn (i, 원음 게인, 잔향 게인)
+    /**
+     * 블록의 샘플마다 fn(i, 원음 게인, 잔향 게인)을 호출합니다.
+     */
     template <typename Fn>
     void forEach (BlockPosition position, int n, Fn&& fn) const
     {
@@ -1067,7 +1143,9 @@ public:
         wetR_.assign ((size_t) maxBlock, 0.0f);
     }
 
-    // 입력의 주파수 영역 기록을 옮겨 새 IR 로 지난 소리의 꼬리를 이어 만든다
+    /**
+     * 입력의 주파수 영역 기록을 복사해 새 IR로 지난 소리의 꼬리를 이어 생성합니다.
+     */
     void continueFrom (Effect& previous) override
     {
         auto* p = dynamic_cast<ConvolutionReverb*> (&previous);
@@ -1101,7 +1179,7 @@ public:
                 wetL_[(size_t) i] = f.process (0, wetL_[(size_t) i]);
                 wetR_[(size_t) i] = f.process (1, wetR_[(size_t) i]);
             }
-        // 컨볼루션에 지연이 없어 마른 소리를 그대로 섞는다. 곡선은 나가는 소리의 곡 위치(position_)에서 읽는다.
+        // 컨볼루션에 레이턴시가 없으므로 원음을 그대로 섞습니다. 오토메이션은 나가는 소리의 곡 위치(position_)에서 읽습니다.
         auto mixOne = [&] (int i, double dry, double wet)
         {
             l[i] = (float) (l[i] * dry + wetL_[(size_t) i] * wet);
@@ -1138,7 +1216,7 @@ public:
         params_.dryLevel = (float) (p.hasProperty ("dryDb") ? std::pow (10.0, param (p, "dryDb", 0.0) / 20.0) : 1.0 - mix);
         if (levels_.automated())
         {
-            // 곡선이면 잔향만 단위 크기(잔향 배율 3 을 1 로)로 내고 원음과 잔향의 크기는 따로 곱한다
+            // 오토메이션이면 잔향만 단위 크기(잔향 배율 3을 1로)로 출력하고 원음과 잔향의 크기는 따로 곱합니다.
             params_.wetLevel = 1.0f / 3.0f;
             params_.dryLevel = 0.0f;
         }
@@ -1150,7 +1228,7 @@ public:
     {
         if (levels_.automated())
         {
-            reverb_->setParameters (params_);   // 곡선이면 처음부터 목표 크기 (번지지 않는다)
+            reverb_->setParameters (params_);   // 오토메이션이면 처음부터 목표 크기를 사용하므로 번지지 않습니다.
             dryL_.assign ((size_t) maxBlock, 0.0f);
             dryR_.assign ((size_t) maxBlock, 0.0f);
         }
@@ -1175,14 +1253,17 @@ public:
         std::copy (l, l + n, dryL_.begin());
         std::copy (r, r + n, dryR_.begin());
         reverb_->processStereo (l, r, n);
-        // 원음 배율 2 와 잔향 배율 3 을 고정값일 때와 같게 곱한다
+        // 원음 배율 2와 잔향 배율 3을 고정값일 때와 같게 곱합니다.
         levels_.forEach (position_, n, [&] (int i, double dry, double wet)
         {
             l[i] = (float) (l[i] * 3.0 * wet + dryL_[(size_t) i] * 2.0 * dry);
             r[i] = (float) (r[i] * 3.0 * wet + dryR_[(size_t) i] * 2.0 * dry);
         });
     }
-    // 앞 효과의 잔향 상태를 통째로 넘겨받고 새 매개변수를 준다
+
+    /**
+     * 앞 효과의 잔향 상태를 통째로 넘겨받고 새 파라미터를 적용합니다.
+     */
     void continueFrom (Effect& previous) override
     {
         if (auto* p = dynamic_cast<AlgorithmicReverb*> (&previous))
@@ -1201,9 +1282,9 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 필터: TPT 상태 변수 필터 (지연 없음). 12 dB/oct 는 한 단, 24 dB/oct 는 두 단이다.
-// resonance 0..1 은 Q 0.7071..10 (지수): 0 이면 저역과 고역 통과가 버터워스(차단 주파수에서 -3 dB), 1 이면 12 dB 저역 통과의 봉우리가 +20 dB.
-// 곡선이면 격자 점마다 계수 g = tan(pi fc / fs) 와 k = 1/Q 를 구하고 그 사이 샘플은 g 와 k 를 직선으로 잇는다.
+// 필터: TPT 상태 변수 필터이고 레이턴시가 없습니다. 12 dB/oct는 한 단, 24 dB/oct는 두 단입니다.
+// resonance 0..1은 Q 0.7071..10(지수)입니다. 0이면 저역과 고역 통과가 버터워스(차단 주파수에서 -3 dB)이고 1이면 12 dB 저역 통과의 피크가 +20 dB입니다.
+// 오토메이션이면 격자 위치마다 계수 g = tan(pi fc / fs)와 k = 1/Q를 구하고 그 사이 샘플은 g와 k를 직선으로 보간합니다.
 // ---------------------------------------------------------------------------
 enum class FilterMode { lowpass, highpass, bandpass, notch };
 
@@ -1224,7 +1305,11 @@ struct FilterCoefficients
     double g = 0.0, k1 = 1.0, k2 = 1.0, mix = 1.0;
 };
 
-// 단마다의 k: 24 dB 의 저역과 고역 통과는 버터워스 4차(Q 0.5412, 1.3066)에서 시작해 둘째 단의 Q 를 공진만큼 키운다
+/**
+ * 필터 계수와 단마다의 k를 계산합니다.
+ *
+ * 24 dB의 저역과 고역 통과는 버터워스 4차(Q 0.5412, 1.3066)에서 시작해 둘째 단의 Q를 공진만큼 키웁니다.
+ */
 FilterCoefficients filterCoefficients (FilterMode mode, int slope, double cutoffHz, double resonance, double mix, double fs)
 {
     FilterCoefficients c;
@@ -1242,7 +1327,11 @@ FilterCoefficients filterCoefficients (FilterMode mode, int slope, double cutoff
     return c;
 }
 
-// 아날로그 원형의 응답 (s = j w, w 는 차단 주파수로 나눈 쌍선형 변환 주파수)
+/**
+ * 아날로그 원형의 응답을 반환합니다.
+ *
+ * s = j w이고 w는 차단 주파수로 나눈 쌍선형 변환 주파수입니다.
+ */
 std::complex<double> svfResponse (FilterMode mode, double w, double k)
 {
     const std::complex<double> s (0.0, w);
@@ -1334,7 +1423,7 @@ private:
         switch (mode_)
         {
             case FilterMode::highpass: return x - k * v1 - v2;
-            case FilterMode::bandpass: return k * v1;   // 가운데 주파수에서 0 dB
+            case FilterMode::bandpass: return k * v1;   // 가운데 주파수에서 0 dB입니다.
             case FilterMode::notch: return x - k * v1;
             case FilterMode::lowpass:
             default: return v2;
@@ -1359,13 +1448,17 @@ private:
     BlockPosition position_;
     double fs_ = 48000.0;
     FilterCoefficients fixed_;
-    std::array<std::array<std::array<double, 2>, 2>, 2> state_ {};   // [단][채널][적분기]
+
+    /**
+     * 상태 [단][채널][적분기]
+     */
+    std::array<std::array<std::array<double, 2>, 2>, 2> state_ {};
 };
 
 // ---------------------------------------------------------------------------
-// 박에 맞춘 덕킹: 키 트랙 없이 rateBeats 마다 크기를 depthDb 까지 내렸다 올린다. 크기는 곡 위치만의 함수라
-// 위치를 옮겨도, 실시간에서도 같다. 한 주기: attackMs 동안 0 dB 에서 depthDb 로(dB 직선), holdMs 동안 머물고,
-// releaseBeats 동안 (1 - r)^curve 의 몫으로 돌아온다. 앞 주기가 아직 돌아오는 중이면 더 깊은 쪽을 쓴다.
+// 박에 맞춘 덕킹: 키 트랙 없이 rateBeats마다 크기를 depthDb까지 내렸다 올립니다. 크기는 곡 위치만의 함수이므로
+// 위치를 이동해도, 실시간에서도 같습니다. 한 주기는 attackMs 동안 0 dB에서 depthDb로(dB 직선) 내려가고 holdMs 동안 머물고
+// releaseBeats 동안 (1 - r)^curve의 비율로 돌아옵니다. 앞 주기가 아직 돌아오는 중이면 더 깊은 쪽을 사용합니다.
 // ---------------------------------------------------------------------------
 class DuckShape
 {
@@ -1379,7 +1472,9 @@ public:
             c.k = std::numeric_limits<int64_t>::min();
     }
 
-    // 곡의 샘플에서 내리는 깊이의 몫 (0..1)
+    /**
+     * 곡의 샘플 위치에서 줄이는 깊이의 비율(0..1)을 반환합니다.
+     */
     double at (int64_t sample) const
     {
         const double t = (double) sample / sampleRate_;
@@ -1390,7 +1485,7 @@ public:
         {
             const auto& p = period (k - j);
             if (t >= p.end)
-                break;   // 더 앞의 주기는 더 일찍 끝났다
+                break;   // 더 앞의 주기는 더 일찍 끝났습니다.
             double v = 0.0;
             if (t < p.start)
                 v = 0.0;
@@ -1429,7 +1524,11 @@ private:
         return p;
     }
 
-    // 한 샘플에서 보는 주기 수의 한도. 캐시도 같은 크기라 겹친 주기끼리 서로 밀어내지 않는다.
+    /**
+     * 한 샘플에서 확인하는 주기 수의 한도
+     *
+     * 캐시도 같은 크기이므로 겹친 주기끼리 서로 밀어내지 않습니다.
+     */
     static constexpr int64_t kPeriods = 64;
     std::shared_ptr<const TempoMap> tempo_;
     double sampleRate_, rate_, offset_, attack_, hold_, release_, curve_;
@@ -1477,8 +1576,8 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 곡 위치만의 함수인 LFO: 곡의 샘플까지 지난 주기 수. rateBeats 가 있으면 템포 지도의 박으로, 없으면 rateHz 로 센다.
-// 위치를 옮겨도, 실시간에서도 같은 자리는 같은 위상이다. 블록 안에서는 32 샘플 격자 점 사이를 직선으로 잇는다.
+// 곡 위치만의 함수인 LFO: 곡의 샘플까지 지난 주기 수입니다. rateBeats가 있으면 템포 맵의 박으로, 없으면 rateHz로 셉니다.
+// 위치를 이동해도, 실시간에서도 같은 위치는 같은 위상입니다. 블록 안에서는 32 샘플 격자 위치 사이를 직선으로 보간합니다.
 // ---------------------------------------------------------------------------
 class PositionLfo
 {
@@ -1503,7 +1602,11 @@ private:
 
 inline double fractionOf (double cycles) { return cycles - std::floor (cycles); }
 
-// 지연선에서 delay 샘플 앞의 값 (4점 3차 에르미트). delay 는 3 이상이라 아직 쓰지 않은 칸(pos)을 읽지 않는다.
+/**
+ * 딜레이 라인에서 delay 샘플 앞의 값을 4점 3차 에르미트 보간으로 읽습니다.
+ *
+ * delay는 3 이상이므로 아직 기록하지 않은 칸(pos)을 읽지 않습니다.
+ */
 double readDelayLine (const std::vector<float>& line, int pos, double delay)
 {
     const int length = (int) line.size();
@@ -1519,8 +1622,8 @@ double readDelayLine (const std::vector<float>& line, int pos, double delay)
 }
 
 // ---------------------------------------------------------------------------
-// 코러스와 플랜저: LFO 가 지연 시간을 delayMs 에서 delayMs + depthMs 사이로 흔든다 (0.5 - 0.5 cos).
-// 오른쪽 채널의 LFO 는 phaseDeg 만큼 앞선다. 되먹임은 지연음을 지연선으로 돌린다.
+// 코러스와 플랜저: LFO가 딜레이 시간을 delayMs에서 delayMs + depthMs 사이로 흔듭니다(0.5 - 0.5 cos).
+// 오른쪽 채널의 LFO는 phaseDeg만큼 앞섭니다. 피드백은 늦춘 소리를 딜레이 라인으로 돌려보냅니다.
 // ---------------------------------------------------------------------------
 class ModDelayEffect final : public Effect
 {
@@ -1604,8 +1707,8 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 페이저: 1차 전역 통과 stages 단의 꺾임 주파수를 LFO 가 lowHz 와 highHz 사이에서 (로그로) 흔든다.
-// 원음과 섞으면 위상이 반 바퀴 어긋난 주파수가 지워진다 (2단이면 꺾임 주파수에서). 되먹임은 마지막 단의 출력을 입력에 더한다.
+// 페이저: 1차 올패스 stages 단의 꺾임 주파수를 LFO가 lowHz와 highHz 사이에서 로그로 흔듭니다.
+// 원음과 섞으면 위상이 반 바퀴 어긋난 주파수가 상쇄되고 2단이면 꺾임 주파수에서 상쇄됩니다. 피드백은 마지막 단의 출력을 입력에 더합니다.
 // ---------------------------------------------------------------------------
 class PhaserEffect final : public Effect
 {
@@ -1677,7 +1780,11 @@ public:
     }
 
 private:
-    // 1차 전역 통과 (a + z^-1) / (1 + a z^-1) 의 계수: 꺾임 주파수에서 위상이 -90 도 (쌍선형, 미리 휜 주파수)
+    /**
+     * 1차 올패스 (a + z^-1) / (1 + a z^-1)의 계수를 반환합니다.
+     *
+     * 꺾임 주파수에서 위상이 -90도입니다(쌍선형 변환, 미리 휜 주파수).
+     */
     double coefficient (double cycles) const
     {
         const double sweep = 0.5 - 0.5 * std::cos (2.0 * pi * fractionOf (cycles));
@@ -1698,7 +1805,9 @@ private:
     std::array<double, 2> last_ {};
 };
 
-// 트레몰로의 모양 (화면 순서)
+/**
+ * 트레몰로의 모양 목록(화면 순서)을 반환합니다.
+ */
 const std::vector<std::string>& tremoloShapeNames()
 {
     static const std::vector<std::string> shapes { "sine", "triangle", "square" };
@@ -1706,8 +1815,8 @@ const std::vector<std::string>& tremoloShapeNames()
 }
 
 // ---------------------------------------------------------------------------
-// 트레몰로와 오토팬: 크기를 1 - depth * w(위상) 로 흔든다 (w 는 0..1, 위상 0 에서 0). 오른쪽은 phaseDeg 만큼 앞서서
-// 180 이면 좌우가 번갈아 (사인과 삼각에서 두 채널 게인의 합이 늘 2 - depth) 오토팬이 된다. 상태가 없어 곡 위치만의 함수다.
+// 트레몰로와 오토팬: 크기를 1 - depth * w(위상)로 흔듭니다. w는 0..1이고 위상 0에서 0입니다. 오른쪽은 phaseDeg만큼 앞서므로
+// 180이면 좌우가 번갈아 오토팬이 됩니다. 사인과 삼각에서는 두 채널 게인의 합이 늘 2 - depth입니다. 상태가 없어 곡 위치만의 함수입니다.
 // ---------------------------------------------------------------------------
 class TremoloEffect final : public Effect
 {
@@ -1754,7 +1863,7 @@ private:
             case 1: return phase < 0.5 ? 2.0 * phase : 2.0 - 2.0 * phase;
             case 2:
             {
-                // 모서리를 둥글린 사각 (튀는 소리가 나지 않게)
+                // 튀는 소리가 나지 않도록 모서리를 둥글린 사각파를 사용합니다.
                 constexpr double k = 8.0;
                 return 0.5 - 0.5 * std::tanh (k * std::cos (2.0 * pi * phase)) / std::tanh (k);
             }
@@ -1770,8 +1879,8 @@ private:
 };
 
 // ---------------------------------------------------------------------------
-// 노이즈 게이트: 두 채널의 봉우리(10 ms 로 내려오는 엔벨로프)가 thresholdDb 를 넘으면 열고, 3 dB 아래로 내려가
-// holdMs 가 지나면 닫는다. 닫히면 rangeDb 까지 내린다. 여는 데 attackMs, 닫는 데 releaseMs (1극).
+// 노이즈 게이트: 두 채널의 피크(10 ms로 내려오는 엔벨로프)가 thresholdDb를 넘으면 열고 3 dB 아래로 내려간 뒤
+// holdMs가 지나면 닫습니다. 닫히면 rangeDb까지 줄입니다. 여는 데 attackMs, 닫는 데 releaseMs(1극)가 걸립니다.
 // ---------------------------------------------------------------------------
 class GateEffect final : public Effect
 {
@@ -1843,7 +1952,11 @@ private:
     bool isOpen_ = false;
 };
 
-// 한 대역의 압축: 링크한 피크 검출, 니가 있는 게인 계산, dB 에서 어택과 릴리스
+/**
+ * 한 대역의 압축입니다.
+ *
+ * 링크한 피크 검출, 니가 있는 게인 계산, dB 영역의 어택과 릴리스로 이루어집니다.
+ */
 struct BandCompressor
 {
     double threshold = -20.0, ratio = 2.0, knee = 6.0, makeup = 0.0, attack = 0.0, release = 0.0, gr = 0.0;
@@ -1862,7 +1975,12 @@ struct BandCompressor
     }
 };
 
-// 세 대역 압축: lowHz 와 highHz 에서 나눈 대역마다 압축하고 게인을 더해 합친다. 낮은 대역은 둘째 나누기의 올패스를 지나 위상이 맞는다
+/**
+ * 세 대역 압축입니다.
+ *
+ * lowHz와 highHz에서 나눈 대역마다 압축하고 게인을 적용한 대역을 더해 합칩니다.
+ * 낮은 대역은 둘째 크로스오버의 올패스를 지나 위상이 맞습니다.
+ */
 class MultibandEffect final : public Effect
 {
 public:
@@ -1942,8 +2060,13 @@ private:
     BandCompressor bands_[3];
 };
 
-// 트랜지언트: 5 ms RMS 를 따르는 빠른 엔벨로프와 느린 엔벨로프의 차이로 어택(소리가 차오르는 자리)과 서스테인(잦아드는 자리)을 찾아
-// 각각 키우거나 줄인다 (차이 1~12 dB 에서 0 에서 끝까지)
+/**
+ * 트랜지언트 효과입니다.
+ *
+ * 5 ms RMS를 따르는 빠른 엔벨로프와 느린 엔벨로프의 차이로 어택(소리가 차오르는 위치)과 서스테인(잦아드는 위치)을 찾습니다.
+ * 찾은 부분을 각각 키우거나 줄입니다.
+ * 차이가 1~12 dB일 때 적용량이 0에서 최대까지 변합니다.
+ */
 class TransientEffect final : public Effect
 {
 public:
@@ -1983,14 +2106,14 @@ public:
         auto db = [] (double v) { return 20.0 * std::log10 (v + 1.0e-9); };
         for (int i = 0; i < n; ++i)
         {
-            // 5 ms 의 RMS 를 따라간다 (피크를 따르면 잡음과 낮은 음의 물결이 어택으로 보인다)
+            // 5 ms의 RMS를 따라갑니다. 피크를 따르면 노이즈와 낮은 음의 물결이 어택으로 보입니다.
             level_ = power_ * level_ + (1.0 - power_) * 0.5 * ((double) l[i] * l[i] + (double) r[i] * r[i]);
             const double x = std::sqrt (level_);
-            follow (env_[0], x, fastAttack_, shortRelease_);  // 어택: 빠르게 차는 것
-            follow (env_[1], x, slowAttack_, shortRelease_);  //       천천히 차는 것 (잦아들 때는 둘 다 소리를 따라 만난다)
-            follow (env_[2], x, fastAttack_, shortRelease_);  // 서스테인: 빨리 잦아드는 것
-            follow (env_[3], x, fastAttack_, longRelease_);   //          천천히 잦아드는 것
-            // 차이가 1 dB 안이면 고른 소리로 본다
+            follow (env_[0], x, fastAttack_, shortRelease_);  // 어택: 빠르게 차오르는 엔벨로프
+            follow (env_[1], x, slowAttack_, shortRelease_);  //       천천히 차오르는 엔벨로프. 잦아들 때는 둘 다 소리를 따라 만납니다.
+            follow (env_[2], x, fastAttack_, shortRelease_);  // 서스테인: 빨리 잦아드는 엔벨로프
+            follow (env_[3], x, fastAttack_, longRelease_);   //          천천히 잦아드는 엔벨로프
+            // 차이가 1 dB 안이면 고른 소리로 간주합니다.
             const double attack = std::clamp ((db (env_[0]) - db (env_[1]) - 1.0) / 11.0, 0.0, 1.0);
             const double sustain = std::clamp ((db (env_[3]) - db (env_[2]) - 1.0) / 11.0, 0.0, 1.0);
             const double g = std::pow (10.0, (attackDb_ * attack + sustainDb_ * sustain + outputDb_) / 20.0);
@@ -2006,7 +2129,12 @@ private:
     double level_ = 0.0;
 };
 
-// 디에서: frequencyHz 위 대역의 피크(10 ms 로 내려온다)가 스레숄드를 넘으면 그 대역만 rangeDb 까지 줄인다 (비율 4, 어택 0.5 ms, 릴리스 60 ms)
+/**
+ * 디에서입니다.
+ *
+ * frequencyHz 위 대역의 피크(10 ms로 내려옵니다)가 스레숄드를 넘으면 그 대역만 rangeDb까지 줄입니다.
+ * 비율은 4, 어택은 0.5 ms, 릴리스는 60 ms입니다.
+ */
 class DeesserEffect final : public Effect
 {
 public:
@@ -2046,7 +2174,7 @@ public:
             float lo[2], hi[2];
             split_.split (0, l[i], lo[0], hi[0]);
             split_.split (1, r[i], lo[1], hi[1]);
-            peak_ = std::max (std::max (std::abs ((double) hi[0]), std::abs ((double) hi[1])), peak_ * peakFall_);   // 10 ms 로 내려오는 피크
+            peak_ = std::max (std::max (std::abs ((double) hi[0]), std::abs ((double) hi[1])), peak_ * peakFall_);   // 10 ms로 내려오는 피크입니다.
             const double level = 20.0 * std::log10 (peak_ + 1.0e-12);
             const double target = -std::min (rangeDb_, std::max (0.0, (level - thresholdDb_) * 0.75));
             gr_ = (target < gr_ ? attack_ : release_) * gr_ + (1.0 - (target < gr_ ? attack_ : release_)) * target;
@@ -2062,7 +2190,9 @@ private:
     double attack_ = 0.0, release_ = 0.0, gr_ = 0.0, peakFall_ = 0.0, peak_ = 0.0;
 };
 
-// 숫자 매개변수 말고 받는 키
+/**
+ * 형식마다 숫자 파라미터 말고 허용하는 키 목록을 반환합니다.
+ */
 const std::map<std::string, std::vector<std::string>>& otherKeys()
 {
     static const std::map<std::string, std::vector<std::string>> keys {
@@ -2397,7 +2527,7 @@ std::unique_ptr<Effect> createEffect (const EffectSpec& spec, const juce::File& 
         ctx.tempo = tempo != nullptr ? std::make_shared<const TempoMap> (*tempo) : std::make_shared<const TempoMap> (std::vector<TempoPoint> {});
     if (timeBeats)
     {
-        // 지연선은 가장 느린 템포에서 필요한 길이로 미리 잡는다
+        // 딜레이 라인은 가장 느린 템포에서 필요한 길이로 미리 할당합니다.
         const double seconds = DelayEffect::longestSeconds (value (p, "delay", "timeBeats"), *ctx.tempo);
         if (seconds > 16.0)
             throw Failure ("invalid-input", spec.path + ".timeBeats: the echo would be " + formatNumber (seconds, 1)
@@ -2543,7 +2673,7 @@ void EffectChain::process (juce::AudioBuffer<float>& buffer, int numSamples, con
             s.effect->process (buffer, numSamples);
             continue;
         }
-        // 나가는 소리의 시계에서 곡 위치를 읽는다. 끊긴 자리에서 나눈 조각도 같은 효과가 이어서 처리한다 (할당하지 않는다).
+        // 나가는 소리의 시계에서 곡 위치를 읽습니다. 위치가 끊긴 지점에서 나눈 조각도 같은 효과가 이어서 처리하고 할당하지 않습니다.
         timeline.forEachSpan (clock - s.offset - s.effect->latencySamples(), numSamples, [&] (int offset, int count, BlockPosition p)
         {
             s.effect->setPosition (p);
@@ -2580,7 +2710,7 @@ void EffectChain::alignSidechains (int inputLatency, const std::function<int (co
     {
         if (! s.sidechain.empty())
         {
-            const int behind = position - keyLatency (s.sidechain);   // 양수면 키가 앞서 있다
+            const int behind = position - keyLatency (s.sidechain);   // 양수이면 키가 앞서 있습니다.
             s.effect->setSidechainAlignment (std::max (0, behind), std::max (0, -behind));
             if (s.bypass)
                 s.delay.prepare (2, s.effect->latencySamples());
@@ -2625,7 +2755,7 @@ void processOffline (EffectChain& chain, juce::AudioBuffer<float>& buffer, int n
         return;
     const int latency = chain.latencySamples();
     juce::AudioBuffer<float> work (2, blockSize);
-    // 키는 입력과 같은 시각 [start, start+n) 을 준다. 곡 끝 뒤(지연을 당기는 꼬리)는 무음이다.
+    // 키는 입력과 같은 시각 [start, start+n)을 전달합니다. 곡 끝 뒤(레이턴시를 당기는 꼬리)는 무음입니다.
     const auto sources = chain.sidechainSources();
     std::vector<juce::AudioBuffer<float>> keyWork (sources.size(), juce::AudioBuffer<float> (2, blockSize));
     const int end = numSamples + latency;
@@ -2651,7 +2781,7 @@ void processOffline (EffectChain& chain, juce::AudioBuffer<float>& buffer, int n
             chain.setSidechainInput (sources[k], kw.getReadPointer (0), kw.getReadPointer (1));
         }
         chain.process (work, n, start);
-        // 출력 [start, start+n) 은 지연만큼 앞, 곧 [start-L, start-L+n) 에 놓인다. 쓰는 자리는 이미 읽은 자리다.
+        // 출력 [start, start+n)은 레이턴시만큼 앞인 [start-L, start-L+n)에 놓입니다. 기록하는 위치는 이미 읽은 위치입니다.
         const int dst = start - latency;
         const int from = std::max (0, -dst);
         const int count = std::min (n - from, numSamples - (dst + from));
@@ -2695,7 +2825,7 @@ juce::AudioBuffer<float> impulseFromFile (const juce::AudioBuffer<float>& file, 
     const double ratio = fileRate / sampleRate;
     const bool same = std::abs (ratio - 1.0) < 1.0e-9;
     const int length = same ? frames : (int) std::ceil ((double) frames / ratio);
-    // 적힌 값만 쓴다 (적지 않으면 파일 그대로)
+    // 적힌 값만 사용하고 적지 않은 값은 파일 그대로 둡니다.
     const int pre = p.hasProperty ("preDelayMs") ? (int) std::lround (value (p, "reverb", "preDelayMs") * 0.001 * sampleRate) : 0;
     const double decay = p.hasProperty ("decaySeconds") ? value (p, "reverb", "decaySeconds") : 0.0;
     juce::AudioBuffer<float> ir (2, std::max (1, pre + length));
@@ -2708,7 +2838,7 @@ juce::AudioBuffer<float> impulseFromFile (const juce::AudioBuffer<float>& file, 
             std::copy (src, src + frames, dst);
         else
             dsp::resample (src, frames, ratio, dst, length);
-        if (decay > 0.0)   // 응답 뒤쪽을 지수로 줄인다: decaySeconds 에 60 dB 더 작게
+        if (decay > 0.0)   // 응답 뒤쪽을 지수로 줄여 decaySeconds에 60 dB 작아지게 합니다.
             for (int i = 0; i < length; ++i)
                 dst[i] *= (float) std::exp (-6.907755 * (i / sampleRate) / decay);
     }
@@ -2744,7 +2874,7 @@ juce::AudioBuffer<float> generateHallImpulse (double fs, double rt60, double pre
                                    + high * std::exp (-6.907755 * t / rtHigh);
             x[i] = (float) (diffuse * (1.0 - std::exp (-t / 0.025)));
         }
-        // 초기 반사: 5~85ms 에 14개, 늦을수록 약하다
+        // 초기 반사는 5~85ms에 14개이고 늦을수록 약합니다.
         for (int k = 0; k < 14; ++k)
         {
             const double t = 0.005 + rng.uniform() * 0.08;
@@ -2753,7 +2883,7 @@ juce::AudioBuffer<float> generateHallImpulse (double fs, double rt60, double pre
                 x[at] += (float) ((rng.uniform() < 0.5 ? -1.0 : 1.0) * (0.9 - t * 7.0) * 3.0);
         }
     }
-    // 폭: 가운데와 옆으로 나눠 옆을 width 만큼 남긴다
+    // 폭: 가운데와 옆으로 나눠 옆 성분을 width만큼 남깁니다.
     float* l = ir.getWritePointer (0);
     float* r = ir.getWritePointer (1);
     for (int i = 0; i < ir.getNumSamples(); ++i)
@@ -2785,7 +2915,7 @@ void StereoConvolver::prepare (const juce::AudioBuffer<float>& impulse, int part
     bins_ = fftSize_ / 2 + 1;
     work_.assign ((size_t) fftSize_ * 2, 0.0f);
 
-    // 역변환의 배율은 FFT 엔진마다 다를 수 있어 델타로 잰다
+    // 역변환의 배율은 FFT 엔진마다 다르므로 델타로 측정합니다.
     std::fill (work_.begin(), work_.end(), 0.0f);
     work_[0] = 1.0f;
     fft_->forwardReal (work_.data(), true);
@@ -2808,7 +2938,7 @@ void StereoConvolver::prepare (const juce::AudioBuffer<float>& impulse, int part
             std::fill (work_.begin(), work_.end(), 0.0f);
             for (int i = 0; i < partition_; ++i)
             {
-                const int at = partition_ + p * partition_ + i;   // 첫 분할 뒤의 IR
+                const int at = partition_ + p * partition_ + i;   // 첫 분할 뒤의 IR입니다.
                 if (at < length)
                     work_[(size_t) i] = h[at];
             }
@@ -2833,7 +2963,11 @@ void StereoConvolver::prepare (const juce::AudioBuffer<float>& impulse, int part
     fifoPos_ = 0;
 }
 
-// 첫 분할을 직접: y[i] = sum_j h[j] x[i - j]. line_ 의 분할 크기 - 1 번 칸이 이번 조각의 첫 샘플이다
+/**
+ * 첫 분할을 직접 계산합니다(y[i] = sum_j h[j] x[i - j]).
+ *
+ * line_의 분할 크기 - 1번 칸이 이번 조각의 첫 샘플입니다.
+ */
 void StereoConvolver::direct (int count, float* outLeft, float* outRight) const
 {
     dsp::convolve (line_.data(), taps_[0].data(), partition_, outLeft, count);
@@ -2854,7 +2988,7 @@ void StereoConvolver::processPartition()
         xi[(size_t) k] = work_[(size_t) (2 * k + 1)];
     }
 
-    // 첫 분할 뒤의 IR 의 q 번째 분할은 (q + 1) 분할만큼 늦은 자리라, 지금까지의 입력으로 다음 분할의 꼬리가 모두 정해진다
+    // 첫 분할 뒤 IR의 q번째 분할은 (q + 1) 분할만큼 늦은 위치이므로 지금까지의 입력으로 다음 분할의 꼬리가 모두 결정됩니다.
     for (int ch = 0; ch < 2; ++ch)
     {
         std::fill (accRe_.begin(), accRe_.end(), 0.0f);
@@ -2898,7 +3032,7 @@ void StereoConvolver::continueFrom (StereoConvolver& previous)
     outFifo_[0] = previous.outFifo_[0];
     outFifo_[1] = previous.outFifo_[1];
     fifoPos_ = previous.fifoPos_;
-    // 가장 최근의 분할부터 옮긴다: 다음에 쓸 자리 head_ 의 바로 앞이 가장 최근이다
+    // 가장 최근의 분할부터 복사합니다. 다음에 기록할 위치 head_의 바로 앞이 가장 최근 분할입니다.
     const int count = std::min (partitions_, previous.partitions_);
     for (int p = 1; p <= count; ++p)
     {
@@ -2923,7 +3057,7 @@ void StereoConvolver::process (const float* input, float* outLeft, float* outRig
             outLeft[done + i] += outFifo_[0][(size_t) (fifoPos_ + i)];
             outRight[done + i] += outFifo_[1][(size_t) (fifoPos_ + i)];
         }
-        // 다음 조각을 위해 끝의 분할 크기 - 1 샘플을 앞으로
+        // 다음 조각을 위해 끝의 분할 크기 - 1 샘플을 앞으로 이동합니다.
         std::memmove (line_.data(), line_.data() + count, (size_t) (partition_ - 1) * sizeof (float));
         fifoPos_ += count;
         done += count;

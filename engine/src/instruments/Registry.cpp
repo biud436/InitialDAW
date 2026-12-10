@@ -172,7 +172,11 @@ const std::vector<std::string> knownTypes { "synth", "sfz", "vst3", "au" };
 namespace
 {
 
-// 내장 드럼 신스의 건반 이름 (SimpleSynth 의 배치와 같다)
+/**
+ * 내장 드럼 신스의 건반 이름을 반환합니다.
+ *
+ * SimpleSynth의 배치와 같습니다.
+ */
 std::map<int, std::string> builtInKeyNames (const std::string& preset)
 {
     if (preset == "drums" || preset == "edm-drums")
@@ -214,7 +218,7 @@ std::string builtInDescription (const std::string& preset)
 Registry::Registry()
 {
     {
-        InstrumentDef d;   // 오디오 트랙: 트랙의 clips 를 튼다
+        InstrumentDef d;   // 오디오 트랙의 악기이고 트랙의 clips를 재생합니다.
         d.name = "audio";
         d.type = "audio";
         d.description = "audio clips";
@@ -266,7 +270,7 @@ void Registry::addRoot (const juce::var& root, const juce::File& file, const std
     for (const auto& k : { "$schema", "comment", "description" })
         top.known (k);
 
-    // {"instruments": {...}} 또는 이름에서 정의로 바로
+    // {"instruments": {...}} 형식이거나 이름에서 정의로 바로 연결한 표입니다.
     const juce::var* table = &root;
     std::string base = rootPath;
     if (top.has ("instruments"))
@@ -341,7 +345,7 @@ void Registry::addRoot (const juce::var& root, const juce::File& file, const std
                 const auto* v = pr.get (key);
                 if (def.type == "synth")
                 {
-                    // 내장 신스: 프리셋 값을 덮는 이름 붙인 소리
+                    // 내장 신스는 프리셋 값을 덮어쓰는 이름 있는 파라미터입니다.
                     const auto* p = findSynthParameter (key);
                     if (p == nullptr)
                         d.error (pr.pathOf (key), "unknown synth parameter '" + key + "'", "did you mean '" + closestMatch (key, synthParameterKeys()) + "'?");
@@ -424,7 +428,7 @@ void Registry::addRoot (const juce::var& root, const juce::File& file, const std
                 continue;
             }
         }
-        defs_[name] = def;   // 뒤에 읽은 파일이 앞의 정의를 덮는다
+        defs_[name] = def;   // 뒤에 읽은 파일이 앞의 정의를 덮어씁니다.
     }
 }
 
@@ -488,7 +492,7 @@ std::unique_ptr<Instrument> instantiate (const InstrumentDef& def, const Instrum
         return makeSimpleSynth (def.preset, ctx.seed, error, &def.synthParameters, ctx.trackSynth, ctx.tempo);
     if (def.type == "vst3" || def.type == "au")
     {
-        for (const auto& [name, value] : def.environment)       // 플러그인이 읽는 데이터 폴더 (예: Surge XT 의 SURGE_DATA_HOME)
+        for (const auto& [name, value] : def.environment)       // 플러그인이 읽는 데이터 폴더입니다(예: Surge XT의 SURGE_DATA_HOME).
             if (const char* now = std::getenv (name.c_str()); now == nullptr || *now == '\0')
                 setenv (name.c_str(), value.getFullPathName().toRawUTF8(), 0);
         std::string plugin = def.plugin;

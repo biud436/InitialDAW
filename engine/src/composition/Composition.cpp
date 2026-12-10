@@ -51,7 +51,7 @@ double AutomationLane::valueAt (double beat) const
         }
         case CurveShape::exponential:
         {
-            // 양수끼리는 비율로, 아니면 선형으로 (0 이나 부호가 바뀌면 지수 곡선이 정의되지 않는다)
+            // 양수끼리는 비율로, 아니면 선형으로 보간합니다. 0이 있거나 부호가 바뀌면 지수 곡선이 정의되지 않기 때문입니다.
             if (a.value > 0.0 && b.value > 0.0)
                 return a.value * std::pow (b.value / a.value, t);
             return a.value + (b.value - a.value) * t;
@@ -286,7 +286,7 @@ MixerSettings readMixer (const juce::var& v, const std::string& path, Diagnostic
     m.solo = r.boolean ("solo", false).value_or (false);
     if (const auto* lanes = r.object ("automation", false))
     {
-        // 페이더와 밸런스의 곡선: "automation": { "gainDb": [...], "pan": [...] }
+        // 페이더와 밸런스의 오토메이션은 "automation": { "gainDb": [...], "pan": [...] } 형식입니다.
         ObjectReader ar (*lanes, r.pathOf ("automation"), d);
         if (const auto* lane = ar.get ("gainDb"))
             m.gainLane = readAutomationLane (*lane, ar.pathOf ("gainDb"), -120.0, 24.0, d);
@@ -426,7 +426,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
             const auto* value = dr.get (key);
             if (value != nullptr && value->isObject())
             {
-                // 건반마다: { "36": -13, "48": -20 } (MIDI 건반 번호)
+                // 건반마다의 표: { "36": -13, "48": -20 }이고 키는 MIDI 건반 번호입니다.
                 ObjectReader kr (*value, dr.pathOf (key), d);
                 ArticulationDelay delay;
                 for (const auto& k : kr.keys())
@@ -505,7 +505,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
     else if (! r.has ("notes") && ! r.has ("clips"))
         d.warning (r.pathOf ("notes"), "track has no notes");
 
-    // 컨트롤러 곡선: "automation": {"cc1": [...]} 또는 트랙에 바로 "cc1": [...]
+    // 컨트롤러 오토메이션은 "automation": {"cc1": [...]} 형식이거나 트랙 바로 아래의 "cc1": [...]입니다.
     auto addLane = [&] (const std::string& key, const juce::var& lane, const std::string& lanePath)
     {
         auto id = parseControllerName (key);
@@ -565,7 +565,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
             clip.reverse = cr.boolean ("reverse", false).value_or (false);
             if (auto* curve = cr.array ("gainCurve", false))
             {
-                // 클립 안의 게인 곡선: [{ "seconds", "value" (dB), "curve" }], 파일의 초 오름차순 (같은 초의 두 점은 뛰기)
+                // 클립 안의 게인 곡선: [{ "seconds", "value" (dB), "curve" }]이고 파일의 초 오름차순입니다. 같은 초의 두 포인트는 값이 바로 바뀝니다.
                 for (int k = 0; k < curve->size(); ++k)
                 {
                     ObjectReader gr ((*curve)[k], json::indexPath (cr.pathOf ("gainCurve"), (size_t) k), d);
@@ -719,7 +719,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
             }
             if (const auto* restoreVar = cr.get ("restore"))
             {
-                // 복원: { "noiseDb", "profile": { "seconds", "lengthSeconds" }, "humHz": 50 | 60 | "auto", "declick" }
+                // 노이즈 제거는 { "noiseDb", "profile": { "seconds", "lengthSeconds" }, "humHz": 50 | 60 | "auto", "declick" } 형식입니다.
                 ObjectReader rr (*restoreVar, cr.pathOf ("restore"), d);
                 if (rr.ok())
                 {
@@ -788,7 +788,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
             s.preFader = sr.boolean ("preFader", false).value_or (false);
             if (const auto* lanes = sr.object ("automation", false))
             {
-                // 센드 크기의 곡선: "automation": { "levelDb": [ {beat, value, curve}, ... ] }
+                // 센드 크기의 오토메이션은 "automation": { "levelDb": [ {beat, value, curve}, ... ] } 형식입니다.
                 ObjectReader ar (*lanes, sr.pathOf ("automation"), d);
                 if (const auto* lane = ar.get ("levelDb"))
                     s.levelLane = readAutomationLane (*lane, ar.pathOf ("levelDb"), -120.0, 12.0, d);
@@ -802,7 +802,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
     }
     if (const auto* plugin = r.object ("plugin", false))
     {
-        // 악기가 플러그인일 때 레지스트리 설정 뒤에 적용한다 (매개변수 이름은 플러그인을 불러야 알 수 있다)
+        // 악기가 플러그인일 때 레지스트리 설정 뒤에 적용합니다. 파라미터 이름은 플러그인을 불러와야 알 수 있으므로 여기서 검사하지 않습니다.
         ObjectReader pr (*plugin, r.pathOf ("plugin"), d);
         if (auto state = pr.string ("state", false))
         {
@@ -829,7 +829,7 @@ void readTrack (const juce::var& v, const std::string& path, Composition& c, Dia
     }
     if (const auto* synth = r.object ("synth", false))
     {
-        // 내장 신스의 값 (키와 범위는 모든 프리셋을 통틀어 검사하고, 그 프리셋이 쓰지 않는 키는 넘어간다)
+        // 내장 신스의 값입니다. 키와 범위는 모든 프리셋을 통틀어 검사하고 그 프리셋이 사용하지 않는 키는 건너뜁니다.
         ObjectReader sr (*synth, r.pathOf ("synth"), d);
         const auto keys = synthParameterKeys();
         for (const auto& key : sr.keys())
@@ -1031,7 +1031,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         }
     }
 
-    // 곡 중간의 박자 바꾸기: [{ "beat": 64, "timeSignature": [3, 4] }], 앞 박자의 마디 줄에
+    // 곡 중간의 박자 변경: [{ "beat": 64, "timeSignature": [3, 4] }]이고 앞 박자의 마디선에 놓입니다.
     if (auto* changes = r.array ("meterChanges", false))
     {
         double last = 0.0;
@@ -1075,7 +1075,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         }
     }
 
-    // 조: "key": "Bb minor", "keyChanges": [{ "beat": 64, "key": "A major" }]
+    // 조는 "key": "Bb minor", "keyChanges": [{ "beat": 64, "key": "A major" }] 형식입니다.
     auto readKey = [&d] (const juce::var& v, const std::string& path) -> std::optional<KeySignature>
     {
         if (! v.isString())
@@ -1128,7 +1128,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         {
             if (v.getDynamicObject() != nullptr)
             {
-                c.inlineInstruments.push_back ({ v, p });   // 곡 안의 정의 (레지스트리가 검사한다)
+                c.inlineInstruments.push_back ({ v, p });   // 곡 안의 정의는 레지스트리가 검사합니다.
                 return;
             }
             if (! v.isString() || v.toString().isEmpty())
@@ -1233,7 +1233,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         rr.warnUnknown (renderKeys);
     }
 
-    // 버스 이름과 센드
+    // 버스 이름과 센드를 검사합니다.
     std::set<std::string> busNames;
     std::vector<std::string> busList;
     for (const auto& b : c.buses)
@@ -1261,7 +1261,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
             d.error (t.path + ".output", "unknown bus '" + t.output + "'", s.empty() ? "define it in $.buses, or leave output out for the master" : "did you mean '" + s + "'?");
         }
 
-    // VCA: 있는 VCA 를 가리켜야 한다
+    // VCA: 있는 VCA를 가리켜야 합니다.
     {
         std::vector<std::string> vcaNames;
         for (const auto& v : c.vcas)
@@ -1280,7 +1280,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         resolveVcas (c);
     }
 
-    // 사이드체인 키: 있는 트랙이어야 하고, 자기 자신이나 서로를 키로 쓰는 고리는 안 된다
+    // 사이드체인 키: 있는 트랙이어야 하고 자기 자신이나 서로를 키로 사용하는 순환은 허용하지 않습니다.
     {
         std::map<std::string, size_t> trackIndex;
         std::vector<std::string> trackNames;
@@ -1289,7 +1289,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
             trackIndex[c.tracks[i].name] = i;
             trackNames.push_back (c.tracks[i].name);
         }
-        std::vector<std::vector<size_t>> keyedBy (c.tracks.size());   // 트랙마다 키로 쓰는 트랙
+        std::vector<std::vector<size_t>> keyedBy (c.tracks.size());   // 트랙마다 키로 사용하는 트랙입니다.
         auto check = [&] (const EffectSpec& e, const TrackSpec* owner)
         {
             if (e.type != "compressor")
@@ -1321,7 +1321,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
                 check (e, nullptr);
         for (const auto& e : c.master.effects)
             check (e, nullptr);
-        // 고리 찾기 (0 = 아직, 1 = 보는 중, 2 = 끝)
+        // 순환을 찾습니다. 상태는 0 = 아직, 1 = 확인하는 중, 2 = 끝입니다.
         std::vector<int> state (c.tracks.size(), 0);
         std::function<bool (size_t)> cyclic = [&] (size_t i)
         {
@@ -1345,7 +1345,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
             }
     }
 
-    // 박자 바꾸기는 앞 박자의 마디 줄에 놓인다
+    // 박자 변경은 앞 박자의 마디선에 놓여야 합니다.
     {
         MeterMap so (c.beatsPerBar, c.beatUnit);
         std::vector<MeterChange> accepted;
@@ -1361,7 +1361,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
         }
     }
 
-    // 조 바꾸기는 마디 줄에 놓인다 (악보의 조표는 마디 처음에 적는다)
+    // 조 변경은 마디선에 놓여야 합니다. 악보의 조표는 마디 처음에 적기 때문입니다.
     {
         const auto meters = c.meters();
         for (size_t i = 0; i < c.keyChanges.size(); ++i)
@@ -1371,7 +1371,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
                              + formatNumber (meters.barStart (meters.barAt (c.keyChanges[i].beat) + 1), 3) + ")");
     }
 
-    // 박에 맞춘 딜레이는 가장 느린 템포에서 16초까지다 (렌더를 만들 때 지연선을 그 길이로 잡는다)
+    // 박에 맞춘 딜레이는 가장 느린 템포에서 16초까지입니다. 렌더링을 준비할 때 딜레이 라인을 그 길이로 할당하기 때문입니다.
     if (d.ok())
     {
         const double slowest = TempoMap (c.tempo).slowestBpm();
@@ -1406,7 +1406,7 @@ ParseResult parseCompositionValue (const juce::var& root, const juce::File& sour
 
 std::string describeJsonError (const juce::String& juceMessage)
 {
-    // JUCE: "<줄>:<칸>: error: <내용>"
+    // JUCE의 형식은 "<줄>:<칸>: error: <내용>"입니다.
     const auto parts = juce::StringArray::fromTokens (juceMessage, ":", "");
     if (parts.size() >= 4 && parts[0].containsOnly ("0123456789") && parts[1].containsOnly ("0123456789"))
         return "invalid JSON at line " + parts[0].toStdString() + ", column " + parts[1].toStdString() + ": "

@@ -24,19 +24,33 @@
 namespace mr
 {
 
-// 페이더와 밸런스. 아무 스레드나 값을 바꾸고, 오디오 스레드는 바뀐 값을 블록 하나에 걸쳐 잇는다.
+/**
+ * 페이더와 밸런스입니다.
+ *
+ * 어느 스레드에서나 값을 변경하고 오디오 스레드는 바뀐 값을 블록 하나에 걸쳐 연결합니다.
+ */
 struct RealtimePlayer::Fader
 {
     std::atomic<double> gainDb { 0.0 };
     std::atomic<double> pan { 0.0 };
-    double appliedDb = 0.0, appliedPan = 0.0;   // 오디오 스레드가 마지막으로 계산한 값
+
+    /**
+     * 오디오 스레드가 마지막으로 계산한 값
+     */
+    double appliedDb = 0.0, appliedPan = 0.0;
     ChannelGains current, target;
-    std::unique_ptr<FaderLanes> lanes;           // 오디오 스레드의 곡선 (비면 고정값)
+
+    /**
+     * 오디오 스레드의 오토메이션
+     *
+     * 비어 있으면 고정값을 사용합니다.
+     */
+    std::unique_ptr<FaderLanes> lanes;
     Handoff<FaderLanes> nextLanes;
 
     void set (const MixerSettings& m)
     {
-        gainDb.store (m.totalGainDb());   // 채널과 VCA 의 합
+        gainDb.store (m.totalGainDb());   // 채널과 VCA의 합입니다.
         pan.store (m.pan);
     }
 
@@ -52,7 +66,13 @@ struct RealtimePlayer::Fader
 struct RealtimePlayer::SendRouting
 {
     std::vector<TrackSend> sends;
-    std::vector<float> applied;   // 지금 쓰는 게인 (같은 배치로 바꿔 끼우면 앞의 값에서 잇는다)
+
+    /**
+     * 지금 사용하는 게인
+     *
+     * 같은 배치로 교체하면 앞의 값에서 이어 갑니다.
+     */
+    std::vector<float> applied;
 };
 
 struct RealtimePlayer::MasterEffects
@@ -69,19 +89,55 @@ int RealtimePlayer::masterLatency (const MasterEffects& m)
 struct RealtimePlayer::Track
 {
     TrackChain chain;
-    Handoff<TrackContent> content;          // updateTrack, apply 가 넘긴 새 내용
-    Handoff<EffectChain> effects;           // 새 효과 사슬 (바꿔 끼운 뒤 옛 사슬을 담아 내려놓는다)
+
+    /**
+     * updateTrack, apply가 넘긴 새 내용
+     */
+    Handoff<TrackContent> content;
+
+    /**
+     * 새 효과 체인
+     *
+     * 교체한 뒤에는 이전 체인을 담아 내려놓습니다.
+     */
+    Handoff<EffectChain> effects;
     Handoff<SendRouting> routing;
     std::unique_ptr<SendRouting> sends;
     Fader fader;
     DelayLine align;
     juce::AudioBuffer<float> pre, post;
-    juce::AudioBuffer<float> key;           // 정렬 전의 프리 페이더 신호 (다른 트랙의 사이드체인 키)
-    bool isKey = false;                     // 다른 트랙의 압축기가 이 트랙을 키로 쓴다
-    juce::MidiBuffer pending;               // 다음 블록 처음에 보낼 이벤트 (끄기, 위치를 옮긴 뒤의 컨트롤러)
-    juce::MidiBuffer midi;                  // 이 블록에 악기로 보내는 이벤트
+
+    /**
+     * 정렬 전의 프리 페이더 신호
+     *
+     * 다른 트랙의 사이드체인 키로 사용합니다.
+     */
+    juce::AudioBuffer<float> key;
+
+    /**
+     * 다른 트랙의 컴프레서가 이 트랙을 키로 사용하는지 여부
+     */
+    bool isKey = false;
+
+    /**
+     * 다음 블록 처음에 보낼 이벤트
+     *
+     * 노트 오프와 위치를 이동한 뒤의 컨트롤러입니다.
+     */
+    juce::MidiBuffer pending;
+
+    /**
+     * 이 블록에 악기로 보내는 이벤트
+     */
+    juce::MidiBuffer midi;
     size_t cursor = 0;
-    bool chase = false;                     // 재생하는 다음 블록에서 앞당겨 켠 음을 다시 켠다 (위치를 옮긴 뒤, 멈췄다 다시 재생)
+
+    /**
+     * 재생하는 다음 블록에서 앞당겨 켠 음을 다시 켤지 여부
+     *
+     * 위치를 이동한 뒤나 멈췄다 다시 재생할 때 true입니다.
+     */
+    bool chase = false;
     std::array<std::bitset<128>, 16> sounding;
     std::bitset<16> channelsUsed;
     std::array<std::array<int16_t, 128>, 16> ccState {};
@@ -91,46 +147,136 @@ struct RealtimePlayer::Track
     std::atomic<bool> mute { false };
     std::atomic<bool> solo { false };
     std::atomic<float> peak[2];
-    std::atomic<float> renderSeconds { 0.0f };   // 마지막 블록에서 악기가 걸린 시간
-    float gain = 1.0f;                      // 뮤트, 솔로를 바꿀 때 블록 하나에 걸쳐 잇는 게인
-    int outputBus = -1;                     // 페이더 뒤의 소리를 보낼 버스 (-1 은 마스터)
+
+    /**
+     * 마지막 블록에서 악기 처리에 걸린 시간
+     */
+    std::atomic<float> renderSeconds { 0.0f };
+
+    /**
+     * 뮤트, 솔로를 변경할 때 블록 하나에 걸쳐 연결하는 게인
+     */
+    float gain = 1.0f;
+
+    /**
+     * 페이더 뒤의 소리를 보낼 버스
+     *
+     * -1이면 마스터로 보냅니다.
+     */
+    int outputBus = -1;
 };
 
-// 재생 버퍼: 뒤 스레드가 블록마다 미리 만든 소리의 고리 (만드는 쪽과 꺼내는 쪽이 하나씩)
+/**
+ * 재생 버퍼입니다.
+ *
+ * 백그라운드 스레드가 블록마다 미리 렌더링한 소리의 링 버퍼입니다.
+ * 렌더링하는 쪽과 꺼내는 쪽이 하나씩입니다.
+ */
 struct RealtimePlayer::Ahead
 {
     struct Block
     {
         juce::AudioBuffer<float> audio;
-        int64_t start = 0, end = 0;   // 블록을 만들기 전과 뒤의 곡 위치
+
+        /**
+         * 블록을 렌더링하기 전과 뒤의 곡 위치
+         */
+        int64_t start = 0, end = 0;
         uint32_t generation = 0;
-        bool range = false;           // 구간 재생 (playRange) 중에 만들었다
-        bool countIn = false;         // 카운트인 중에 만들었다
+
+        /**
+         * 범위 재생(playRange) 중에 렌더링했는지 여부
+         */
+        bool range = false;
+
+        /**
+         * 카운트인 중에 렌더링했는지 여부
+         */
+        bool countIn = false;
     };
     std::vector<Block> blocks;
-    std::atomic<uint64_t> written { 0 }, read { 0 };   // 지금까지 만든 블록과 꺼낸 블록의 수
-    int playingFill = 2;                  // 재생 중에 쌓아 두는 블록 수
-    int startFill = 1;                    // 재생을 시작할 때 이만큼 쌓인 뒤에 내보낸다
-    int idleFill = 2;                     // 멈춘 동안 (음 들려주기가 늦지 않게)
-    std::atomic<uint32_t> generation { 0 };   // 위치를 옮기거나 멈추면 하나 늘고, 앞의 블록은 버린다
-    // 위치 옮기기는 세대와 함께 바꾸고, 뒤 스레드가 그 세대의 첫 블록에서 옮긴다 (낡은 블록이 옮기면 버려진다).
-    // 메시지 스레드와 뒤 스레드만 잡는다 (오디오 스레드는 잡지 않는다)
+
+    /**
+     * 지금까지 렌더링한 블록과 꺼낸 블록의 수
+     */
+    std::atomic<uint64_t> written { 0 }, read { 0 };
+
+    /**
+     * 재생 중에 쌓아 두는 블록 수
+     */
+    int playingFill = 2;
+
+    /**
+     * 재생을 시작할 때 내보내기 전에 쌓는 블록 수
+     */
+    int startFill = 1;
+
+    /**
+     * 멈춘 동안 쌓아 두는 블록 수
+     *
+     * 음표 미리 듣기가 늦지 않도록 설정한 값입니다.
+     */
+    int idleFill = 2;
+
+    /**
+     * 세대
+     *
+     * 위치를 이동하거나 멈추면 하나 늘고 앞 세대의 블록은 버립니다.
+     */
+    std::atomic<uint32_t> generation { 0 };
+
+    /**
+     * 트랜스포트 잠금
+     *
+     * 위치 이동은 세대와 함께 변경하고 백그라운드 스레드가 그 세대의 첫 블록에서 이동합니다.
+     * 낡은 블록이 이동한 위치는 버려집니다.
+     * 메시지 스레드와 백그라운드 스레드만 잠그고 오디오 스레드는 잠그지 않습니다.
+     */
     std::mutex transportLock;
     int64_t pendingSeek = -1;
-    std::atomic<uint32_t> wake { 0 };     // 뒤 스레드를 깨운다
+
+    /**
+     * 백그라운드 스레드를 깨우는 값
+     */
+    std::atomic<uint32_t> wake { 0 };
     std::atomic<bool> wanted { true };
     std::atomic<bool> quit { false };
-    std::atomic<int64_t> dropouts { 0 };  // 재생 중에 버퍼가 비어 무음을 낸 샘플
+
+    /**
+     * 재생 중에 버퍼가 비어 무음을 낸 샘플 수
+     */
+    std::atomic<int64_t> dropouts { 0 };
     std::atomic<int> dropoutEvents { 0 };
-    // 오디오 스레드만 쓴다
+
+    // 아래 값은 오디오 스레드만 사용합니다.
     static constexpr int fadeSamples = 64;
-    int offset = 0;                       // 지금 블록에서 꺼낸 샘플 수
-    std::array<std::array<float, fadeSamples>, 2> old {};   // 버린 블록에서 이어지던 소리 (줄이며 끝낸다)
+
+    /**
+     * 지금 블록에서 꺼낸 샘플 수
+     */
+    int offset = 0;
+
+    /**
+     * 버린 블록에서 이어지던 소리
+     *
+     * 음량을 줄이며 끝냅니다.
+     */
+    std::array<std::array<float, fadeSamples>, 2> old {};
     int oldCount = 0, oldUsed = 0;
     uint32_t heardGeneration = 0;
     int fadeIn = 0;
-    bool wasMoving = false;               // 마지막으로 꺼낸 블록이 재생 중이었다 (그 뒤의 빈 버퍼만 끊김으로 센다)
-    bool lastCountIn = false;             // 마지막으로 꺼낸 블록이 카운트인이었다
+
+    /**
+     * 마지막으로 꺼낸 블록이 재생 중이었는지 여부
+     *
+     * 그 뒤의 빈 버퍼만 끊김으로 셉니다.
+     */
+    bool wasMoving = false;
+
+    /**
+     * 마지막으로 꺼낸 블록이 카운트인이었는지 여부
+     */
+    bool lastCountIn = false;
     std::thread thread;
 };
 
@@ -144,8 +290,18 @@ struct RealtimePlayer::Bus
     Handoff<EffectChain> nextEffects;
     juce::AudioBuffer<float> input;
     std::atomic<float> peak[2];
-    int latency = 0;                        // 효과 사슬의 지연 (바꿔 끼워도 같다)
-    DelayLine align;                        // 가장 긴 버스 지연에 맞춘다
+
+    /**
+     * 효과 체인의 레이턴시
+     *
+     * 체인을 교체해도 같습니다.
+     */
+    int latency = 0;
+
+    /**
+     * 가장 긴 버스 레이턴시에 맞추는 딜레이 라인
+     */
+    DelayLine align;
 };
 
 namespace
@@ -197,7 +353,9 @@ bool samePerformance (const PerformanceSettings& a, const PerformanceSettings& b
            && a.accentGrid == b.accentGrid && a.humanizeSeed == b.humanizeSeed;
 }
 
-// 연주 처리한 이벤트와 표현 단계를 바꾸는 부분
+/**
+ * 연주 처리한 이벤트와 표현 단계를 변경하는 부분이 같은지 반환합니다.
+ */
 bool sameContent (const TrackSpec& a, const TrackSpec& b)
 {
     return a.articulation == b.articulation && a.transpose == b.transpose && a.delayMs == b.delayMs && a.articulationDelayMs == b.articulationDelayMs
@@ -205,7 +363,9 @@ bool sameContent (const TrackSpec& a, const TrackSpec& b)
            && samePerformance (a.performance, b.performance) && a.clips == b.clips;
 }
 
-// 플러그인 효과의 설정(state, program, parameters)만 다르고 나머지는 같은가
+/**
+ * 플러그인 효과의 설정(state, program, parameters)만 다르고 나머지는 같은지 반환합니다.
+ */
 bool samePluginEffectsExceptSettings (const std::vector<EffectSpec>& a, const std::vector<EffectSpec>& b)
 {
     auto withoutSettings = [] (const juce::var& params)
@@ -260,16 +420,24 @@ bool sameSends (const std::vector<SendSpec>& a, const std::vector<SendSpec>& b)
 
 int noKeyLatency (const std::string&) { return 0; }
 
-// 재생기를 다시 만들지 않고 반영할 수 있는 곡인가 (트랙 효과의 지연과 사이드체인은 apply 가 따로 본다)
+/**
+ * 재생기를 다시 생성하지 않고 반영할 수 있는지 판단합니다.
+ *
+ * 트랙 효과의 레이턴시와 사이드체인은 apply가 따로 검사합니다.
+ */
 bool sameFaderLanes (const MixerSettings& a, const MixerSettings& b)
 {
-    // 곡선이 하나라도 있으면 곡선 쪽이 고정값(곡선이 없는 칸)도 들고 있다
+    // 오토메이션이 하나라도 있으면 오토메이션 쪽이 고정값(오토메이션이 없는 항목)도 담고 있습니다.
     const bool anyLane = ! a.gainLane.empty() || ! a.panLane.empty() || ! a.vcaLane.empty();
     return sameLane (a.gainLane, b.gainLane) && sameLane (a.panLane, b.panLane) && sameLane (a.vcaLane, b.vcaLane)
            && (! anyLane || (a.gainDb == b.gainDb && a.vcaDb == b.vcaDb && a.pan == b.pan));
 }
 
-// 모든 음이 채널 1 인가 (레가토 레인을 만들지 정한다)
+/**
+ * 모든 음표가 채널 1인지 반환합니다.
+ *
+ * 레가토 레인을 생성할지 결정할 때 사용합니다.
+ */
 bool sameChannels (const TrackSpec& t)
 {
     return std::all_of (t.notes.begin(), t.notes.end(), [] (const Note& n) { return n.channel == 1; });
@@ -353,7 +521,7 @@ RealtimePlayer::RealtimePlayer (const Composition& c, const PlayerOptions& o, co
     topts.pluginCache = o.pluginCache;
     topts.realtime = true;
 
-    // 뮤트된 트랙도 만든다 (재생 중에 뮤트를 풀 수 있다)
+    // 재생 중에 뮤트를 해제하므로 뮤트된 트랙도 생성합니다.
     double lastNoteEnd = 0.0;
     for (size_t i = 0; i < composition_.tracks.size(); ++i)
     {
@@ -438,7 +606,7 @@ RealtimePlayer::RealtimePlayer (const Composition& c, const PlayerOptions& o, co
     notePlugins ("master", masterEffects_->chain);
     master_.setSize (2, blockSize_);
 
-    // 함께 처리할 묶음: 키 트랙 쪽이 먼저 오도록 사이드체인의 깊이로 나눈다
+    // 함께 처리할 묶음: 키 트랙 쪽이 먼저 오도록 사이드체인의 깊이로 나눕니다.
     std::vector<int> depth (tracks_.size(), 0);
     for (const size_t ti : order_)
         for (const auto& source : tracks_[ti]->chain.effects.sidechainSources())
@@ -456,7 +624,7 @@ RealtimePlayer::RealtimePlayer (const Composition& c, const PlayerOptions& o, co
         ahead_ = std::make_unique<Ahead>();
         ahead_->playingFill = std::max (2, (int) std::ceil (o.aheadSeconds * sampleRate_ / blockSize_));
         ahead_->startFill = std::max (1, ahead_->playingFill / 2);
-        ahead_->blocks.resize ((size_t) ahead_->playingFill * 2 + 2);   // 낡은 블록이 남아 있어도 새 세대를 쌓는다
+        ahead_->blocks.resize ((size_t) ahead_->playingFill * 2 + 2);   // 낡은 블록이 남아 있어도 새 세대를 쌓습니다.
         for (auto& b : ahead_->blocks)
             b.audio.setSize (2, blockSize_);
         ahead_->thread = std::thread ([this] { aheadLoop(); });
@@ -486,13 +654,13 @@ void RealtimePlayer::updateTrack (size_t index, const TrackSpec& track)
     collectRetired();
     auto& t = *tracks_.at (index);
     std::vector<Diagnostic> warnings;
-    // 레가토 레인 수는 만든 악기를 따른다 (레인을 바꾸는 편집은 apply 가 재생기를 다시 만들게 한다)
+    // 레가토 레인 수는 생성한 악기를 따릅니다. 레인 수를 변경하는 편집은 apply가 재생기를 다시 생성하게 합니다.
     auto edited = track;
     edited.legato = composition_.tracks[index].legato;
     auto content = buildTrackContent (composition_, edited, *t.chain.created.def, tempo_, chainOptions_, warnings);
     infos_[index].notes = content->notes;
     lastNoteEnd_[index] = content->lastNoteEndSec;
-    // 오디오 스레드는 composition_ 의 트랙을 읽지 않는다 (곡 끝을 다시 재고, apply 가 비교하려고 바꿔 둔다)
+    // 오디오 스레드는 composition_의 트랙을 읽지 않습니다. 곡 끝을 다시 계산하고 apply가 비교하도록 교체해 둡니다.
     auto& spec = composition_.tracks[index];
     spec.notes = track.notes;
     spec.automation = track.automation;
@@ -502,7 +670,7 @@ void RealtimePlayer::updateTrack (size_t index, const TrackSpec& track)
     spec.articulationDelayMs = track.articulationDelayMs;
     spec.performance = track.performance;
     updateLength();
-    t.content.post (std::move (content));   // 아직 바꿔 끼우지 않은 앞의 내용은 버린다
+    t.content.post (std::move (content));   // 아직 교체하지 않은 앞의 내용은 버립니다.
 }
 
 std::unique_ptr<RealtimePlayer::SendRouting> RealtimePlayer::makeRouting (const std::vector<SendSpec>& sends) const
@@ -523,7 +691,7 @@ bool RealtimePlayer::apply (const Composition& edited)
         return false;
     const auto dir = edited.sourceFile.getParentDirectory();
 
-    // 먼저 모두 만든다 (실패하면 아무것도 바꾸지 않는다)
+    // 먼저 모두 생성합니다. 실패하면 아무것도 변경하지 않습니다.
     struct TrackPlan
     {
         std::unique_ptr<TrackContent> content;
@@ -532,7 +700,7 @@ bool RealtimePlayer::apply (const Composition& edited)
         bool plugin = false;
         bool synth = false;
         bool clips = false;
-        bool pluginSettings = false;   // 플러그인 효과의 설정만 바뀌었다
+        bool pluginSettings = false;   // 플러그인 효과의 설정만 바뀌었는지 여부입니다.
     };
     std::vector<TrackPlan> plans (tracks_.size());
     std::vector<Diagnostic> warnings;
@@ -546,7 +714,7 @@ bool RealtimePlayer::apply (const Composition& edited)
             plan.content = buildTrackContent (composition_, after, *t.chain.created.def, tempo_, chainOptions_, warnings);
         if (! sameEffects (before.effects, after.effects) && samePluginEffectsExceptSettings (before.effects, after.effects))
         {
-            // 플러그인 효과의 소리만 바뀌었다: 사슬을 그대로 두고 같은 플러그인에 넣는다 (열린 창이 그 플러그인을 계속 본다)
+            // 플러그인 효과의 소리만 바뀌었으면 체인을 그대로 두고 같은 플러그인에 적용합니다. 열린 창이 그 플러그인을 계속 표시합니다.
             plan.pluginSettings = true;
         }
         else if (! sameEffects (before.effects, after.effects))
@@ -557,7 +725,7 @@ bool RealtimePlayer::apply (const Composition& edited)
                 const auto it = trackIndex_.find (source);
                 return it != trackIndex_.end() ? tracks_[it->second]->chain.latency : 0;
             });
-            // 트랙 정렬과 처리 묶음이 바뀐다
+            // 트랙 정렬과 처리 묶음이 바뀝니다.
             if (plan.effects->latencySamples() != t.chain.effects.latencySamples()
                 || plan.effects->sidechainSources() != t.chain.effects.sidechainSources())
                 return false;
@@ -589,7 +757,7 @@ bool RealtimePlayer::apply (const Composition& edited)
             busPlans[i] = std::make_unique<EffectChain> (createEffectChain (edited.buses[i].effects, dir, sampleRate_, blockSize_, &tempo_, true));
             busPlans[i]->alignSidechains (0, noKeyLatency);
             if (busPlans[i]->latencySamples() != buses_[i]->latency)
-                return false;   // 버스 지연 맞추기가 바뀐다
+                return false;   // 버스 레이턴시 정렬이 바뀝니다.
         }
     std::unique_ptr<MasterEffects> masterPlan;
     const bool masterSettings = ! sameEffects (composition_.master.effects, edited.master.effects)
@@ -602,10 +770,10 @@ bool RealtimePlayer::apply (const Composition& edited)
         if (edited.master.targetLufs)
             masterPlan->limiter = masterPlan->chain.takeTrailingLimiter();
         if (masterPlan->chain.sidechainSources() != masterEffects_->chain.sidechainSources())
-            return false;   // 마스터 키의 지연선이 바뀐다
+            return false;   // 마스터 키의 딜레이 라인이 바뀝니다.
     }
 
-    // 넘긴다. composition_ 의 벡터 크기는 그대로라 트랙 사슬과 버스가 가리키는 spec 은 살아 있다.
+    // 새 내용을 넘깁니다. composition_의 벡터 크기는 그대로이므로 트랙 체인과 버스가 가리키는 spec은 유효합니다.
     for (size_t i = 0; i < tracks_.size(); ++i)
     {
         auto& t = *tracks_[i];
@@ -628,7 +796,7 @@ bool RealtimePlayer::apply (const Composition& edited)
             t.routing.post (std::move (plan.routing));
         if (plan.clips)
         {
-            // 파일은 캐시에서 읽는다 (새 파일은 여기서 읽고 바꾼다). 오디오 스레드는 다음 블록에서 바꿔 끼운다
+            // 파일은 캐시에서 읽고 새 파일은 여기서 읽어 변환합니다. 오디오 스레드는 다음 블록에서 교체합니다.
             std::vector<std::string> clipWarnings;
             t.chain.created.instrument->setClips (after.clips, tempo_, clipWarnings);
             for (const auto& w : clipWarnings)
@@ -636,7 +804,7 @@ bool RealtimePlayer::apply (const Composition& edited)
         }
         if (plan.synth)
         {
-            // 레지스트리 값 위에 트랙 값을 덮어 프리셋을 다시 만든다 (오디오 스레드는 다음 블록에서 바꿔 끼운다)
+            // 레지스트리 값 위에 트랙 값을 덮어 프리셋을 다시 생성합니다. 오디오 스레드는 다음 블록에서 교체합니다.
             auto values = t.chain.created.def->synthParameters;
             for (const auto& [key, value] : after.synth)
                 values[key] = value;
@@ -644,12 +812,13 @@ bool RealtimePlayer::apply (const Composition& edited)
         }
         if (plan.plugin)
         {
-            // 트랙에 상태가 없으면 레지스트리 설정만 넣은 상태에서 시작한다 (트랙 설정을 지우면 원래 소리로). 지금 값과 다른 것만 넣는다.
+            // 트랙에 상태가 없으면 레지스트리 설정만 적용한 상태에서 시작합니다. 그래서 트랙 설정을 삭제하면 원래 소리로 돌아갑니다.
+            // 지금 값과 다른 설정만 적용합니다.
             auto target = after.plugin;
             if (target.stateBase64.empty() && target.stateFile == juce::File())
                 target.stateBase64 = t.chain.created.instrument->pluginBaseState();
             std::vector<Diagnostic> problems;
-            for (auto* plugin : t.chain.created.instrument->plugins())   // 레가토 레인은 레인마다
+            for (auto* plugin : t.chain.created.instrument->plugins())   // 레가토 레인은 레인마다 적용합니다.
                 applyPluginSettings (*plugin, target, after.path + ".plugin", problems, true);
         }
         t.fader.set (after.mixer);
@@ -756,7 +925,7 @@ void RealtimePlayer::updateLength()
 
 void RealtimePlayer::takeUpdates (int64_t pos)
 {
-    // 옛것을 아직 지우지 않은 자리는 다음 블록에서 바꿔 끼운다 (take 가 nullptr)
+    // 이전 내용을 아직 삭제하지 않은 위치는 take가 nullptr이므로 다음 블록에서 교체합니다.
     for (auto& tp : tracks_)
     {
         auto& t = *tp;
@@ -810,14 +979,14 @@ void RealtimePlayer::applyFader (juce::AudioBuffer<float>& b, int n, Fader& f, i
     }
     if (f.lanes != nullptr && ! f.lanes->empty())
     {
-        // 곡선: 정렬된 신호의 곡 위치에서 (멈춘 동안은 그 자리의 값)
+        // 오토메이션은 정렬된 신호의 곡 위치에서 읽습니다. 멈춘 동안은 그 위치의 값입니다.
         int64_t last = 0;
         timeline_.forEachSpan (clock, n, [&] (int offset, int count, BlockPosition p)
         {
             applyFaderLanes (b, offset, count, *f.lanes, p);
             last = p.at (count - 1);
         });
-        f.current = f.target = faderGainsAt (*f.lanes, last);   // 곡선을 지우면 이 값에서 고정값으로 잇는다
+        f.current = f.target = faderGainsAt (*f.lanes, last);   // 오토메이션을 삭제하면 이 값에서 고정값으로 연결합니다.
         f.appliedDb = std::numeric_limits<double>::quiet_NaN();
         return;
     }
@@ -854,14 +1023,14 @@ void RealtimePlayer::mixSends (Track& t, int n)
         auto& input = buses_[send.bus]->input;
         if (! send.level.empty())
         {
-            // 곡선: 정렬된 신호의 곡 위치에서 (되돌아간 뒤에도 소리가 온 자리)
+            // 오토메이션은 정렬된 신호의 곡 위치에서 읽습니다. 되돌아간 뒤에도 소리가 온 위치입니다.
             int64_t last = 0;
             timeline_.forEachSpan (chunkClock_ - maxLatency_, n, [&] (int offset, int count, BlockPosition p)
             {
                 addSend (input, offset, source, offset, count, send, p);
                 last = p.at (count - 1);
             });
-            r.applied[s] = sendGainAt (send, last);   // 곡선을 지우면 이 값에서 잇는다
+            r.applied[s] = sendGainAt (send, last);   // 오토메이션을 삭제하면 이 값에서 연결합니다.
             continue;
         }
         float& applied = r.applied[s];
@@ -893,7 +1062,7 @@ void RealtimePlayer::stop()
     const bool countingIn = countInLeft_.exchange (0) > 0;
     const bool was = playing_.exchange (false);
     if (ahead_ != nullptr && aheadOwner_.load() == aheadRunning && (was || countingIn || heardMoving()))
-        seek (heard_.load());   // 쌓아 둔 소리를 버리고 들린 자리에 멈춘다
+        seek (heard_.load());   // 쌓아 둔 소리를 버리고 들린 위치에 멈춥니다.
 }
 
 void RealtimePlayer::setLoopRange (int64_t startSample, int64_t endSample)
@@ -916,12 +1085,12 @@ void RealtimePlayer::playWithCountIn (int bars)
         return;
     }
     stopAt_.store (-1);
-    countInLeft_.store (0);   // 앞의 카운트인은 지운다 (오디오 스레드가 표를 더 읽지 않는다)
+    countInLeft_.store (0);   // 앞의 카운트인은 취소하고 오디오 스레드는 표를 더 읽지 않습니다.
     if (position_.load() >= length_.load() && seekRequest_.load() < 0)
         seek (0);
     const int64_t pos = seekRequest_.load() >= 0 ? seekRequest_.load() : position_.load();
     const double startBeat = tempo_.beatAt ((double) pos / sampleRate_);
-    // 시작 자리의 박자로 마디를 센다 (6/8 의 한 마디는 4분음표 셋)
+    // 시작 위치의 박자로 마디를 셉니다. 6/8의 한 마디는 4분음표 셋입니다.
     const int beats = std::min ((int) countInClickAt_.size(), std::max (1, (int) std::llround (bars * meters_.barBeatsAt (startBeat))));
     const double firstBeat = startBeat - beats;
     const double startSec = tempo_.secondsAt (firstBeat);
@@ -957,7 +1126,7 @@ void RealtimePlayer::seek (int64_t sample)
         if (aheadOwner_.load() == aheadRunning)
         {
             ahead_->pendingSeek = sample;
-            ahead_->generation.fetch_add (1, std::memory_order_acq_rel);   // 쌓인 블록을 버린다
+            ahead_->generation.fetch_add (1, std::memory_order_acq_rel);   // 쌓인 블록을 버립니다.
             lock.unlock();
             position_.store (sample);
             heard_.store (sample);
@@ -1089,7 +1258,7 @@ void RealtimePlayer::scheduleBeatClicks (int64_t pos, int n)
             break;
         if (s < pos)
             continue;
-        addClick (s, meters_.isBarLine (b));   // 마디의 첫 박은 높은 소리
+        addClick (s, meters_.isBarLine (b));   // 마디의 첫 박은 높은 소리입니다.
     }
 }
 
@@ -1136,7 +1305,7 @@ void RealtimePlayer::renderClicks (int64_t axisPos, int n)
 
 void RealtimePlayer::pushLive (const LiveEvent& event)
 {
-    const auto scope = liveFifo_.write (1);   // 가득 차면(오디오가 멈춰 있을 때) 버린다
+    const auto scope = liveFifo_.write (1);   // 가득 차면(오디오가 멈춰 있을 때) 버립니다.
     if (scope.blockSize1 > 0)
         liveEvents_[(size_t) scope.startIndex1] = event;
     else if (scope.blockSize2 > 0)
@@ -1210,7 +1379,7 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
                                       [] (const ScheduledEvent& e, int64_t s) { return e.sample < s; });
     t.cursor = (size_t) std::distance (events.begin(), it);
 
-    // 새 위치 앞의 마지막 컨트롤러, 프로그램, 키스위치, 피치 벤드, 애프터터치를 다시 보낸다 (음은 다시 켜지 않는다)
+    // 새 위치 앞의 마지막 컨트롤러, 프로그램, 키스위치, 피치 벤드, 애프터터치를 다시 보냅니다. 음은 다시 켜지 않습니다.
     for (auto& row : t.ccState)
         row.fill (-1);
     t.programState.fill (-1);
@@ -1223,7 +1392,7 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
     {
         const auto& m = events[i].message;
         const int ch = std::clamp (m.getChannel() - 1, 0, 15);
-        if (events[i].priority == 2 && m.isNoteOn())   // 아티큘레이션의 키스위치 (EventBuilder 의 차례 2)
+        if (events[i].priority == 2 && m.isNoteOn())   // 아티큘레이션의 키스위치(EventBuilder의 우선순위 2)입니다.
         {
             keyswitch[(size_t) ch] = (int16_t) m.getNoteNumber();
             keyswitchVelocity[(size_t) ch] = m.getVelocity();
@@ -1260,7 +1429,7 @@ void RealtimePlayer::resyncTrack (Track& t, int64_t target)
 
 void RealtimePlayer::chaseTrack (Track& t, int64_t pos)
 {
-    // 새 위치 앞으로 당겨 켠 음 가운데 그 위치나 뒤에서 들려야 하는 음을 블록 처음에 켠다 (오프라인 렌더가 곡의 처음에서 하는 것과 같다)
+    // 새 위치 앞으로 당겨 켠 음 가운데 그 위치나 뒤에서 들려야 하는 음을 블록 처음에 켭니다. 오프라인 렌더링이 곡의 처음에서 하는 처리와 같습니다.
     const auto& events = t.chain.content->events;
     const int64_t lead = t.chain.content->maxLead;
     if (lead <= 0)
@@ -1278,7 +1447,7 @@ void RealtimePlayer::chaseTrack (Track& t, int64_t pos)
         const int note = m.getNoteNumber();
         if (t.sounding[(size_t) ch][(size_t) note])
             continue;
-        bool open = false;   // 그 음의 끄기가 아직 오지 않았다
+        bool open = false;   // 그 음의 끄기가 아직 오지 않았는지 여부입니다.
         for (size_t j = i + 1; j < events.size(); ++j)
         {
             const auto& off = events[j].message;
@@ -1308,7 +1477,7 @@ void RealtimePlayer::process (float* const* out, int numChannels, int numSamples
         int owner = aheadOwner_.load (std::memory_order_acquire);
         if (owner == aheadReturned)
         {
-            // 뒤 스레드가 돌려줬다: 쌓인 소리를 버리고 들린 자리부터 이 스레드가 만든다
+            // 백그라운드 스레드가 반환했으면 쌓인 소리를 버리고 들린 위치부터 이 스레드가 소리를 렌더링합니다.
             auto& a = *ahead_;
             a.read.store (a.written.load (std::memory_order_acquire), std::memory_order_release);
             a.offset = 0;
@@ -1332,7 +1501,7 @@ void RealtimePlayer::process (float* const* out, int numChannels, int numSamples
     numInputs_ = 0;
     if (ahead_ != nullptr && ahead_->wanted.load())
     {
-        // 재생 버퍼를 켠다: 다음 블록부터 뒤 스레드가 이 자리에서 잇는다
+        // 재생 버퍼를 켭니다. 다음 블록부터 백그라운드 스레드가 이 위치에서 이어 갑니다.
         auto& a = *ahead_;
         a.read.store (a.written.load (std::memory_order_acquire), std::memory_order_release);
         a.offset = 0;
@@ -1356,7 +1525,8 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
     const uint32_t generation = a.generation.load (std::memory_order_acquire);
     if (generation != a.heardGeneration)
     {
-        // 쌓인 소리가 낡았다 (위치를 옮겼거나 멈췄다): 이어지던 소리를 조금 떼어 두고 (새 소리와 겹쳐 줄인다) 버린다
+        // 위치를 이동했거나 멈춰서 쌓인 소리가 낡았습니다. 이어지던 소리를 조금 떼어 두고 나머지는 버립니다.
+        // 떼어 둔 소리는 새 소리와 겹치며 줄입니다.
         uint64_t r = a.read.load (std::memory_order_relaxed);
         const uint64_t w = a.written.load (std::memory_order_acquire);
         int kept = 0;
@@ -1390,14 +1560,14 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
         const auto& b = blockAt (r);
         if (b.generation != generation)
         {
-            a.read.store (r + 1, std::memory_order_release);   // 위치를 옮기기 전에 만들던 블록
+            a.read.store (r + 1, std::memory_order_release);   // 위치를 이동하기 전에 렌더링하던 블록입니다.
             a.offset = 0;
             continue;
         }
         const bool moving = b.end != b.start;
         if (moving && ! a.wasMoving && ! a.lastCountIn && a.offset == 0 && playing_.load())
         {
-            // 재생을 시작한다 (재생, 위치 옮기기): 버퍼가 반쯤 찬 뒤에 내보낸다. 첫 블록이 오래 걸려도 시작이 조금 늦을 뿐 끊기지 않는다
+            // 재생을 시작할 때(재생, 위치 이동) 버퍼가 반쯤 찬 뒤에 내보냅니다. 첫 블록이 오래 걸려도 시작이 조금 늦을 뿐 끊기지 않습니다.
             int ready = 0;
             for (uint64_t i = r; i < w; ++i)
                 ready += blockAt (i).generation == generation ? 1 : 0;
@@ -1410,7 +1580,7 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
             {
                 const float* source = b.audio.getReadPointer (ch, a.offset);
                 std::copy_n (source, k, dest + done);
-                for (int i = 0; i < std::min (k, a.fadeIn); ++i)   // 새로 나오는 소리는 0 에서 올린다
+                for (int i = 0; i < std::min (k, a.fadeIn); ++i)   // 새로 나오는 소리는 0에서 올립니다.
                     dest[done + i] *= (float) (fadeSamples - a.fadeIn + i) / (float) fadeSamples;
             }
         a.fadeIn = std::max (0, a.fadeIn - k);
@@ -1418,7 +1588,7 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
         done += k;
         a.wasMoving = moving;
         a.lastCountIn = b.countIn;
-        // 들린 자리: 블록 안에서 곧게 움직였으면 꺼낸 만큼, 되돌아갔으면 블록을 다 꺼낸 뒤에 옮긴다
+        // 들린 위치: 블록 안에서 곧게 움직였으면 꺼낸 만큼 이동하고 되돌아갔으면 블록을 다 꺼낸 뒤에 이동합니다.
         const int64_t moved = b.end - b.start;
         heard_.store (moved >= 0 ? b.start + std::min<int64_t> (a.offset, moved) : (a.offset == blockSize_ ? b.end : b.start));
         heardState_.store ((uint64_t) generation << 2 | (b.range ? 2u : 0u) | (moved != 0 ? 1u : 0u));
@@ -1431,7 +1601,7 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
     }
     if (done < numSamples)
     {
-        // 뒤 스레드가 따라오지 못했다: 무음을 내고, 다시 나오는 소리는 페이드인
+        // 백그라운드 스레드가 따라오지 못했으면 무음을 내고 다시 나오는 소리는 페이드인합니다.
         for (float* dest : dests)
             if (dest != nullptr)
                 std::fill (dest + done, dest + numSamples, 0.0f);
@@ -1439,11 +1609,11 @@ void RealtimePlayer::pullAhead (float* const* out, int numChannels, int numSampl
         {
             a.dropouts.fetch_add (numSamples - done, std::memory_order_relaxed);
             a.dropoutEvents.fetch_add (1, std::memory_order_relaxed);
-            a.fadeIn = fadeSamples;   // 끊긴 소리는 다시 나올 때 올린다 (시작을 기다리는 무음 뒤의 첫 음은 그대로)
+            a.fadeIn = fadeSamples;   // 끊긴 소리는 다시 나올 때 올립니다. 시작을 기다리는 무음 뒤의 첫 음은 그대로 둡니다.
         }
         a.wasMoving = false;
     }
-    // 버린 소리의 끝을 줄이며 더한다 (새 소리가 같은 자리에서 올라온다)
+    // 버린 소리의 끝을 줄이며 더합니다. 새 소리가 같은 위치에서 올라옵니다.
     const int oldNow = std::min (numSamples, a.oldCount - a.oldUsed);
     for (int ch = 0; ch < 2; ++ch)
         if (float* dest = dests[ch])
@@ -1463,7 +1633,7 @@ void RealtimePlayer::wakeAhead() noexcept
 
 void RealtimePlayer::aheadLoop()
 {
-    // 오디오 스레드처럼 블록 주기의 실시간 스레드 (다른 앱이 코어를 다 써도 밀리지 않는다)
+    // 오디오 스레드처럼 블록 주기의 실시간 스레드로 전환합니다. 다른 앱이 코어를 모두 사용해도 밀리지 않습니다.
     if (! WorkerPool::makeCurrentThreadRealtime (blockSize_ / sampleRate_))
     {
        #if defined(__APPLE__)
@@ -1479,7 +1649,7 @@ void RealtimePlayer::aheadLoop()
         const int owner = aheadOwner_.load (std::memory_order_acquire);
         if (owner == aheadRunning && ! a.wanted.load())
         {
-            // 다음 콜백부터 오디오 스레드가 만든다. 아직 옮기지 않은 위치는 넘겨준다
+            // 다음 콜백부터 오디오 스레드가 소리를 렌더링합니다. 아직 이동하지 않은 위치는 넘겨줍니다.
             const std::lock_guard<std::mutex> lock (a.transportLock);
             if (a.pendingSeek >= 0)
             {
@@ -1491,7 +1661,7 @@ void RealtimePlayer::aheadLoop()
             aheadOwner_.store (aheadReturned, std::memory_order_release);
             continue;
         }
-        // 지금 세대의 블록만 센다: 위치를 옮긴 뒤에는 낡은 블록이 버려지기 전에도 새 자리를 만들기 시작한다 (고리는 두 배)
+        // 지금 세대의 블록만 셉니다. 위치를 이동한 뒤에는 낡은 블록이 버려지기 전에도 새 위치의 블록을 렌더링하기 시작합니다. 그래서 링 버퍼는 두 배 크기입니다.
         const uint64_t w = a.written.load (std::memory_order_relaxed);
         const uint64_t r = a.read.load (std::memory_order_acquire);
         const uint32_t generation = a.generation.load (std::memory_order_acquire);
@@ -1561,7 +1731,7 @@ int RealtimePlayer::aheadSamples() const noexcept
 {
     if (ahead_ == nullptr || aheadOwner_.load() != aheadRunning)
         return 0;
-    // 지금 세대의 블록만 센다 (낡은 블록은 다음 콜백이 버린다)
+    // 지금 세대의 블록만 셉니다. 낡은 블록은 다음 콜백이 버립니다.
     const auto& a = *ahead_;
     const uint32_t generation = a.generation.load (std::memory_order_acquire);
     const uint64_t w = a.written.load (std::memory_order_acquire);
@@ -1592,19 +1762,19 @@ void RealtimePlayer::renderDirect (float* const* out, int numChannels, int numSa
         const int64_t stopAt = stopAt_.load();
         if (stopAt >= 0 && playing_.load() && seekRequest_.load() < 0)
         {
-            const int64_t left = stopAt - position_.load();   // 블록을 나눠 끝 샘플에서 멈춘다
+            const int64_t left = stopAt - position_.load();   // 블록을 나눠 끝 샘플에서 멈춥니다.
             if (left > 0 && left < n)
                 n = (int) left;
         }
         if (looping_.load() && playing_.load() && seekRequest_.load() < 0)
         {
             const int64_t end = loopEnd_.load();
-            const int64_t left = end - position_.load();   // 반복 끝 샘플에서 블록을 나눈다
+            const int64_t left = end - position_.load();   // 반복 끝 샘플에서 블록을 나눕니다.
             if (end > loopStart_.load() && left > 0 && left < n)
                 n = (int) left;
         }
         if (const int64_t countIn = countInLeft_.load(); countIn > 0 && countIn < n)
-            n = (int) countIn;   // 카운트인이 끝나는 샘플에서 나눈다
+            n = (int) countIn;   // 카운트인이 끝나는 샘플에서 나눕니다.
         processChunk (out, numChannels, offset, n);
         offset += n;
     }
@@ -1624,11 +1794,11 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
         releaseAll();
     if (playing && ! wasPlaying_)
         for (auto& t : tracks_)
-            t->chase = true;   // 멈춘 자리에서 다시 재생하면 그 앞에서 켰던 음은 멈출 때 꺼졌다
-    chunkRamp_ = wasPlaying_;   // 멈춰 있다가 바꾼 값은 바로 쓴다 (재생 전에 고친 곡이 새로 만든 재생기와 같다)
+            t->chase = true;   // 멈춘 위치에서 다시 재생하면 그 앞에서 켰던 음은 멈출 때 꺼졌습니다.
+    chunkRamp_ = wasPlaying_;   // 멈춰 있다가 변경한 값은 바로 사용합니다. 재생 전에 편집한 곡이 새로 생성한 재생기와 같아집니다.
     wasPlaying_ = playing;
     const int64_t pos = position_.load();
-    timeline_.record (clock_, pos, ! playing);   // 멈춘 동안은 곡선과 덕킹을 그 자리의 값에 붙든다
+    timeline_.record (clock_, pos, ! playing);   // 멈춘 동안은 오토메이션과 덕킹을 그 위치의 값에 고정합니다.
     chunkClock_ = clock_;
     clock_ += n;
 
@@ -1642,7 +1812,7 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
     chunkPlaying_ = playing;
     chunkAnySolo_ = std::any_of (tracks_.begin(), tracks_.end(), [] (const auto& t) { return t->solo.load(); });
 
-    // 트랙을 묶음마다 나눠 처리하고, 합치기는 정해진 순서로 한다 (일꾼 수와 상관없이 결과가 같다)
+    // 트랙을 묶음마다 나눠 처리하고 합치기는 고정된 순서로 합니다. 그래서 워커 스레드 수와 상관없이 결과가 같습니다.
     for (const auto& level : levels_)
     {
         currentLevel_ = &level;
@@ -1657,12 +1827,12 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
     {
         auto& t = *tracks_[ti];
         mixSends (t, n);
-        auto& destination = t.outputBus >= 0 ? buses_[(size_t) t.outputBus]->input : direct_;   // 서브그룹 버스나 마스터
+        auto& destination = t.outputBus >= 0 ? buses_[(size_t) t.outputBus]->input : direct_;   // 서브그룹 버스나 마스터로 보냅니다.
         for (int ch = 0; ch < 2; ++ch)
             destination.addFrom (ch, 0, t.post, ch, 0, n);
     }
     if (maxBusLatency_ > 0)
-        directAlign_.process (direct_, n);   // 버스 효과의 지연만큼 늦춰 버스와 맞춘다
+        directAlign_.process (direct_, n);   // 버스 효과의 레이턴시만큼 늦춰 버스와 맞춥니다.
     for (int ch = 0; ch < 2; ++ch)
         master_.addFrom (ch, 0, direct_, ch, 0, n);
 
@@ -1671,11 +1841,11 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
         for (int ch = 0; ch < 2; ++ch)
             master_.addFrom (ch, 0, b->input, ch, 0, n);
 
-    const int64_t masterClock = chunkClock_ - maxLatency_ - maxBusLatency_;   // 마스터에 모인 소리의 시계
+    const int64_t masterClock = chunkClock_ - maxLatency_ - maxBusLatency_;   // 마스터에 모인 소리의 시계입니다.
     applyFader (master_, n, *masterFader_, masterClock);
     for (auto& key : masterKeys_)
     {
-        // 정렬된 프리 페이더 신호를 버스 지연만큼 늦춘다
+        // 정렬된 프리 페이더 신호를 버스 레이턴시만큼 늦춥니다.
         const auto it = trackIndex_.find (key->source);
         const auto& source = it != trackIndex_.end() ? tracks_[it->second]->pre : silence_;
         for (int ch = 0; ch < 2; ++ch)
@@ -1706,7 +1876,7 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
         tapWrite_.store (w + (uint32_t) n, std::memory_order_release);
     }
 
-    // 메트로놈과 카운트인의 클릭은 미터 뒤에 더한다 (곡의 소리가 아니다)
+    // 메트로놈과 카운트인의 클릭은 곡의 소리가 아니므로 미터 뒤에 더합니다.
     if (countingIn)
     {
         const int64_t elapsed = countInTotal_ - countInLeft;
@@ -1733,8 +1903,8 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
 
     if (countingIn)
     {
-        // 카운트인이 끝나면 다음 블록부터 재생한다 (process 가 끝 샘플에서 블록을 나눴다)
-        int64_t expected = countInLeft;   // 그 사이에 멈췄거나 다시 시작했으면 그쪽을 따른다
+        // 카운트인이 끝나면 다음 블록부터 재생합니다. process가 끝 샘플에서 블록을 나눴습니다.
+        int64_t expected = countInLeft;   // 그 사이에 멈췄거나 다시 시작했으면 그 상태를 따릅니다.
         if (countInLeft_.compare_exchange_strong (expected, std::max<int64_t> (0, countInLeft - n)) && countInLeft - n <= 0)
         {
             clearClicks();
@@ -1757,7 +1927,7 @@ void RealtimePlayer::processChunk (float* const* out, int numChannels, int offse
         }
         else if (looping_.load() && loopEnd > loopStart && pos < loopEnd && next >= loopEnd && seekRequest_.load() < 0)
         {
-            applySeek (loopStart);   // 되돌아간다: 울리는 음을 끄고 컨트롤러를 그 자리의 값으로
+            applySeek (loopStart);   // 되돌아갑니다. 울리는 음을 끄고 컨트롤러를 그 위치의 값으로 보냅니다.
             clearClicks();
         }
         else if (next >= length)
@@ -1814,8 +1984,8 @@ void RealtimePlayer::renderTrack (size_t index)
     if (numInputs_ > 0 && (int) index == inputMonitor_.load (std::memory_order_relaxed))
         for (int ch = 0; ch < 2; ++ch)
             if (const float* source = input_[std::min (ch, numInputs_ - 1)]; source != nullptr)
-                t.pre.addFrom (ch, 0, source + chunkOffset_, n);   // 입력 모니터링: 악기 자리에 입력
-    const int64_t clock = chunkClock_ - t.chain.instrumentLatency;   // 악기에서 나온 소리의 시계
+                t.pre.addFrom (ch, 0, source + chunkOffset_, n);   // 입력 모니터링은 악기 위치에 입력을 더합니다.
+    const int64_t clock = chunkClock_ - t.chain.instrumentLatency;   // 악기에서 나온 소리의 시계입니다.
     auto& expression = t.chain.content->expression;
     if (expression.active())
         timeline_.forEachSpan (clock, n, [&] (int offset, int count, BlockPosition p)
@@ -1830,7 +2000,7 @@ void RealtimePlayer::renderTrack (size_t index)
         });
     for (const auto& source : t.chain.effects.sidechainSources())
     {
-        const auto& key = tracks_[trackIndex_.at (source)]->key;   // 앞 묶음에서 이미 처리했다 (정렬 전)
+        const auto& key = tracks_[trackIndex_.at (source)]->key;   // 앞 묶음에서 정렬 전 신호를 이미 처리했습니다.
         t.chain.effects.setSidechainInput (source, key.getReadPointer (0), key.getReadPointer (1));
     }
     t.chain.effects.process (t.pre, n, timeline_, clock);
@@ -1841,7 +2011,7 @@ void RealtimePlayer::renderTrack (size_t index)
 
     const float target = (! t.mute.load() && (! chunkAnySolo_ || t.solo.load())) ? 1.0f : 0.0f;
     if (! chunkRamp_)
-        t.gain = target;   // 멈춰 있을 때 바꾼 뮤트와 솔로는 바로 쓴다 (파일에서 끈 트랙이 첫 블록에 새지 않는다)
+        t.gain = target;   // 멈춰 있을 때 변경한 뮤트와 솔로는 바로 적용합니다. 그래서 파일에서 끈 트랙이 첫 블록에 새지 않습니다.
     if (t.gain != target || target != 1.0f)
     {
         for (int ch = 0; ch < 2; ++ch)
@@ -1869,7 +2039,7 @@ void RealtimePlayer::renderBus (size_t index)
         b.effects.setSidechainInput (source, key.getReadPointer (0), key.getReadPointer (1));
     }
     b.effects.process (b.input, n, timeline_, chunkClock_ - maxLatency_);
-    applyFader (b.input, n, b.fader, chunkClock_ - maxLatency_ - b.latency);   // 효과를 지난 소리의 곡 위치
+    applyFader (b.input, n, b.fader, chunkClock_ - maxLatency_ - b.latency);   // 효과를 지난 소리의 곡 위치입니다.
     const float target = b.mute.load() ? 0.0f : 1.0f;
     if (! chunkRamp_)
         b.muteGain = target;

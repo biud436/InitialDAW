@@ -1,4 +1,9 @@
-// 효과의 기본 프리셋 (형식마다 id 와 효과 객체). 프리셋을 입히면 곡에는 값이 그대로 남는다 (곡이 프리셋을 가리키지 않는다).
+/**
+ * 효과의 기본 프리셋입니다.
+ *
+ * 형식마다 id와 효과 객체를 둡니다.
+ * 프리셋을 적용하면 곡에는 값이 그대로 남고 곡이 프리셋을 가리키지 않습니다.
+ */
 #pragma once
 
 #include <juce_core/juce_core.h>
@@ -12,14 +17,27 @@ namespace mr
 struct EffectPreset
 {
     std::string id;
-    juce::var effect;   // "type" 을 포함한 효과 객체
+
+    /**
+     * "type"을 포함한 효과 객체
+     */
+    juce::var effect;
 };
 
-// 형식의 기본 프리셋 (화면 순서). 없으면 빈 목록
+/**
+ * 형식의 기본 프리셋 목록(화면 순서)을 반환합니다.
+ *
+ * 없으면 빈 목록을 반환합니다.
+ */
 const std::vector<EffectPreset>& effectPresets (const std::string& type);
 
-// effect 에 preset(같은 형식의 효과 객체)의 값을 입힌다: 매개변수는 프리셋의 것으로 바꾸고, 우회, 주석, 압축기의 사이드체인 키,
-// 프리셋 뒤에도 곡선을 둘 수 있는 매개변수의 곡선은 남긴다
+/**
+ * effect에 preset(같은 형식의 효과 객체)의 값을 적용합니다.
+ *
+ * 파라미터는 프리셋의 값으로 교체합니다.
+ * 바이패스, 주석, 컴프레서의 사이드체인 키는 유지합니다.
+ * 프리셋을 적용한 뒤에도 오토메이션을 둘 수 있는 파라미터의 오토메이션도 유지합니다.
+ */
 juce::var withPreset (const juce::var& effect, const juce::var& preset);
 
 } // namespace mr

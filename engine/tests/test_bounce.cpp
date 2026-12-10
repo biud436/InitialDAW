@@ -12,7 +12,9 @@ using namespace mr;
 namespace
 {
 
-// 4마디 쉬고 시작하는 리드(트랙 효과, 페이더, 밸런스, 센드), 사이드체인 키 트랙, 다른 트랙
+/**
+ * 4마디 쉬고 시작하는 리드(트랙 효과, 페이더, 밸런스, 센드), 사이드체인 키 트랙, 다른 트랙으로 된 곡입니다.
+ */
 std::string song (const std::string& leadMixer = R"({ "gainDb": -4, "pan": 0.4 })", const std::string& extraTracks = {})
 {
     return R"({ "tempo": 120, "timeSignature": [3, 4], "render": { "tailSeconds": 1 },
@@ -64,7 +66,7 @@ double maxDiff (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float
 TEST (bounce_keeps_only_the_track_and_its_keys)
 {
     const auto c = bounceComposition (parsed (song()), 1);
-    CHECK (! c.tracks[0].mixer.mute);   // 사이드체인 키
+    CHECK (! c.tracks[0].mixer.mute);   // 사이드체인 키입니다.
     CHECK (! c.tracks[1].mixer.mute);
     CHECK (c.tracks[2].mixer.mute);
     CHECK (c.buses[0].effects.empty());
@@ -83,11 +85,11 @@ TEST (bounced_audio_track_sounds_like_the_track)
         r = bounce.run (file);
     }
     CHECK (! r.silent);
-    CHECK_NEAR (r.startBeat, 12.0, 1.0e-9);   // 3/4 의 다섯째 마디 (첫 음은 12.5 박)
+    CHECK_NEAR (r.startBeat, 12.0, 1.0e-9);   // 첫 음표는 12.5박이므로 3/4의 다섯째 마디에서 시작합니다.
     CHECK (r.lengthSeconds > 2.0 && r.lengthSeconds < 6.0);
     CHECK (file.existsAsFile());
 
-    // 원래 트랙을 끄고 같은 믹서와 센드의 오디오 트랙을 더한 곡이 원래 곡과 같다 (24비트 안)
+    // 원래 트랙을 끄고 같은 믹서와 센드의 오디오 트랙을 추가한 곡이 24비트 안에서 원래 곡과 같습니다.
     const auto clip = R"(, { "name": "Lead audio", "instrument": "audio", "mixer": { "gainDb": -4, "pan": 0.4 },
       "sends": [ { "bus": "echo", "levelDb": -8 } ],
       "clips": [ { "file": ")" + file.getFullPathName().toStdString() + R"(", "startBeat": )" + juce::String (r.startBeat).toStdString()

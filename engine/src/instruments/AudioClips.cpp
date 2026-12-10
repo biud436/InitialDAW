@@ -28,8 +28,15 @@ namespace mr
 namespace
 {
 
-constexpr int minimumFade = 32;   // 클립 양 끝의 짧은 페이드 (샘플)
-constexpr int jumpFade = 64;      // 위치가 끊긴 블록의 처음
+/**
+ * 클립 양 끝의 짧은 페이드(샘플)
+ */
+constexpr int minimumFade = 32;
+
+/**
+ * 위치가 끊긴 블록의 처음에 적용하는 페이드(샘플)
+ */
+constexpr int jumpFade = 64;
 
 std::mutex& cacheMutex()
 {
@@ -42,7 +49,10 @@ juce::String cacheKey (const juce::File& file, double rate)
     return file.getFullPathName() + "|" + juce::String (rate) + "|" + juce::String (file.getLastModificationTime().toMilliseconds());
 }
 
-float fadeShape (double t)   // 0..1 -> 0..1 (사인 제곱)
+/**
+ * 0..1을 0..1로 변환하는 사인 제곱 페이드입니다.
+ */
+float fadeShape (double t)
 {
     const double s = std::sin (0.5 * juce::MathConstants<double>::pi * std::clamp (t, 0.0, 1.0));
     return (float) (s * s);
@@ -106,7 +116,11 @@ double clipLengthSeconds (const AudioClip& clip, const juce::File& songFolder)
 
 namespace
 {
-// 마커 밖의 빠르기 (박/초): sourceBpm, 없으면 끝 쪽 마커 사이
+/**
+ * 워프 마커 밖의 빠르기(박/초)를 반환합니다.
+ *
+ * sourceBpm이 있으면 그 값을 사용하고 없으면 끝 쪽 마커 사이의 빠르기를 사용합니다.
+ */
 double outerRate (const AudioClip& clip, const WarpPoint& a, const WarpPoint& b)
 {
     return clip.sourceBpm ? *clip.sourceBpm / 60.0 : (b.beat - a.beat) / (b.seconds - a.seconds);
@@ -163,7 +177,11 @@ double clipSongSecondsAt (const AudioClip& clip, const TempoMap& tempo, double s
 
 namespace
 {
-// 마커를 바꾼 뒤 클립 머리(offsetSeconds)의 박이 바뀐 만큼 startBeat 를 옮겨, 다른 자리가 곡의 같은 박에 남게 한다
+/**
+ * 워프 마커를 변경한 뒤 클립 머리(offsetSeconds)의 박이 바뀐 만큼 startBeat를 이동합니다.
+ *
+ * 그래서 다른 위치가 곡의 같은 박에 남습니다.
+ */
 AudioClip keepingPlace (const AudioClip& before, AudioClip after)
 {
     after.startBeat = std::max (0.0, before.startBeat + warpBeatAt (after, after.offsetSeconds) - warpBeatAt (before, before.offsetSeconds));
@@ -181,7 +199,7 @@ AudioClip withWarpMarkerAdded (const AudioClip& clip, const TempoMap& tempo, dou
     auto out = clip;
     if (clip.warp.size() < 2)
     {
-        // 지금의 지도 그대로: 클립 머리가 0 박
+        // 현재 워프 그대로의 박이고 클립 머리가 0박입니다.
         auto localBeat = [&] (double s) { return tempo.beatAt (clipSongSecondsAt (clip, tempo, s)) - clip.startBeat; };
         out.warp.clear();
         for (const double s : { clip.offsetSeconds, sourceSeconds, clip.offsetSeconds + lengthSeconds })
@@ -191,7 +209,7 @@ AudioClip withWarpMarkerAdded (const AudioClip& clip, const TempoMap& tempo, dou
     else
         out.warp.push_back ({ sourceSeconds, warpBeatAt (clip, sourceSeconds) });
     std::sort (out.warp.begin(), out.warp.end(), [] (const WarpPoint& a, const WarpPoint& b) { return a.seconds < b.seconds; });
-    // 같은 자리(1 ms 안)의 마커는 하나로
+    // 같은 위치(1 ms 안)의 마커는 하나로 합칩니다.
     std::vector<WarpPoint> unique;
     for (const auto& w : out.warp)
         if (unique.empty() || (w.seconds > unique.back().seconds + 1.0e-3 && w.beat > unique.back().beat + 1.0e-6))
@@ -226,7 +244,7 @@ AudioClip withWarpMarkerRemoved (const AudioClip& clip, size_t index)
     if (out.warp.size() < 2)
     {
         out.warp.clear();
-        return out;   // 지도가 sourceBpm 이나 파일의 초로 돌아간다 (클립 머리는 제자리)
+        return out;   // 워프가 sourceBpm이나 파일의 초로 돌아가고 클립 머리는 제자리에 둡니다.
     }
     return keepingPlace (clip, out);
 }
@@ -256,7 +274,7 @@ std::vector<WarpPoint> quantizedWarp (const AudioClip& clip, const TempoMap& tem
     std::vector<Mark> marks;
     marks.push_back ({ s0, songBeat (s0), songBeat (s0), 0.0, true });
     const double strength = std::clamp (o.strength, 0.0, 1.0);
-    constexpr double edge = 0.01;   // 클립 끝에 붙은 어택은 옮기지 않는다
+    constexpr double edge = 0.01;   // 클립 끝에 붙은 어택은 이동하지 않습니다.
     for (const double s : onsets)
     {
         if (s <= s0 + edge || s >= s1 - edge)
@@ -266,7 +284,7 @@ std::vector<WarpPoint> quantizedWarp (const AudioClip& clip, const TempoMap& tem
         marks.push_back ({ s, b, b + (t - b) * strength, std::abs (t - b), false });
     }
     marks.push_back ({ s1, songBeat (s1), songBeat (s1), 0.0, true });
-    // 순서가 뒤집히거나 같은 자리로 가거나, 마커 사이가 4배 넘게 늘고 줄면 옮길 거리가 큰 쪽을 뺀다
+    // 순서가 뒤집히거나 같은 위치로 가거나 마커 사이가 4배 넘게 늘고 줄면 이동할 거리가 큰 쪽을 제외합니다.
     for (bool changed = true; changed;)
     {
         changed = false;
@@ -430,7 +448,11 @@ std::shared_ptr<const juce::AudioBuffer<float>> clipAudio (const AudioClip& clip
 namespace
 {
 
-// 클립 소리의 음높이 프레임 (60~1500 Hz): 높이를 편집할 때마다 다시 재지 않게 최근 여덟 클립을 둔다
+/**
+ * 클립 소리의 음높이 프레임(60~1500 Hz)을 반환합니다.
+ *
+ * 음높이를 편집할 때마다 다시 측정하지 않도록 최근 여덟 클립의 결과를 보관합니다.
+ */
 std::vector<PitchFrame> clipPitchFrames (const juce::String& key, double sampleRate, const std::function<std::vector<float>()>& mono)
 {
     static std::vector<std::pair<juce::String, std::shared_ptr<const std::vector<PitchFrame>>>> recent;
@@ -453,8 +475,14 @@ std::vector<PitchFrame> clipPitchFrames (const juce::String& key, double sampleR
     return *frames;
 }
 
-// 늘이고 음높이를 바꾼 클립의 소리: 곡의 클립 시작부터 끝까지 (렌더 샘플레이트, 스테레오). 같은 클립과 템포는 한 번만 만든다.
-// 블록마다 곡 위치에 맞는 파일 위치까지 입력을 앞서 넣어 (늘이기의 지연만큼) 늘이는 비율이 템포를 따라 바뀐다. 씨앗이 고정이라 결과가 같다
+/**
+ * 타임 스트레치와 피치 시프트를 적용한 클립의 소리를 렌더링합니다.
+ *
+ * 곡의 클립 시작부터 끝까지의 소리이고 렌더링 샘플레이트의 스테레오입니다.
+ * 같은 클립과 템포는 한 번만 렌더링합니다.
+ * 블록마다 곡 위치에 맞는 파일 위치까지 입력을 타임 스트레치의 레이턴시만큼 앞서 넘기므로 늘이는 비율이 템포를 따라 바뀝니다.
+ * 시드가 고정이므로 결과가 같습니다.
+ */
 std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip& spec, const TempoMap& tempo, const juce::File& folder,
                                                                  double sampleRate, std::string& error)
 {
@@ -502,7 +530,7 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip
         error = "the clip is empty";
         return nullptr;
     }
-    // 파일 쪽: 클립의 소리 뒤에 넉넉한 무음 (늘이기가 앞서 읽는다)
+    // 파일 쪽 입력은 클립의 소리 뒤에 넉넉한 무음을 둡니다. 타임 스트레치가 앞서 읽기 때문입니다.
     const int pad = (int) (sr * 4.0);
     juce::AudioBuffer<float> input (2, (int) srcFrames + pad);
     input.clear();
@@ -511,7 +539,7 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip
     auto out = std::make_shared<juce::AudioBuffer<float>> (2, (int) frames);
     out->clear();
 
-    // 음높이 교정과 음마다의 높이 편집: 클립 소리의 모노에서 잰 곡선 (input 의 0 번 샘플이 offsetSeconds)
+    // 피치 보정과 오디오 음표마다의 피치 편집은 클립 소리의 모노에서 측정한 곡선입니다. input의 0번 샘플이 offsetSeconds입니다.
     std::vector<CorrectionPoint> correction;
     if (spec.pitchCorrection || ! spec.pitchEdits.empty())
     {
@@ -530,13 +558,13 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip
         if (! spec.pitchEdits.empty())
             correction = pitchEditCurve (frames, spec.pitchEdits, spec.offsetSeconds, correction);
     }
-    // 포먼트는 교정의 설정을 따르고, 교정 없이 높이를 편집했으면 지킨다
+    // 포먼트는 피치 보정의 설정을 따르고 피치 보정 없이 피치 편집만 했으면 유지합니다.
     const bool formant = spec.pitchCorrection ? spec.pitchCorrection->formant : ! spec.pitchEdits.empty();
     signalsmith::stretch::SignalsmithStretch<float> stretch (1);
     stretch.presetDefault (2, (float) sr);
     stretch.setTransposeSemitones ((float) spec.pitchSemitones);
     if (formant)
-        stretch.setFormantFactor (1.0f, true);   // 음높이를 바꿔도 포먼트는 그대로
+        stretch.setFormantFactor (1.0f, true);   // 음높이를 변경해도 포먼트는 그대로 둡니다.
     auto srcAt = [&] (int64_t j) { return (clipSourceAt (spec, tempo, (double) (first + j) / sr) - spec.offsetSeconds) * sr; };
     auto lead = [&] (double rate) { return (double) stretch.inputLatency() + rate * stretch.outputLatency(); };
     constexpr int block = 256;
@@ -550,14 +578,14 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip
     for (int64_t j = 0; j < frames; j += block)
     {
         const int n = (int) std::min<int64_t> (block, frames - j);
-        // 이번에 바꾼 높이는 출력 지연만큼 뒤의 소리에 들린다: 그 자리의 교정을 쓴다
+        // 이번에 변경한 음높이는 출력 레이턴시만큼 뒤의 소리에 들리므로 그 위치의 보정 값을 사용합니다.
         if (! correction.empty())
         {
             const double at = srcAt (std::min (frames, j + n / 2 + stretch.outputLatency())) / sr;
             stretch.setTransposeSemitones ((float) (spec.pitchSemitones + correctionAt (correction, at)));
             if (formant)
             {
-                // 포먼트를 재는 기본 주파수는 잰 음높이로 준다 (스스로 재게 두면 높이가 원래 쪽으로 돌아간다)
+                // 포먼트의 기본 주파수는 측정한 음높이로 전달합니다. Signalsmith가 스스로 측정하게 두면 음높이가 원래 쪽으로 돌아갑니다.
                 const double midi = measuredPitchAt (correction, at);
                 stretch.setFormantBase (midi > 0.0 ? (float) (440.0 * std::pow (2.0, (midi - 69.0) / 12.0) / sr) : 0.0f);
             }
@@ -581,9 +609,14 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderStretched (const AudioClip
 #endif
 }
 
-// 마커마다 자른 클립의 소리: 마커 사이 조각을 곡의 그 자리에서 원래 빠르기로 튼다. 조각이 자리보다 길면 다음 자리에서 자르고,
-// 짧으면 다음 조각 앞에서 멈춘다 (틈은 무음). 자르는 자리는 마커의 10 ms 앞이다 (마커보다 먼저 시작한 어택의 머리가 제 조각에 남는다).
-// 조각의 끝은 3 ms, 머리는 1 ms 로 키우고 줄인다
+/**
+ * 워프 마커마다 자른 클립의 소리를 렌더링합니다.
+ *
+ * 마커 사이 조각을 곡의 그 위치에서 원래 빠르기로 재생합니다.
+ * 조각이 자리보다 길면 다음 위치에서 자르고 짧으면 다음 조각 앞에서 멈추며 틈은 무음입니다.
+ * 자르는 위치는 마커의 10 ms 앞입니다. 그래서 마커보다 먼저 시작한 어택의 머리가 자기 조각에 남습니다.
+ * 조각의 머리는 1 ms에 걸쳐 키우고 끝은 3 ms에 걸쳐 줄입니다.
+ */
 std::shared_ptr<const juce::AudioBuffer<float>> renderSliced (const AudioClip& spec, const TempoMap& tempo, const juce::File& folder,
                                                                double sampleRate, std::string& error)
 {
@@ -625,7 +658,7 @@ std::shared_ptr<const juce::AudioBuffer<float>> renderSliced (const AudioClip& s
     const int fadeIn = std::max (1, (int) std::lround (0.001 * sr)), fadeOut = std::max (1, (int) std::lround (0.003 * sr));
     const int64_t pre = (int64_t) std::lround (0.01 * sr);
     const int64_t clipStart = (int64_t) std::llround (s0 * sr);
-    // 조각 k 가 시작하는 파일의 샘플과 곡의 샘플 (클립 머리는 앞당기지 않는다)
+    // 조각 k가 시작하는 파일의 샘플과 곡의 샘플입니다. 클립 머리는 앞당기지 않습니다.
     auto fileStart = [&] (size_t k) { return k == 0 ? clipStart : std::max (clipStart, (int64_t) std::llround (cuts[k] * sr) - pre); };
     auto songStart = [&] (size_t k) { return k == 0 ? (int64_t) 0 : songSample (cuts[k]) - ((int64_t) std::llround (cuts[k] * sr) - fileStart (k)); };
     for (size_t k = 0; k + 1 < cuts.size(); ++k)
@@ -688,7 +721,7 @@ std::shared_ptr<const ClipPeaks> clipPeaks (const juce::File& file, bool reverse
         {
             if (reversed)
             {
-                // 거꾸로 돌린 파일의 [at, at + n) 은 원래 파일의 [frames - at - n, frames - at) 를 뒤집은 것
+                // 거꾸로 돌린 파일의 [at, at + n)은 원래 파일의 [frames - at - n, frames - at)를 뒤집은 소리입니다.
                 const float* src = decoded->channels[c].data() + (frames - at - n);
                 float* dst = buffer.getWritePointer ((int) c);
                 for (int i = 0; i < n; ++i)
@@ -718,7 +751,7 @@ std::shared_ptr<const ClipPeaks> clipPeaks (const juce::File& file, bool reverse
 
 juce::File reversedCopyOf (const juce::File& file)
 {
-    // 파일마다 (경로, 수정 시각, 크기) 한 폴더: 이름은 "<원래 이름> reversed.wav" (샘플러가 곡 폴더에 복사해도 알아보게)
+    // 파일(경로, 수정 시각, 크기)마다 폴더 하나를 둡니다. 파일 이름은 "<원래 이름> reversed.wav"이므로 샘플러가 곡 폴더에 복사해도 알아볼 수 있습니다.
     const auto stamp = juce::String::toHexString (file.getFullPathName().hashCode64()) + "-"
                        + juce::String::toHexString (file.getLastModificationTime().toMilliseconds()) + "-" + juce::String::toHexString (file.getSize());
     return juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("InitialDAW-reversed").getChildFile (stamp)
@@ -775,12 +808,12 @@ AutomationLane mirroredLane (const AutomationLane& lane, double length)
         AutomationPoint q { length - from.beat, from.value, CurveShape::linear };
         if (j + 1 < n)
         {
-            // 거꾸로 지나는 칸 [q, 다음 점] 은 원래의 칸 [p[n-2-j], p[n-1-j]] 이다. 모양은 그 칸의 것 (사인, 지수, 곧은 선은 거울에도 같다)
+            // 거꾸로 지나는 칸 [q, 다음 포인트]는 원래의 칸 [p[n-2-j], p[n-1-j]]입니다. 모양은 그 칸의 모양이고 사인, 지수, 직선은 뒤집어도 같습니다.
             const auto& segment = p[n - 2 - j];
             q.curve = segment.curve;
             if (segment.curve == CurveShape::step)
             {
-                // 뛰기는 칸의 끝 값을 붙든다: 같은 자리에 그 값의 점을 하나 더
+                // step은 칸의 끝 값을 유지하므로 같은 위치에 그 값의 포인트를 하나 더 추가합니다.
                 out.points.push_back ({ q.beat, q.value, CurveShape::step });
                 q.value = segment.value;
             }
@@ -802,8 +835,8 @@ AudioClip withClipReversed (const AudioClip& clip, double fileSeconds)
     if (clip.lengthSeconds || clip.offsetSeconds > 0.0)
         out.lengthSeconds = tidy (length);
     else
-        out.lengthSeconds.reset();   // 파일 전체
-    // 워프 마커: 파일의 초는 거울 자리, 박은 클립 안에서 거울 자리 (박의 차이만 쓰이니 같은 박 범위에 둔다)
+        out.lengthSeconds.reset();   // 파일 전체입니다.
+    // 워프 마커의 파일의 초와 박을 모두 대칭 위치로 이동합니다. 박은 차이만 사용하므로 클립 안의 같은 박 범위에 둡니다.
     out.warp.clear();
     if (! clip.warp.empty())
     {
@@ -835,12 +868,12 @@ std::optional<std::pair<AudioClip, AudioClip>> crossfadedClips (const AudioClip&
     if (bStart < aStart || bEnd <= aEnd)
         return std::nullopt;
     auto x = a, y = b;
-    double from = bStart, to = aEnd;   // 겹친 곡의 초
+    double from = bStart, to = aEnd;   // 겹친 곡의 초입니다.
     if (aEnd <= bStart + 1.0e-3)
     {
         if (bStart - aEnd > 1.0e-3 || lengthSeconds <= 0.0)
             return std::nullopt;
-        // 맞붙은 두 클립: a 는 파일의 뒤쪽 소리로, b 는 앞쪽 소리로 늘인다 (이음매의 앞뒤 반씩, 한쪽이 모자라면 다른 쪽에서)
+        // 맞붙은 두 클립: a는 파일의 뒤쪽 소리로, b는 앞쪽 소리로 연장합니다. 이음매의 앞뒤로 절반씩 연장하고 한쪽이 모자라면 다른 쪽에서 채웁니다.
         double fileA = 0.0, fileB = 0.0;
         if (const auto info = audioFileInfo (clipFile (a, songFolder)))
             fileA = info->seconds();
@@ -864,7 +897,7 @@ std::optional<std::pair<AudioClip, AudioClip>> crossfadedClips (const AudioClip&
     }
     if (to - from < 1.0e-3)
         return std::nullopt;
-    // 같은 파일의 같은 자리가 겹치면 (나눈 클립) 두 소리가 같아 크기를 더하고, 아니면 힘을 더한다
+    // 분할한 클립처럼 같은 파일의 같은 위치가 겹치면 두 소리가 같으므로 크기를 더하고 아니면 전력을 더합니다.
     bool same = a.file == b.file && a.reverse == b.reverse;
     for (const double t : { from, 0.5 * (from + to), to })
         same = same && std::abs (clipSourceAt (x, tempo, t) - clipSourceAt (y, tempo, t)) < 1.0e-4;
@@ -968,7 +1001,7 @@ void AudioClipPlayer::prepareLoop()
         if (stopping_)
             return;
         if (request_ != nullptr)
-            continue;   // 준비하는 동안 더 새 목록이 왔다
+            continue;   // 준비하는 동안 더 새 목록이 도착했습니다.
         handoff_.collect();
         handoff_.post (std::move (list));
     }
@@ -981,14 +1014,14 @@ std::unique_ptr<AudioClipPlayer::ClipList> AudioClipPlayer::makeList (const std:
     for (const auto& spec : clips)
     {
         if (spec.muted)
-            continue;   // 고르지 않은 테이크
+            continue;   // 선택하지 않은 테이크입니다.
         std::string error;
         Clip c;
         c.start = (int64_t) std::llround (tempo.secondsAt (spec.startBeat) * sampleRate_);
-        bool rendered = false;   // data 가 곡의 클립 시작부터의 소리다 (늘이고 음높이를 바꾼 소리)
+        bool rendered = false;   // data가 곡의 클립 시작부터의 소리(타임 스트레치와 피치 시프트를 적용한 소리)인지 여부입니다.
         if (spec.stretched())
         {
-            // 늘이고 음높이를 바꾼 소리는 클립의 처음부터 끝까지 미리 만들어 둔다
+            // 타임 스트레치와 피치 시프트를 적용한 소리는 클립의 처음부터 끝까지 미리 렌더링해 둡니다.
             c.data = spec.warpSlices && spec.warp.size() >= 2 ? renderSliced (spec, tempo, songFolder_, sampleRate_, error)
                                                               : renderStretched (spec, tempo, songFolder_, sampleRate_, error);
             if (c.data != nullptr)
@@ -1022,7 +1055,7 @@ std::unique_ptr<AudioClipPlayer::ClipList> AudioClipPlayer::makeList (const std:
         c.fadeOutShape = spec.fadeOutShape;
         if (! spec.gainCurve.empty())
         {
-            // 게인 곡선: 칸마다 그 자리 소리의 파일의 초에서 읽는다 (늘인 클립은 곡의 초에서 파일의 초로)
+            // 게인 곡선은 칸마다 그 위치 소리의 파일의 초에서 읽습니다. 타임 스트레치한 클립은 곡의 초를 파일의 초로 변환합니다.
             c.envelope.resize ((size_t) (c.length / envelopeStep + 2));
             for (size_t g = 0; g < c.envelope.size(); ++g)
             {
@@ -1106,7 +1139,7 @@ void AudioClipPlayer::render (juce::AudioBuffer<float>& buffer, int numSamples, 
             right[i] += inR[src] * g;
         }
     }
-    // 처음 블록과 탐색이나 반복으로 위치가 끊긴 블록은 짧게 키운다
+    // 처음 블록과 탐색이나 반복으로 위치가 끊긴 블록은 소리를 짧게 키웁니다.
     if (blockStart != lastEnd_)
     {
         const int n = std::min (jumpFade, numSamples);

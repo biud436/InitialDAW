@@ -20,10 +20,18 @@ enum class Window { straight16, straight32, triplet };
 struct QNote
 {
     int pitch = 60;
-    int start = 0, end = 0;   // divisions (곡 처음부터)
+
+    /**
+     * 시작과 끝(곡 처음부터의 divisions)
+     */
+    int start = 0, end = 0;
     int velocity = 0;
     std::string lyric;
-    std::vector<int> grace;   // 앞꾸밈음의 음높이
+
+    /**
+     * 앞꾸밈음의 음높이
+     */
+    std::vector<int> grace;
     bool rolled = false, staccato = false;
 };
 
@@ -42,7 +50,9 @@ struct Value
     bool triplet;
 };
 
-// 긴 것부터
+/**
+ * 음가 목록(긴 음가부터)
+ */
 constexpr Value values[] = { { 144, "whole", 1, false }, { 96, "whole", 0, false }, { 72, "half", 1, false }, { 48, "half", 0, false },
                              { 36, "quarter", 1, false }, { 24, "quarter", 0, false }, { 18, "eighth", 1, false }, { 16, "quarter", 0, true },
                              { 12, "eighth", 0, false }, { 9, "16th", 1, false }, { 8, "eighth", 0, true }, { 6, "16th", 0, false },
@@ -51,7 +61,7 @@ constexpr Value values[] = { { 144, "whole", 1, false }, { 96, "whole", 0, false
 int beatLength (int beatsPerBar, int beatUnit)
 {
     if (beatUnit == 8 && beatsPerBar % 3 == 0)
-        return 36;   // 3/8, 6/8, 9/8, 12/8 은 점4분음표가 박
+        return 36;   // 3/8, 6/8, 9/8, 12/8은 점4분음표가 한 박입니다.
     return std::max (3, 4 * Q / beatUnit);
 }
 
@@ -59,7 +69,11 @@ double gridOf (Window w) { return w == Window::triplet ? 1.0 / 6.0 : w == Window
 
 double distanceToGrid (double offset, double grid) { return std::abs (offset - std::round (offset / grid) * grid); }
 
-// GM 드럼 건반의 타악기 보표 자리 (5선의 글자와 옥타브)와 머리
+/**
+ * GM 드럼 건반의 타악기 보표 위치와 음표 머리입니다.
+ *
+ * 위치는 5선의 글자와 옥타브로 나타냅니다.
+ */
 struct DrumPlace
 {
     int step, octave;
@@ -85,7 +99,7 @@ DrumPlace drumPlace (int pitch)
         case 51: case 59: return { 3, 5, "x" };          // 라이드: F5
         case 53: return { 3, 5, "diamond" };             // 라이드 벨
         case 52: case 55: return { 6, 5, "x" };          // 차이나, 스플래시: B5
-        default: return { 6, 4, "" };                    // 그 밖: B4
+        default: return { 6, 4, "" };                    // 그 밖의 건반: B4
     }
 }
 
@@ -113,7 +127,8 @@ KeySignature scoreKey (const Composition& c, const std::vector<size_t>& tracks, 
                 end = std::max (end, n.startBeat + n.durationBeat);
             }
     auto key = estimateKey (weights);
-    // 나란한조는 음이 같아 표로 가르기 어렵다: 곡 끝에 울리는 가장 낮은 음이 나란한조의 으뜸음이면 그쪽
+    // 나란한조는 구성음이 같아 표만으로 구분하기 어렵습니다.
+    // 그래서 곡 끝에 울리는 가장 낮은 음이 나란한조의 으뜸음이면 나란한조를 선택합니다.
     int bass = 1000;
     for (const size_t t : tracks)
         if (t < c.tracks.size())
@@ -140,7 +155,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
             if (c.tracks[i].instrument != "audio" && ! c.tracks[i].notes.empty())
                 chosen.push_back (i);
     auto isPercussion = [&] (const TrackSpec& t) { return options.percussion ? options.percussion (t) : false; };
-    // 한 파트로 묶인 트랙들 (scorePart 가 같은 음 있는 트랙, 곡의 순서). 묶이지 않으면 그 트랙 하나
+    // 한 파트로 묶인 트랙들을 곡의 순서로 반환합니다. scorePart가 같고 음표가 있는 트랙이 한 파트입니다.
+    // 묶이지 않은 트랙은 그 트랙 하나만 반환합니다.
     auto groupOf = [&] (size_t t)
     {
         std::vector<size_t> group;
@@ -155,14 +171,14 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
             group = { t };
         return group;
     };
-    // 조는 곡의 것이다: 고른 트랙이 아니라 타악기와 오디오를 뺀 모든 트랙의 음으로
+    // 조는 곡 전체의 조입니다. 선택한 트랙 대신 타악기와 오디오를 뺀 모든 트랙의 음표로 결정합니다.
     std::vector<size_t> pitched;
     for (size_t t = 0; t < c.tracks.size(); ++t)
         if (c.tracks[t].instrument != "audio" && ! isPercussion (c.tracks[t]))
             pitched.push_back (t);
     score.key = scoreKey (c, pitched, &score.keyEstimated);
 
-    // 마디
+    // 마디를 계산합니다.
     const auto meters = c.meters();
     double end = options.endBeat.value_or (0.0);
     if (! options.endBeat)
@@ -202,7 +218,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
     };
     const int scoreEnd = frames.back().start + frames.back().length;
 
-    // 마디마다의 조
+    // 마디마다의 조를 계산합니다.
     auto keyAt = [&] (double beat)
     {
         KeySignature k = score.key;
@@ -242,7 +258,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
         std::vector<size_t> staffTrack;
         if (group.size() > 1)
         {
-            // 묶인 트랙: 트랙마다 보표 하나 (손을 가르는 것은 음높이가 아니라 트랙이다)
+            // 묶인 트랙은 트랙마다 보표 하나를 사용합니다. 두 손은 음높이가 아니라 트랙으로 구분합니다.
             for (const size_t g : group)
             {
                 staffNotes.emplace_back();
@@ -255,7 +271,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
         }
         else
         {
-            // 큰보표: 건반 악기이고 음이 가운데 C 의 위아래에 고루 있을 때 (선율만 있는 피아노 트랙은 보표 하나)
+            // 건반 악기이고 음이 가운데 C의 위아래에 고루 있으면 큰보표를 사용합니다.
+            // 선율만 있는 피아노 트랙은 보표 하나를 사용합니다.
             bool grand = ! part.percussion && (options.grandStaff ? options.grandStaff (track) : isGrandStaffInstrument (track.instrument));
             if (grand && ! options.grandStaff)
             {
@@ -278,7 +295,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 part.clefs = { clefFor (staffNotes[0], track.transpose) };
         }
 
-        constexpr double pedalThreshold = 40.0;   // 반 페달부터 음을 붙든다
+        constexpr double pedalThreshold = 40.0;   // 반 페달부터 음을 유지합니다.
         auto pedalLane = [&] (size_t staff) -> const AutomationLane*
         {
             const auto& lanes = c.tracks[staffTrack[staff]].automation;
@@ -326,10 +343,11 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
 
         for (size_t staff = 0; staff < staffNotes.size(); ++staff)
         {
-            // 펼쳐 친 화음(스트럼): 앞 음과 0.05 박 안에 이어 시작한 음은 묶음 전체가 0.2 박 안이면 묶음의 첫 시작으로 읽는다
+            // 펼쳐 친 화음(스트럼)을 찾습니다.
+            // 앞 음과 0.05박 안에 이어 시작한 음은 묶음 전체가 0.2박 안이면 묶음의 첫 시작으로 간주합니다.
             std::vector<const Note*> byStart (staffNotes[staff].begin(), staffNotes[staff].end());
             std::stable_sort (byStart.begin(), byStart.end(), [] (const Note* x, const Note* y) { return x->startBeat < y->startBeat; });
-            // 앞꾸밈음: 본 음의 0.15 박 안에 앞선 아주 짧은 음은 음가를 갖지 않고 본 음에 붙는다
+            // 본 음보다 0.15박 안에서 앞선 아주 짧은 음은 앞꾸밈음으로 간주합니다. 앞꾸밈음은 음가 없이 본 음에 붙습니다.
             std::map<const Note*, std::vector<int>> graces;
             {
                 std::vector<const Note*> kept;
@@ -360,7 +378,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 std::vector<const Note*> cluster;
                 auto close = [&]
                 {
-                    // 묶음의 거의 같은 끝(0.06 박 안)은 가장 늦은 끝으로
+                    // 묶음에서 거의 같은 끝(0.06박 안)은 가장 늦은 끝으로 맞춥니다.
                     if (cluster.size() >= 2 && cluster.back()->startBeat - cluster.front()->startBeat >= 0.04)
                         rolled.insert (cluster.begin(), cluster.end());
                     std::vector<std::pair<double, const Note*>> ends;
@@ -391,7 +409,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 }
                 close();
             }
-            // 끊어 쓴 음의 끝: 다음 시작과의 작은 틈(16분음표 아래이고 두 시작 사이의 30% 아래)은 다음 시작까지 읽는다
+            // 끊어 적은 음의 끝을 다음 시작까지 늘입니다.
+            // 다음 시작과의 틈이 16분음표보다 작고 두 시작 사이의 30%보다 작을 때 적용합니다.
             std::vector<double> starts;
             for (const auto* n : staffNotes[staff])
                 starts.push_back (begins[n]);
@@ -408,14 +427,14 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                         end = *next;
                     else if (! part.percussion && span <= 1.0 + 1.0e-9 && end - begins[n] <= 0.65 * span && ! pedalDown (staff, begins[n] + 0.02))
                     {
-                        // 스타카토: 페달 없이 다음 음까지의 절반 남짓만 울린 음은 온 음가에 점을 찍는다
+                        // 페달 없이 다음 음까지의 절반 남짓만 울린 음은 스타카토입니다. 온 음가로 적고 스타카토 점을 찍습니다.
                         end = *next;
                         staccato.insert (n);
                     }
                 }
                 ends[n] = end;
             }
-            // 4분음표 칸마다의 격자
+            // 4분음표 칸마다 격자를 선택합니다.
             std::map<std::pair<size_t, int>, std::vector<double>> offsets;
             auto place = [&] (double beat, size_t& m, int& w, double& offset)
             {
@@ -424,7 +443,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 w = (int) std::floor (rel + 1.0e-9);
                 offset = rel - w;
             };
-            // 격자는 음의 시작으로 고른다 (끊어 친 끝은 믿기 어렵다). 끝은 그 칸의 격자에 맞춘다
+            // 격자는 음의 시작으로 선택합니다. 끊어 친 음의 끝은 신뢰하기 어렵기 때문입니다.
+            // 음의 끝은 그 칸의 격자로 퀀타이즈합니다.
             for (const auto* n : staffNotes[staff])
             {
                 size_t m;
@@ -445,7 +465,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                     triplet += distanceToGrid (o, 1.0 / 6.0);
                     fine = fine || distanceToGrid (o, 0.25) > 0.0626;
                 }
-                // 셋잇단은 곧은 격자보다 뚜렷이 맞을 때만 (조금씩 어긋난 펼친 화음은 곧은 격자의 한 자리로)
+                // 셋잇단은 곧은 격자보다 뚜렷이 잘 맞을 때만 선택합니다.
+                // 조금씩 어긋난 펼친 화음은 곧은 격자의 한 위치로 모읍니다.
                 windows[key] = windowLength >= 1.0 - 1.0e-9 && triplet + 1.0e-9 < straight * 0.6 ? Window::triplet
                              : fine ? Window::straight32 : Window::straight16;
             }
@@ -488,7 +509,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 notes.push_back (q);
             }
 
-            // 경계: 음의 시작과 끝, 마디 줄
+            // 음의 시작과 끝, 마디선을 경계로 모읍니다.
             std::set<int> cuts;
             for (const auto& f : frames)
                 cuts.insert (f.start);
@@ -506,7 +527,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                     break;
                 const size_t m = measureOfBeat (a / (double) Q);
                 const auto& frame = frames[m];
-                // 이 사이에 울리는 음 (높이마다 하나)
+                // 이 사이에 울리는 음을 음높이마다 하나씩 모읍니다.
                 std::map<int, const QNote*> sounding;
                 for (const auto& q : notes)
                     if (q.start <= a && a < q.end)
@@ -515,7 +536,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                         if (slot == nullptr || q.start == a)
                             slot = &q;
                     }
-                // 음가로 쪼갠다
+                // 음가 단위로 나눕니다.
                 const int beatLen = beatLength (frame.beatsPerBar, frame.beatUnit);
                 auto isTriplet = [&] (int pos) { return windowAt (m, pos / Q) == Window::triplet && (pos / Q + 1) * Q <= frame.length; };
                 auto allowed = [&] (int pos, const Value& v)
@@ -533,10 +554,10 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                             return false;
                     }
                     else if (pos / beatLen != (pos + v.duration - 1) / beatLen)
-                        return false;   // 박을 넘지 않는다
+                        return false;   // 박 경계를 넘지 않습니다.
                     for (int w = pos / Q; w <= (pos + v.duration - 1) / Q; ++w)
                         if (isTriplet (w * Q) && (pos > w * Q || pos + v.duration < std::min ((w + 1) * Q, frame.length)))
-                            return false;   // 셋잇단 칸은 통째로만 덮는다
+                            return false;   // 셋잇단 칸은 칸 전체로만 덮습니다.
                     return true;
                 };
                 std::vector<NotatedEvent> pieces;
@@ -610,7 +631,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 }
             }
 
-            // 마디마다: 마디 전체 쉼표, 셋잇단 묶음, 임시표
+            // 마디마다 마디 전체 쉼표, 셋잇단 묶음, 임시표를 결정합니다.
             for (auto& measure : part.measures)
             {
                 auto& events = measure.staves[staff];
@@ -638,7 +659,7 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                     }
                 if (part.percussion)
                     continue;
-                std::map<std::pair<int, int>, int> state;   // (글자, 옥타브) -> 지금의 변화
+                std::map<std::pair<int, int>, int> state;   // (글자, 옥타브) -> 현재의 변화
                 for (auto& e : events)
                     for (auto& p : e.pitches)
                     {
@@ -664,7 +685,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                 d.text = text;
                 part.measures[m].directions.push_back (d);
             };
-            // 페달: 묶인 트랙 가운데 CC64 곡선이 있는 첫 트랙. 떼고 0.3 박 안에 다시 밟으면 갈아 밟기
+            // 페달은 묶인 트랙 가운데 CC64 오토메이션이 있는 첫 트랙에서 읽습니다.
+            // 뗀 뒤 0.3박 안에 다시 밟으면 페달을 교체해 밟은 것으로 간주합니다.
             for (size_t staff = 0; staff < staffNotes.size(); ++staff)
                 if (const auto* lane = pedalLane (staff))
                 {
@@ -700,7 +722,8 @@ Score buildScore (const Composition& c, const ScoreOptions& options)
                         direction (last - 0.25, "pedal-stop", {});
                     break;
                 }
-            // 셈여림: 마디마다 친 음의 세기 평균 (맨 위 보표의 음이 있으면 그것으로). 한 마디만 튄 것은 적지 않는다
+            // 셈여림은 마디마다 친 음의 벨로시티 평균으로 결정합니다. 맨 위 보표에 음이 있으면 그 음만 사용합니다.
+            // 한 마디만 튄 셈여림은 적지 않습니다.
             auto levelOf = [] (double v) { return v < 36 ? 0 : v < 50 ? 1 : v < 64 ? 2 : v < 80 ? 3 : v < 96 ? 4 : 5; };
             static const char* const names[] = { "pp", "p", "mp", "mf", "f", "ff" };
             std::vector<int> level (part.measures.size(), -1);

@@ -15,7 +15,11 @@ namespace mr
 namespace
 {
 
-// 박의 덧셈이 남기는 꼬리를 지운다 (16 + 0.1 이 16.100000000000001 이 되지 않게)
+/**
+ * 박의 덧셈이 남기는 소수 꼬리를 제거합니다.
+ *
+ * 16 + 0.1이 16.100000000000001이 되지 않게 합니다.
+ */
 double tidy (double beat)
 {
     const double r = std::round (beat * 1.0e9) / 1.0e9;
@@ -47,7 +51,9 @@ std::set<std::string> trackNames (const juce::var& root)
     return names;
 }
 
-// 압축기의 sidechain 이 name 을 가리키는 효과마다 f 를 부른다 (트랙, 버스, 마스터)
+/**
+ * 트랙, 버스, 마스터에서 컴프레서의 sidechain이 name을 가리키는 효과마다 f를 호출합니다.
+ */
 template <typename F>
 void forEachSidechain (juce::var& root, const std::string& name, F&& f)
 {
@@ -68,9 +74,11 @@ void forEachSidechain (juce::var& root, const std::string& name, F&& f)
     visit (root.getProperty ("master", juce::var()));
 }
 
-// ---- 곡선 ----
+// ---- 오토메이션 ----
 
-// x 바로 왼쪽에서 다가간 값
+/**
+ * x의 바로 왼쪽에서 다가간 값을 반환합니다.
+ */
 double leftValue (const AutomationLane& lane, double x)
 {
     const auto& p = lane.points;
@@ -78,7 +86,7 @@ double leftValue (const AutomationLane& lane, double x)
         return 0.0;
     if (x <= p.front().beat)
         return p.front().value;
-    // a: x 보다 앞의 마지막 점, b: 그다음 점 (x 에 있는 점이면 그 값으로 다가간다)
+    // a는 x보다 앞의 마지막 포인트이고 b는 그다음 포인트입니다. x에 있는 포인트이면 그 값으로 다가갑니다.
     auto it = std::lower_bound (p.begin(), p.end(), x, [] (const AutomationPoint& q, double b) { return q.beat < b; });
     const auto& a = *(it - 1);
     if (it == p.end() || a.curve == CurveShape::step)
@@ -88,7 +96,11 @@ double leftValue (const AutomationLane& lane, double x)
     return segment.valueAt (x);
 }
 
-// x 를 지나는 구간의 모양 (x 앞의 마지막 점의 곡선, 첫 점 앞은 step)
+/**
+ * x를 지나는 부분의 모양을 반환합니다.
+ *
+ * x 앞의 마지막 포인트의 모양이고 첫 포인트 앞은 step입니다.
+ */
 CurveShape curveAt (const AutomationLane& lane, double x)
 {
     CurveShape c = CurveShape::step;
@@ -101,7 +113,9 @@ CurveShape curveAt (const AutomationLane& lane, double x)
     return c;
 }
 
-// 같은 박에 같은 값이 잇달아 있으면 뒤의 것만 남긴다
+/**
+ * 같은 박에 같은 값이 잇달아 있으면 뒤의 포인트만 남깁니다.
+ */
 void collapse (AutomationLane& lane)
 {
     auto& p = lane.points;
@@ -114,9 +128,14 @@ void collapse (AutomationLane& lane)
     }
 }
 
-// 구간을 이어 붙인 곡선에서 자르며 생긴 점(added) 가운데 소리를 바꾸지 않는 것을 지운다 (사람이 둔 점은 둔다):
-// 같은 박에 셋이면 가운데, 같은 박 같은 값의 둘은 하나, 앞 점과 같은 값의 평평한 자리, 앞뒤 점을 잇는 직선 위의 linear 점,
-// 마지막으로 첫 점이 다음 점과 같은 값이면 (첫 점 앞은 첫 값이다)
+/**
+ * 범위를 이어 붙인 오토메이션에서 자르며 생긴 포인트(added) 가운데 소리를 변경하지 않는 포인트를 삭제합니다.
+ *
+ * 사람이 둔 포인트는 그대로 둡니다.
+ * 삭제하는 포인트는 다음과 같습니다.
+ * 같은 박에 셋이면 가운데 포인트, 같은 박에서 같은 값인 둘 가운데 하나, 앞 포인트와 같은 값인 평평한 위치, 앞뒤 포인트를 연결하는 직선 위의 linear 포인트입니다.
+ * 마지막으로 첫 포인트가 다음 포인트와 같은 값이면 첫 포인트를 삭제합니다. 첫 포인트 앞은 첫 값이기 때문입니다.
+ */
 void simplifyJoins (AutomationLane& lane, std::vector<bool>& added)
 {
     auto& p = lane.points;
@@ -171,14 +190,16 @@ AutomationLane parseLane (const juce::var& points)
     return readAutomationLane (points, "$", -1.0e12, 1.0e12, ignored);
 }
 
-// ---- 트랙의 곡선 열쇠 ----
+// ---- 트랙의 오토메이션 키 ----
 
 std::string effectKey (int index, const juce::var& effect, const juce::String& param)
 {
     return "effects/" + std::to_string (index) + ":" + effect.getProperty ("type", "").toString().toStdString() + "/" + param.toStdString();
 }
 
-// owner(트랙, 버스, 마스터)의 효과 매개변수 곡선
+/**
+ * owner(트랙, 버스, 마스터)의 효과 파라미터 오토메이션을 out에 모읍니다.
+ */
 void effectLanes (const juce::var& owner, std::map<std::string, AutomationLane>& out)
 {
     const auto* effects = arrayOf (owner, "effects");
@@ -191,7 +212,9 @@ void effectLanes (const juce::var& owner, std::map<std::string, AutomationLane>&
                     out[effectKey (i, (*effects)[i], prop.name.toString())] = parseLane (prop.value);
 }
 
-// owner 의 mixer.automation 곡선 ("mixer/gainDb", "mixer/pan")
+/**
+ * owner의 mixer.automation 오토메이션("mixer/gainDb", "mixer/pan")을 out에 모읍니다.
+ */
 void mixerLanes (const juce::var& owner, std::map<std::string, AutomationLane>& out)
 {
     if (const auto* lanes = objectOf (owner.getProperty ("mixer", juce::var()).getProperty ("automation", juce::var())))
@@ -259,7 +282,11 @@ std::map<std::string, AutomationLane> trackLanes (const juce::var& track)
     return out;
 }
 
-// 효과 매개변수 곡선을 owner 에 쓴다. 열쇠의 번호와 종류가 맞는 효과가 없으면 false
+/**
+ * 효과 파라미터 오토메이션을 owner에 기록합니다.
+ *
+ * key의 번호와 종류가 맞는 효과가 없으면 false를 반환합니다.
+ */
 bool setEffectLane (juce::var& owner, const std::string& key, const AutomationLane& lane)
 {
     // effects/<i>:<type>/<param>
@@ -333,7 +360,7 @@ bool setTrackLane (juce::var& track, const std::string& key, const AutomationLan
     return setEffectLane (track, key, lane);
 }
 
-// ---- 음 ----
+// ---- 음표 ----
 
 double startOf (const juce::var& note) { return (double) note.getProperty ("startBeat", 0.0); }
 double lengthOf (const juce::var& note) { return (double) note.getProperty ("durationBeat", 0.0); }
@@ -350,7 +377,12 @@ void setLength (juce::var& note, double beats)
     o->setProperty ("durationBeat", numberLike (o->getProperty ("durationBeat"), tidy (beats)));
 }
 
-// [from, to) 를 inserted(처음이 0)로 바꾸고 뒤를 length - (to - from) 만큼 민다. 앞에서 들어오는 음은 from 에서 자른다
+/**
+ * 음표의 [from, to)를 inserted로 교체하고 뒤쪽을 length - (to - from)만큼 밉니다.
+ *
+ * inserted의 처음은 0박입니다.
+ * 앞에서 들어오는 음표는 from에서 자릅니다.
+ */
 juce::Array<juce::var> replaceNotes (const juce::Array<juce::var>& notes, double from, double to, const juce::Array<juce::var>& inserted,
                                      double length)
 {
@@ -417,7 +449,11 @@ TempoMap tempoOf (const juce::var& root)
 
 constexpr double endless = 1.0e300;
 
-// 클립 JSON 의 소리에 쓰는 값 (늘이기 포함)
+/**
+ * 클립 JSON에서 소리에 사용하는 값을 읽습니다.
+ *
+ * 타임 스트레치 값도 포함합니다.
+ */
 AudioClip clipSpecOf (const juce::var& clip)
 {
     AudioClip spec;
@@ -437,7 +473,11 @@ AudioClip clipSpecOf (const juce::var& clip)
     return spec;
 }
 
-// 클립이 소리를 내는 초 [시작, 끝). 길이를 모르면 (파일을 읽지 못하면) 끝이 없다
+/**
+ * 클립이 소리를 내는 곡의 초 [시작, 끝)를 반환합니다.
+ *
+ * 파일을 읽지 못해 길이를 모르면 끝이 없습니다.
+ */
 std::pair<double, double> clipSpan (const juce::var& clip, const TempoMap& tempo, const juce::File& folder)
 {
     const auto spec = clipSpecOf (clip);
@@ -451,7 +491,13 @@ std::pair<double, double> clipSpan (const juce::var& clip, const TempoMap& tempo
     return { start, clipSongSecondsAt (spec, tempo, spec.offsetSeconds + *length) };
 }
 
-// 클립의 박 [fromBeat, toBeat) 안의 부분 (없으면 void). 잘린 쪽의 페이드는 지운다. 파일 안의 자리는 늘이기를 따라 옮긴다
+/**
+ * 클립에서 박 [fromBeat, toBeat) 안의 부분을 반환합니다.
+ *
+ * 그 부분이 없으면 void를 반환합니다.
+ * 잘린 쪽의 페이드는 삭제합니다.
+ * 파일 안의 위치는 타임 스트레치를 따라 이동합니다.
+ */
 juce::var clipPart (const juce::var& clip, const TempoMap& tempo, const juce::File& folder, double fromBeat, double toBeat)
 {
     const auto [cs, ce] = clipSpan (clip, tempo, folder);
@@ -461,7 +507,7 @@ juce::var clipPart (const juce::var& clip, const TempoMap& tempo, const juce::Fi
     if (s1 <= s0 + 1.0e-6)
         return {};
     if (s0 == cs && s1 == ce)
-        return clip.clone();   // 구간 안에 다 들어온다
+        return clip.clone();   // 범위 안에 모두 들어옵니다.
     const auto spec = clipSpecOf (clip);
     auto copy = clip.clone();
     auto* o = objectOf (copy);
@@ -487,7 +533,12 @@ juce::var clipPart (const juce::var& clip, const TempoMap& tempo, const juce::Fi
     return copy;
 }
 
-// [from, to) 박의 클립을 inserted(처음이 0 박)로 바꾸고 뒤를 length - (to - from) 만큼 민다 (클립은 경계에서 나눈다)
+/**
+ * [from, to) 박의 클립을 inserted로 교체하고 뒤쪽을 length - (to - from)만큼 밉니다.
+ *
+ * inserted의 처음은 0박입니다.
+ * 클립은 경계에서 분할합니다.
+ */
 void replaceTrackClips (juce::var& track, const TempoMap& tempo, const juce::File& folder, double from, double to,
                         const juce::Array<juce::var>& inserted, double length)
 {
@@ -520,7 +571,9 @@ void replaceTrackClips (juce::var& track, const TempoMap& tempo, const juce::Fil
     objectOf (track)->setProperty ("clips", out);
 }
 
-// owner 의 모든 효과 곡선과 믹서 곡선에 f 를 쓴다 (버스와 마스터)
+/**
+ * owner(버스와 마스터)의 모든 효과 오토메이션과 믹서 오토메이션에 f를 적용합니다.
+ */
 template <typename F>
 void mapEffectLanes (juce::var& owner, F&& f)
 {
@@ -534,7 +587,12 @@ void mapEffectLanes (juce::var& owner, F&& f)
         setMixerLane (owner, key, f (lane));
 }
 
-// 곡 전체의 시간 편집: [from, to) 를 길이 length 의 빈자리로 바꾼다 (넣기는 from == to, 지우기는 length == 0)
+/**
+ * 곡 전체의 시간 편집입니다.
+ *
+ * [from, to)를 길이 length의 빈 범위로 교체합니다.
+ * 삽입은 from == to이고 삭제는 length == 0입니다.
+ */
 juce::var withTimeReplaced (const juce::var& root, double from, double to, double length, const juce::File& folder)
 {
     auto out = root.clone();
@@ -543,7 +601,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
     auto laneEdit = [&] (const AutomationLane& lane)
     {
         if (lane.empty() || lane.points.back().beat < from)
-            return lane;   // 바뀌는 자리 뒤에 점이 없다
+            return lane;   // 바뀌는 위치 뒤에 포인트가 없습니다.
         AutomationLane hold;
         if (length > 0.0)
             hold.points.push_back ({ 0.0, leftValue (lane, from), CurveShape::step });
@@ -564,7 +622,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
     if (auto master = out.getProperty ("master", juce::var()); objectOf (master) != nullptr)
         mapEffectLanes (master, laneEdit);
 
-    // 템포: ramp 는 linear, 아니면 step 인 곡선으로 고치고 되돌린다. 같은 박의 점은 뒤의 것을, 첫 점은 0 박에
+    // 템포: ramp는 linear, 아니면 step인 오토메이션으로 변환해 편집하고 되돌립니다. 같은 박의 포인트는 뒤의 포인트를 남기고 첫 포인트는 0박에 둡니다.
     {
         const auto tempo = out.getProperty ("tempo", juce::var());
         if (tempo.isArray())
@@ -590,7 +648,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
         }
     }
 
-    // 박 하나의 자리 (start: 그 박의 내용이 밀리면 함께, end: 그 박 앞까지의 내용을 따라)
+    // 박 하나의 새 위치입니다. start이면 그 박의 내용이 밀릴 때 함께 밀리고 end이면 그 박 앞까지의 내용을 따라갑니다.
     auto mapStart = [&] (double x) -> double
     {
         if (x < from)
@@ -627,7 +685,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
             objectOf (out)->setProperty ("markers", kept);
     }
 
-    // 박자 바꾸기: 뒤의 것은 밀고, 지운 자리의 마지막 것은 지운 자리의 처음으로 (뒤의 음악이 제 박자를 지킨다)
+    // 박자 변경: 뒤의 변경은 밀고 삭제한 범위의 마지막 변경은 삭제한 범위의 처음으로 이동합니다. 그래서 뒤의 음악이 원래 박자를 유지합니다.
     if (auto* meters = arrayOf (out, "meterChanges"))
     {
         juce::Array<juce::var> kept;
@@ -637,7 +695,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
             const double b = (double) m.getProperty ("beat", 0.0);
             if (b >= from && b < to)
             {
-                inside = m;   // 마지막 것
+                inside = m;   // 마지막 변경입니다.
                 continue;
             }
             auto copy = m.clone();
@@ -652,7 +710,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
             kept.add (moved);
         }
         else if (! inside.isVoid())
-            objectOf (out)->setProperty ("timeSignature", inside.getProperty ("timeSignature", juce::var()).clone());   // 곡의 처음 박자가 된다
+            objectOf (out)->setProperty ("timeSignature", inside.getProperty ("timeSignature", juce::var()).clone());   // 곡의 처음 박자가 됩니다.
         std::stable_sort (kept.begin(), kept.end(), [] (const juce::var& a, const juce::var& b)
                           { return (double) a.getProperty ("beat", 0.0) < (double) b.getProperty ("beat", 0.0); });
         if (kept.isEmpty())
@@ -661,7 +719,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
             objectOf (out)->setProperty ("meterChanges", kept);
     }
 
-    // 조 바꾸기: 박자 바꾸기와 같다 (처음에서 지우면 곡의 처음 조가 된다)
+    // 조 변경: 박자 변경과 같습니다. 처음에서 삭제하면 곡의 처음 조가 됩니다.
     if (auto* keys = arrayOf (out, "keyChanges"))
     {
         juce::Array<juce::var> kept;
@@ -712,7 +770,7 @@ juce::var withTimeReplaced (const juce::var& root, double from, double to, doubl
             }
         }
 
-    // 곡의 끝 박: 넣기는 그 박 뒤의 끝을 민다 (끝에 넣으면 곡이 길어진다)
+    // 곡의 끝 박: 삽입은 그 박 뒤의 끝을 밉니다. 끝에 삽입하면 곡이 길어집니다.
     if (auto* render = objectOf (out.getProperty ("render", juce::var())))
         if (const auto e = render->getProperty ("endBeat"); json::isNumber (e))
         {
@@ -741,7 +799,7 @@ std::string uniqueTrackName (const juce::var& root, const std::string& base)
     const auto names = trackNames (root);
     if (! base.empty() && names.count (base) == 0)
         return base;
-    // 끝의 " 숫자" 를 뗀다
+    // 끝의 " 숫자"를 뗍니다.
     std::string stem = base.empty() ? std::string ("Track") : base;
     if (const auto space = stem.find_last_of (' '); space != std::string::npos && space + 1 < stem.size()
         && std::all_of (stem.begin() + (long) space + 1, stem.end(), [] (char c) { return c >= '0' && c <= '9'; }))
@@ -915,7 +973,7 @@ juce::var withMarkerRemoved (const juce::var& root, size_t marker)
 }
 
 // ---------------------------------------------------------------------------
-// 곡선의 시간 편집
+// 오토메이션의 시간 편집
 // ---------------------------------------------------------------------------
 
 AutomationLane sliceLane (const AutomationLane& lane, double from, double to)
@@ -958,7 +1016,7 @@ AutomationLane replaceLaneSpan (const AutomationLane& lane, double from, double 
     for (const auto& q : p)
         if (q.beat < from)
             out.points.push_back (q);
-    // 왼쪽 닫기: 구간 앞의 곡선이 원래 값으로 from 에 닿는다
+    // 왼쪽 닫기: 범위 앞의 오토메이션이 원래 값으로 from에 닿습니다.
     if (content.empty() || content.points.front().beat > 0.0 || content.points.front().value != vL)
     {
         CurveShape c = CurveShape::step;
@@ -973,7 +1031,7 @@ AutomationLane replaceLaneSpan (const AutomationLane& lane, double from, double 
     for (const auto& q : p)
         if (q.beat >= to)
             after.push_back ({ tidy (q.beat + shift), q.value, q.curve });
-    // 오른쪽 닫기: 뒤의 곡선이 원래 값에서 이어진다 (to 에 점이 있었으면 그 점이 한다)
+    // 오른쪽 닫기: 뒤의 오토메이션이 원래 값에서 이어집니다. to에 포인트가 있었으면 그 포인트가 이 역할을 합니다.
     if (after.empty() || after.front().beat > end)
         out.points.push_back ({ tidy (end), vR, cR });
     out.points.insert (out.points.end(), after.begin(), after.end());
@@ -982,7 +1040,7 @@ AutomationLane replaceLaneSpan (const AutomationLane& lane, double from, double 
 }
 
 // ---------------------------------------------------------------------------
-// 구간
+// 범위
 // ---------------------------------------------------------------------------
 
 size_t ArrangeClip::noteCount() const noexcept
@@ -1120,7 +1178,11 @@ MeterMap metersOfRoot (const juce::var& root)
     return MeterMap (num, den, changes);
 }
 
-// 템포 점을 곡선으로 (ramp 는 linear, 아니면 step)
+/**
+ * 템포 포인트를 오토메이션으로 변환합니다.
+ *
+ * ramp는 linear이고 아니면 step입니다.
+ */
 AutomationLane tempoLaneOf (const juce::var& root)
 {
     AutomationLane lane;
@@ -1134,7 +1196,12 @@ AutomationLane tempoLaneOf (const juce::var& root)
     return lane;
 }
 
-// 원래 곡의 x 가 든 구간 (start: s <= x < e, 끝: s < x <= e) 의 새 자리. 없으면 nullopt
+/**
+ * 원래 곡의 x가 든 범위의 새 위치를 반환합니다.
+ *
+ * 시작이면 s <= x < e인 범위를, 끝(asEnd)이면 s < x <= e인 범위를 찾습니다.
+ * 없으면 nullopt를 반환합니다.
+ */
 std::optional<double> mappedBeat (const std::vector<std::pair<double, double>>& spans, const std::vector<double>& at, double x, bool asEnd)
 {
     for (size_t k = 0; k < spans.size(); ++k)
@@ -1201,13 +1268,13 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
     }
     auto out = root.clone();
 
-    // 곡선을 구간마다 잘라 이어 붙인다 (이음매는 같은 박의 두 점, 소리를 바꾸지 않는 점은 지운다). 원래와 같으면 원래 곡선
+    // 오토메이션을 범위마다 잘라 이어 붙입니다. 이음매는 같은 박의 두 포인트이고 소리를 변경하지 않는 포인트는 삭제합니다. 원래와 같으면 원래 오토메이션을 반환합니다.
     auto arrangeLane = [&] (const AutomationLane& lane)
     {
         if (lane.empty())
             return lane;
         AutomationLane joined;
-        std::vector<bool> added;   // 자르며 생긴 점 (구간 처음의 값과 끝의 값)
+        std::vector<bool> added;   // 자르며 생긴 포인트(범위 처음의 값과 끝의 값)입니다.
         for (size_t k = 0; k < all.size(); ++k)
         {
             const double from = all[k].first;
@@ -1215,15 +1282,15 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
             if (slice.empty())
                 continue;
             const bool startAdded = std::none_of (lane.points.begin(), lane.points.end(), [from] (const AutomationPoint& q) { return q.beat == from; });
-            // 조각의 첫 박에 점이 여럿이면 (앞의 이음매) 그 뒤의 값을 정하는 마지막 것만
+            // 조각의 첫 박에 포인트가 여럿이면 앞의 이음매이므로 그 뒤의 값을 결정하는 마지막 포인트만 남깁니다.
             while (slice.size() > 1 && slice[0].beat == 0.0 && slice[1].beat == 0.0)
                 slice.erase (slice.begin());
-            slice.back().curve = CurveShape::step;   // 끝을 알리는 점 (뒤에 오는 구간의 첫 점이 이어받는다)
+            slice.back().curve = CurveShape::step;   // 끝을 알리는 포인트입니다. 뒤에 오는 범위의 첫 포인트가 이어받습니다.
             const bool last = k + 1 == all.size();
             for (size_t i = 0; i < slice.size(); ++i)
             {
                 if (last && i + 1 == slice.size() && slice.size() > 1)
-                    break;   // 곡의 끝 뒤는 마지막 값이 이어진다
+                    break;   // 곡의 끝 뒤는 마지막 값이 이어집니다.
                 joined.points.push_back ({ tidy (slice[i].beat + at[k]), slice[i].value, slice[i].curve });
                 added.push_back ((i == 0 && startAdded) || i + 1 == slice.size());
             }
@@ -1241,7 +1308,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
                && std::equal (a.points.begin(), a.points.end(), b.points.begin(), [] (const AutomationPoint& x, const AutomationPoint& y)
                               { return x.beat == y.beat && x.value == y.value && x.curve == y.curve; });
     };
-    // 버스와 마스터: 바뀐 곡선만 쓴다 (JSON 의 숫자 모양을 지킨다)
+    // 버스와 마스터: 바뀐 오토메이션만 기록해 JSON의 숫자 표기를 유지합니다.
     auto arrangeOwnerLanes = [&] (juce::var& owner)
     {
         std::map<std::string, AutomationLane> lanes;
@@ -1256,8 +1323,8 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
                 setMixerLane (owner, key, arranged);
     };
 
-    // 템포 (먼저: 클립을 붙일 때 새 자리의 템포를 쓴다). 같은 박의 두 점은 뒤의 것을, 앞 점으로 다가가는 ramp 가 다른 값에 닿으면
-    // 뒤의 것을 아주 조금 뒤로
+    // 템포를 먼저 처리합니다. 클립을 붙일 때 새 위치의 템포를 사용하기 때문입니다.
+    // 같은 박의 두 포인트는 뒤의 포인트를 남기고 앞 포인트로 다가가는 ramp가 다른 값에 닿으면 뒤의 포인트를 아주 조금 뒤로 이동합니다.
     if (const auto tempoLane = tempoLaneOf (root); ! tempoLane.empty())
     {
         const auto joined = arrangeLane (tempoLane);
@@ -1275,14 +1342,14 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
             }
             points.push_back ({ beat, p.value, p.curve == CurveShape::linear });
         }
-        // 이어지는 같은 템포의 계단은 하나로
+        // 이어지는 같은 템포의 계단은 하나로 합칩니다.
         std::vector<TempoPoint> kept;
         for (const auto& p : points)
             if (kept.empty() || p.ramp || kept.back().ramp || kept.back().bpm != p.bpm)
                 kept.push_back (p);
         if (! kept.empty() && kept.front().beat > 0.0)
             kept.insert (kept.begin(), { 0.0, kept.front().bpm, false });
-        // 원래와 같으면 원래 JSON 을 둔다
+        // 원래와 같으면 원래 JSON을 유지합니다.
         bool same = kept.size() == tempoLane.points.size();
         for (size_t i = 0; same && i < kept.size(); ++i)
             same = kept[i].beat == tempoLane.points[i].beat && kept[i].bpm == tempoLane.points[i].value
@@ -1291,7 +1358,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
             objectOf (out)->setProperty ("tempo", tempoJson (kept));
     }
 
-    // 트랙: 음과 클립을 비우고 구간마다 원래 곡에서 잘라 그 자리에 붙인다. 곡선은 이어 붙인다
+    // 트랙: 음표와 클립을 비우고 범위마다 원래 곡에서 잘라 새 위치에 붙여넣습니다. 오토메이션은 이어 붙입니다.
     if (const auto* tracks = arrayOf (root, "tracks"))
     {
         std::vector<size_t> every;
@@ -1317,11 +1384,11 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
     }
     if (auto* buses = arrayOf (out, "buses"))
         for (auto& b : *buses)
-            arrangeOwnerLanes (b);   // out 의 버스 곡선은 아직 원래 곡의 것이다
+            arrangeOwnerLanes (b);   // out의 버스 오토메이션은 아직 원래 곡의 값입니다.
     if (auto master = out.getProperty ("master", juce::var()); objectOf (master) != nullptr)
         arrangeOwnerLanes (master);
 
-    // 마커: 들어 있는 구간을 따라간다 (복제한 구간의 마커는 둘이 된다)
+    // 마커: 들어 있는 범위를 따라갑니다. 복제한 범위의 마커는 둘이 됩니다.
     {
         juce::Array<juce::var> moved;
         if (const auto* markers = arrayOf (root, "markers"))
@@ -1343,7 +1410,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
             objectOf (out)->setProperty ("markers", sorted);
     }
 
-    // 박자 바꾸기와 조 바꾸기: 구간 안의 것은 따라가고, 구간마다 그 처음의 값을 다시 세운다. 처음 값과 같은 바꾸기는 지운다
+    // 박자 변경과 조 변경: 범위 안의 변경은 따라가고 범위마다 그 처음의 값을 다시 설정합니다. 처음 값과 같은 변경은 삭제합니다.
     auto arrangeChanges = [&] (const char* listKey, const char* valueKey, const char* firstKey, const juce::var& fallback)
     {
         const auto written = root.getProperty (firstKey, juce::var());
@@ -1351,7 +1418,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
         const auto* list = arrayOf (root, listKey);
         if (written.isVoid() && list == nullptr)
             return;
-        // 원래 곡에서 x 에 쓰이는 값 (처음 값이나 그 앞의 마지막 바꾸기)
+        // 원래 곡에서 x에 적용되는 값입니다. 처음 값이거나 그 앞의 마지막 변경입니다.
         auto valueAt = [&] (double x)
         {
             juce::var v = first;
@@ -1361,10 +1428,10 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
                         v = c.getProperty (valueKey, juce::var());
             return v;
         };
-        std::vector<std::pair<double, juce::var>> changes;   // (새 박, 바꾸기 객체)
+        std::vector<std::pair<double, juce::var>> changes;   // (새 박, 변경 객체)입니다.
         for (size_t k = 0; k < all.size(); ++k)
         {
-            // 구간 처음: 원래 그 박에 바꾸기가 있으면 그 객체를, 없으면 그 자리에 쓰이던 값으로 새 바꾸기 (적히지 않은 조는 세우지 않는다)
+            // 범위 처음: 원래 그 박에 변경이 있으면 그 객체를, 없으면 그 위치에 적용되던 값으로 새 변경을 둡니다. 적히지 않은 조는 설정하지 않습니다.
             const juce::var* original = nullptr;
             if (list != nullptr)
                 for (const auto& c : *list)
@@ -1396,7 +1463,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
                 }
         }
         std::stable_sort (changes.begin(), changes.end(), [] (const auto& a, const auto& b) { return a.first < b.first; });
-        // 0 박의 값이 곡의 처음 값이 된다 (적혀 있지 않았고 기본값과 같으면 적지 않는다)
+        // 0박의 값이 곡의 처음 값이 됩니다. 적혀 있지 않았고 기본값과 같으면 기록하지 않습니다.
         juce::var current = first;
         size_t from = 0;
         if (! changes.empty() && changes.front().first == 0.0)
@@ -1413,7 +1480,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
             if (juce::JSON::toString (value, true) == juce::JSON::toString (current, true))
                 continue;
             if (! kept.isEmpty() && (double) kept.getLast().getProperty ("beat", 0.0) == changes[i].first)
-                kept.removeLast();   // 같은 박은 뒤의 것
+                kept.removeLast();   // 같은 박에서는 뒤의 변경을 남깁니다.
             auto change = changes[i].second;
             if (! change.hasProperty ("beat") || (double) change.getProperty ("beat", 0.0) != changes[i].first)
                 objectOf (change)->setProperty ("beat", numberLike (juce::var (0), changes[i].first));
@@ -1431,7 +1498,7 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
     arrangeChanges ("meterChanges", "timeSignature", "timeSignature", juce::var (fourFour));
     arrangeChanges ("keyChanges", "key", "key", juce::var());
 
-    // 반복 구간과 곡의 끝
+    // 반복 구간과 곡의 끝입니다.
     if (auto* metadata = objectOf (out.getProperty ("metadata", juce::var())))
         if (auto* loop = objectOf (metadata->getProperty ("loop")))
         {
@@ -1458,7 +1525,11 @@ juce::var withSpansArranged (const juce::var& root, const std::vector<std::pair<
 namespace
 {
 
-// 구간 순서로 곡을 다시 짠다 (첫 마커 앞과 곡의 끝 뒤는 그대로)
+/**
+ * 구간 순서대로 곡을 다시 배치합니다.
+ *
+ * 첫 마커 앞과 곡의 끝 뒤는 그대로 둡니다.
+ */
 juce::var arrangeSections (const juce::var& root, const std::vector<size_t>& order, std::string* error, const juce::File& folder)
 {
     const auto sections = sectionsOf (root, folder);
@@ -1614,8 +1685,8 @@ juce::var withTempoFollowingClip (const juce::var& root, size_t track, size_t cl
             return {};
         bpm.push_back (std::round (60.0 / gap * 1.0e4) / 1.0e4);
     }
-    // 첫 박을 놓을 마디: 지금 들리는 자리에 가까운 마디 머리, 클립이 곡의 0 초 앞으로 가지 않게
-    const double lead = beats.front() - spec.offsetSeconds;   // 클립 머리에서 첫 박까지 (초)
+    // 첫 박을 놓을 마디는 지금 들리는 위치에 가까운 마디 머리이고 클립이 곡의 0초 앞으로 가지 않게 합니다.
+    const double lead = beats.front() - spec.offsetSeconds;   // 클립 머리에서 첫 박까지의 초입니다.
     const double oldBeat = oldTempo.beatAt (clipSongSecondsAt (spec, oldTempo, beats.front()));
     double first = meters.roundToBar (std::max (0.0, oldBeat));
     while (first * 60.0 / bpm.front() < lead - 1.0e-9)
@@ -1639,7 +1710,11 @@ juce::var withTempoFollowingClip (const juce::var& root, size_t track, size_t cl
 
 namespace
 {
-// 곡 안의 악기 정의 (instruments 의 객체들에서 그 이름)
+/**
+ * 곡 안의 악기 정의를 반환합니다.
+ *
+ * instruments의 객체들에서 name을 찾습니다.
+ */
 juce::var inlineInstrumentOf (const juce::var& root, const std::string& name)
 {
     const auto instruments = root.getProperty ("instruments", juce::var());
