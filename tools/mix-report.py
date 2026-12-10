@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""렌더링의 측정 (music-render render --measure) 을 표로 읽는다. 스템 파일 없이 구간의 크기, 선율 대 나머지, 대역 몫, 저역,
-마디마다의 크기, 선율 음의 크기와 갑자기 사라진 음, 스테레오 폭을 본다.
+"""
+렌더링의 측정(music-render render --measure)을 표로 출력합니다.
+
+스템 파일 없이 구간의 크기, 선율 대 나머지, 대역 몫, 저역을 확인합니다.
+마디마다의 크기, 선율 음표의 크기와 갑자기 사라진 음표, 스테레오 폭도 확인합니다.
 
 사용법:
   build/engine/music-render render song.json --output build/songs/song.mp3 --measure /tmp/song.measure.json
   tools/mix-report.py /tmp/song.measure.json --melody Cello --sections a:1-4 b:5-8 [--hp 400]
 
-크기는 모두 dB (두 채널의 평균 전력). 트랙과 버스는 목표 LUFS 에 맞추기 전, 마스터는 맞춘 뒤다.
-선율 대 나머지의 나머지는 선율 트랙을 뺀 모든 트랙과 버스 (잔향 버스 포함) 의 합이다.
+크기는 모두 두 채널의 평균 전력을 dB로 나타낸 값입니다.
+트랙과 버스는 목표 LUFS에 맞추기 전의 값이고 마스터는 맞춘 뒤의 값입니다.
+선율 대 나머지의 나머지는 선율 트랙을 제외한 모든 트랙과 버스(잔향 버스 포함)의 합입니다.
 """
 import argparse
 import json
@@ -39,7 +43,11 @@ class Measure:
         return range(max(1, first) - 1, min(self.bars, last))
 
     def level(self, stem, first, last, band=None):
-        """마디 [first, last] 의 평균 전력. band 는 (낮은 Hz, 높은 Hz) 로 그 사이의 대역을 더한다"""
+        """
+        마디 [first, last]의 평균 전력을 반환합니다.
+
+        band는 (낮은 Hz, 높은 Hz)이고 그 사이의 대역을 더합니다.
+        """
         num = den = 0.0
         for i in self.bar_range(first, last):
             if band is None:
@@ -71,20 +79,20 @@ def parse_sections(items, bars):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="렌더링의 측정을 표로 읽는다")
+    ap = argparse.ArgumentParser(description="렌더링의 측정을 표로 출력합니다")
     ap.add_argument("measure")
-    ap.add_argument("--melody", action="append", default=[], help="선율 트랙 이름 (여럿이면 더한다)")
+    ap.add_argument("--melody", action="append", default=[], help="선율 트랙 이름 (여럿이면 합산)")
     ap.add_argument("--sections", nargs="*", default=[], help="이름:첫마디-끝마디")
-    ap.add_argument("--hp", type=float, default=400.0, help="선율 대 나머지를 볼 대역의 아래 경계 (Hz, 대역 경계 가운데 하나)")
+    ap.add_argument("--hp", type=float, default=400.0, help="선율 대 나머지를 비교할 대역의 아래 경계 (Hz, 대역 경계 가운데 하나)")
     a = ap.parse_args()
     M = Measure(a.measure)
     secs = parse_sections(a.sections, M.bars)
     for name in a.melody:
         if name not in M.stems:
-            sys.exit(f"선율 트랙 {name} 이 측정에 없다 (있는 것: {', '.join(M.stems)})")
+            sys.exit(f"선율 트랙 {name}이 측정에 없습니다 (측정된 트랙: {', '.join(M.stems)})")
     if not any(abs(e - a.hp) < 1e-6 for e in M.edges):
-        sys.exit(f"--hp 는 대역 경계 가운데 하나여야 한다: {M.edges}")
-    print(f"{M.m.get('title', '')}: {M.bars} 마디, {M.starts[-1]:.1f} 초, 대역 경계 {M.edges[1:-1]} Hz")
+        sys.exit(f"--hp는 대역 경계 가운데 하나여야 합니다: {M.edges}")
+    print(f"{M.m.get('title', '')}: {M.bars}마디, {M.starts[-1]:.1f}초, 대역 경계 {M.edges[1:-1]} Hz")
 
     print("\n[구간 크기 dB]")
     print("stem".ljust(18) + "".join(n[:10].rjust(11) for n, _, _ in secs))
@@ -130,20 +138,20 @@ def main():
         if not notes:
             continue
         top = {}
-        for beat, pitch, sec, att, early, late in notes:      # 함께 친 음은 가장 높은 음만 (옥타브 겹침)
+        for beat, pitch, sec, att, early, late in notes:      # 함께 친 음표는 가장 높은 음표만 사용합니다 (옥타브 겹침).
             key = round(beat, 2)
             if key not in top or pitch > top[key][1]:
                 top[key] = (beat, pitch, sec, att, early, late)
         line = [top[k] for k in sorted(top)]
         diffs = [(abs(b[3] - x[3]), x, b) for x, b in zip(line, line[1:]) if b[0] - x[0] < 2.5]
-        print(f"\n[선율 음 크기: {m}] 머리 0.03~0.25 초, 맨 위 음 {len(line)} 개")
+        print(f"\n[선율 음표 크기: {m}] 머리 0.03~0.25초, 맨 위 음표 {len(line)}개")
         if diffs:
             ds = sorted(d for d, _, _ in diffs)
-            print(f"  이웃 음 차이 중앙값 {ds[len(ds) // 2]:.2f}, 90% {ds[int(len(ds) * 0.9)]:.2f}, 최대 {ds[-1]:.2f} dB")
+            print(f"  이웃 음표 차이 중앙값 {ds[len(ds) // 2]:.2f}, 90% {ds[int(len(ds) * 0.9)]:.2f}, 최대 {ds[-1]:.2f} dB")
             for d, x, y in sorted(diffs, key=lambda q: -q[0])[:4]:
-                print(f"     {d:.1f} dB: 박 {x[0]:.2f} 음 {x[1]} ({x[3]:.1f}) -> 박 {y[0]:.2f} 음 {y[1]} ({y[3]:.1f})")
+                print(f"     {d:.1f} dB: 박 {x[0]:.2f} 음표 {x[1]} ({x[3]:.1f}) -> 박 {y[0]:.2f} 음표 {y[1]} ({y[3]:.1f})")
         drops = [(round(n[0], 2), n[1], round(n[4] - n[5], 1)) for n in notes if n[2] > 0.5 and n[4] - n[5] > 15]
-        print(f"  갑자기 사라진 음 (0.5 초 넘는 음에서 0.05~0.1 초 대비 0.25~0.35 초가 15 dB 넘게 작다): {drops if drops else '없음'}")
+        print(f"  갑자기 사라진 음표 (0.5초 넘는 음표에서 0.25~0.35초가 0.05~0.1초보다 15 dB 넘게 작은 음표): {drops if drops else '없음'}")
 
     side = M.side(M.master, 1, M.bars)
     total = M.level(M.master, 1, M.bars)

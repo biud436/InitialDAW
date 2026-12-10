@@ -4,7 +4,7 @@
   "template": {
    "id": "orchestral-battle",
    "name": "관현악 전투",
-   "description": "Sonatina 현악 다섯 성부, 호른 합주, 팀파니, 관현악 큰북과 타악기. 무대와 홀 잔향.",
+   "description": "편성은 Sonatina 현악 다섯 성부, 호른 합주, 팀파니, 관현악 큰북과 타악기입니다. 잔향은 무대와 홀입니다.",
    "order": 3
   },
   "loop": {

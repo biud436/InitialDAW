@@ -1,8 +1,9 @@
-"""고칠 범위를 정하고(plan), 고친 생성기의 결과를 검사하고(verify), 바뀐 칸만 곡 JSON 에 반영한다(apply).
+"""
+수정 범위를 지정하고 수정 결과를 검사한 뒤 변경된 칸만 곡 JSON에 반영합니다.
 
-  plan    대상 구간과 트랙, 보호할 트랙과 화성을 정하고 지금 생성기 출력과 디스크의 JSON 을 떠 둔다
-  verify  고친 생성기를 임시 폴더에서 돌려 떠 둔 출력과 칸마다 견준다 (보호 대상, 범위 밖, 화성, 불러오기)
-  apply   검사를 통과한 결과를 쓴다. 디스크의 JSON 이 생성기 출력과 이미 달랐으면(앱 편집, 보정표 변경) 대상 칸만 옮겨 심는다
+  plan    대상 구간과 트랙, 보호할 트랙과 화성을 지정합니다. 현재 생성 스크립트 출력과 디스크의 JSON을 보관합니다.
+  verify  수정한 생성 스크립트를 임시 폴더에서 실행하고 보관한 출력과 칸마다 비교합니다. 보호 대상, 범위 밖, 화성, 불러오기를 검사합니다.
+  apply   검사를 통과한 결과를 저장합니다. 디스크의 JSON이 앱 편집이나 보정표 변경으로 생성 스크립트 출력과 이미 다르면 대상 칸만 이식합니다.
 """
 import argparse
 import collections
@@ -21,18 +22,18 @@ HARMONIC_ROLES = {"harmony", "pad", "bass", "sub-bass", "arpeggio"}
 
 
 def add_commands(sub):
-    p = sub.add_parser("plan", help="고칠 범위를 정하고 지금 상태를 떠 둔다")
+    p = sub.add_parser("plan", help="수정 범위를 지정하고 현재 상태를 보관")
     p.add_argument("song")
     p.add_argument("--sections", required=True, help="대상 구간 (id, 이름, 별칭, last:<형식>, 마디 범위)")
     p.add_argument("--tracks", required=True, help="대상 트랙 (id, 이름, role:<역할>, family:<갈래>)")
     p.add_argument("--protect", default="", help="보호할 트랙과 harmony (예: role:main-melody,piano,harmony)")
-    p.add_argument("--allow", default="notes,cc", help="대상 칸에서 바꿔도 되는 것: notes, cc, settings(대상 트랙의 믹서와 효과), new-tracks")
-    p.add_argument("--intent", default="", help="요청을 풀어 쓴 한 줄")
+    p.add_argument("--allow", default="notes,cc", help="대상 칸에서 변경을 허용할 종류: notes, cc, settings(대상 트랙의 믹서와 효과), new-tracks")
+    p.add_argument("--intent", default="", help="요청을 풀어 적은 한 줄")
     p.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    p = sub.add_parser("verify", help="고친 생성기를 임시로 돌려 계획과 견준다")
+    p = sub.add_parser("verify", help="수정한 생성 스크립트를 임시로 실행해 계획과 비교")
     p.add_argument("plan", help="plan.json 경로 또는 곡 이름 (가장 최근 계획)")
     p.add_argument("--json", action="store_true", default=argparse.SUPPRESS)
-    p = sub.add_parser("apply", help="검사를 통과한 결과를 곡 JSON 과 IR 로 쓴다")
+    p = sub.add_parser("apply", help="검사를 통과한 결과를 곡 JSON과 IR로 저장")
     p.add_argument("plan")
 
 
@@ -55,12 +56,16 @@ def song_folder(arg):
 
 
 def generate(folder, out):
-    """생성기를 out 폴더로 돌린다 (디스크의 곡 파일은 건드리지 않는다)"""
+    """
+    생성 스크립트를 실행해 out 폴더에 출력합니다.
+
+    디스크의 곡 파일은 변경하지 않습니다.
+    """
     env = dict(os.environ, MUSICIR_OUT=out)
     env.pop("MUSICIR_IR_ONLY", None)
     p = subprocess.run([sys.executable, os.path.join(folder, "compose.py")], capture_output=True, text=True, env=env, cwd=model.REPO)
     if p.returncode != 0:
-        raise SystemExit(f"생성기가 실패했습니다:\n{p.stderr[-3000:]}")
+        raise SystemExit(f"생성 스크립트가 실패했습니다:\n{p.stderr[-3000:]}")
     return sorted(f for f in os.listdir(out) if f.endswith(".json") and not f.endswith(".ir.json"))
 
 
@@ -82,7 +87,12 @@ def ctx_of(ir, data):
 
 
 def cell_diff(track_a, track_b, sections, sid):
-    """두 트랙의 한 구간: 더한 음, 뺀 음, 고친 음(같은 높이와 자리), 레인 점의 증감"""
+    """
+    두 트랙의 한 구간을 비교합니다.
+
+    추가한 음표, 삭제한 음표, 수정한 음표, 레인 포인트의 증감을 반환합니다.
+    수정한 음표는 음높이와 위치가 같고 다른 값이 바뀐 음표입니다.
+    """
     na, pa = model.cell_notes(track_a, sections, sid) if track_a else ([], [])
     nb, pb = model.cell_notes(track_b, sections, sid) if track_b else ([], [])
     ka = collections.Counter(tuple(model.note_key(n)) for n in na)
@@ -98,7 +108,9 @@ def cell_diff(track_a, track_b, sections, sid):
 
 
 def clashes(target_notes, melody_notes):
-    """선율과 단2도, 단9도로 0.1박 넘게 함께 울리는 반주 음 수"""
+    """
+    선율과 단2도나 단9도로 0.1박 넘게 함께 울리는 반주 음표 수를 반환합니다.
+    """
     mel = [(float(n["startBeat"]), float(n["startBeat"]) + float(n["durationBeat"]), model.parse_pitch(n["pitch"])) for n in melody_notes]
     count = 0
     for n in target_notes:
@@ -111,7 +123,7 @@ def clashes(target_notes, melody_notes):
 
 def validate(path):
     if not os.path.exists(RENDER):
-        return None, "music-render 가 없어 건너뜀 (./build.sh)"
+        return None, "music-render가 없어 검사를 생략했습니다 (./build.sh)"
     p = subprocess.run([RENDER, "validate", path], capture_output=True, text=True)
     try:
         res = json.loads(p.stdout)
@@ -132,10 +144,10 @@ def cmd_plan(args):
     os.makedirs(disk, exist_ok=True)
     outputs = generate(folder, base)
     if not outputs:
-        raise SystemExit("생성기가 곡 JSON 을 쓰지 않았습니다")
+        raise SystemExit("생성 스크립트가 곡 JSON을 저장하지 않았습니다")
     first_ir = model.load_json(os.path.join(base, outputs[0][:-5] + ".ir.json"))
     if "sections" not in first_ir:
-        raise SystemExit(f"IR 을 만들지 못했습니다: {first_ir.get('error')}")
+        raise SystemExit(f"IR을 생성하지 못했습니다: {first_ir.get('error')}")
     ctx = ctx_of(first_ir, model.load_json(os.path.join(base, outputs[0])))
     sections = find_sections(ctx, args.sections)
     tracks = find_tracks(ctx, args.tracks)
@@ -170,13 +182,13 @@ def cmd_plan(args):
     from .cli import sharing
     helpers, consts, _ = sharing(ctx, sections, tracks)
     deps = [d for d in first_ir.get("dependencies", []) if set(d["from"]) & set(tracks) or d["to"] in tracks]
-    rules = ["보호 트랙: " + (", ".join(protected) or "없음") + " 의 모든 칸과 설정이 그대로",
-             "화음표가 그대로" + (" 이고 대상 칸의 화성 트랙이 화음 구성음을 지킨다" if protect_harmony else ""),
-             "대상(트랙 x 구간) 밖의 칸, 곡 설정, 대상이 아닌 트랙의 설정이 그대로",
-             "대상 칸에서 바뀐 것은 허락한 종류만: " + ", ".join(allow),
-             "새 IR 의 참조 무결성 (트랙, 구간, 동기의 일치)",
-             "music-render validate 로 곡을 불러올 수 있다",
-             "주의: 대상 칸이 선율과 단2도, 단9도로 부딪는 음이 늘지 않는다"]
+    rules = ["보호 트랙: " + (", ".join(protected) or "없음") + "의 모든 칸과 설정 유지",
+             "화음표 유지" + (", 대상 칸의 화성 트랙은 화음 구성음 유지" if protect_harmony else ""),
+             "대상(트랙 x 구간) 밖의 칸, 곡 설정, 대상이 아닌 트랙의 설정 유지",
+             "대상 칸에서는 허용한 종류만 변경: " + ", ".join(allow),
+             "새 IR의 참조 무결성 (트랙, 구간, 동기의 일치)",
+             "music-render validate로 곡 불러오기",
+             "주의: 대상 칸에서 선율과 단2도, 단9도로 부딪치는 음표 수 증가 없음"]
     plan = {"musicIrPlan": 1, "created": stamp, "song": os.path.basename(folder), "folder": os.path.relpath(folder, model.REPO),
             "generatorSha": model.file_sha(script), "intent": args.intent,
             "targets": {"sections": sections, "tracks": tracks}, "protect": {"tracks": protected, "harmony": protect_harmony},
@@ -193,12 +205,12 @@ def cmd_plan(args):
     L.append("대상 트랙: " + ", ".join(f"{t} ({ctx.trk[t]['name']})" for t in tracks))
     L.append("보호: " + ", ".join([f"{t} ({ctx.trk[t]['name']})" for t in protected] + (["화성(화음표)"] if protect_harmony else [])) +
              " | 대상 밖의 모든 칸")
-    L.append("바꿔도 되는 것: " + ", ".join(allow))
+    L.append("변경을 허용한 종류: " + ", ".join(allow))
     for o in outs:
         if o["drift"]:
-            L.append(f"주의: 디스크의 {o['composition']} 가 생성기의 지금 출력과 {len(o['drift'])}칸 다릅니다 "
-                     f"(예: {o['drift'][0]['track']} @ {o['drift'][0]['section']}). apply 는 이 칸들을 디스크 그대로 두고 대상 칸만 옮겨 심습니다.")
-    L.append("고칠 코드 자리 (지금 줄)")
+            L.append(f"주의: 디스크의 {o['composition']} 파일이 생성 스크립트의 현재 출력과 {len(o['drift'])}칸 다릅니다 "
+                     f"(예: {o['drift'][0]['track']} @ {o['drift'][0]['section']}). apply는 이 칸들을 디스크 그대로 두고 대상 칸만 이식합니다.")
+    L.append("수정할 코드 자리 (현재 줄)")
     rows = []
     for s in target_sites:
         rows.append([f"{s['fn']}():{s['currentLine'] or '?'}", s["code"][:96], ",".join(t for t in s["tracks"] if t in tracks),
@@ -208,12 +220,12 @@ def cmd_plan(args):
     if used:
         L.append("도우미: " + ", ".join(f"{h}() {funcs[h][0]}줄" for h in used if h in funcs))
     if helpers or consts:
-        L.append("함께 쓰는 코드 (그대로 고치면 다른 구간도 바뀐다): " + "; ".join(f"{k} -> {', '.join(v)}" for k, v in list(helpers.items()) + list(consts.items())))
+        L.append("공유하는 코드 (그대로 수정하면 다른 구간도 변경됩니다): " + "; ".join(f"{k} -> {', '.join(v)}" for k, v in list(helpers.items()) + list(consts.items())))
     if deps:
         L.append("의존: " + "; ".join(f"{','.join(d['from'])} {d['kind']} {d['to']}" + (f" ({d['via']})" if d.get("via") else "") for d in deps))
     L.append("검사 규칙")
     L += [f"  {i + 1}. {r}" for i, r in enumerate(rules)]
-    L.append(f"다음: 생성기를 고친 뒤 music-ir verify {os.path.relpath(pdir, model.REPO)}")
+    L.append(f"다음: 생성 스크립트를 수정한 뒤 music-ir verify {os.path.relpath(pdir, model.REPO)}")
     if getattr(args, "json", False):
         print(json.dumps(plan, ensure_ascii=False, indent=1))
     else:
@@ -225,7 +237,11 @@ def cmd_plan(args):
 # verify
 # ---------------------------------------------------------------------------
 def compare_output(plan, base_dir, after_dir, name, script):
-    """한 출력의 검사: (규칙 결과 목록, 바뀐 칸 목록)"""
+    """
+    출력 하나를 검사합니다.
+
+    규칙 결과 목록과 변경된 칸 목록을 반환합니다.
+    """
     targets, protect = plan["targets"], plan["protect"]
     a_ir = model.load_json(os.path.join(base_dir, name[:-5] + ".ir.json"))
     b_ir = model.load_json(os.path.join(after_dir, name[:-5] + ".ir.json"))
@@ -236,7 +252,7 @@ def compare_output(plan, base_dir, after_dir, name, script):
         results.append({"ok": ok, "level": level, "text": text})
 
     if "sections" not in b_ir:
-        rule(False, f"새 IR 을 만들지 못했다: {b_ir.get('error')}")
+        rule(False, f"새 IR 생성 실패: {b_ir.get('error')}")
         return results, changes
     secs = model.Sections(check.section_items(a_ir))
     sec_ids = [s["id"] for s in a_ir["sections"]]
@@ -247,10 +263,10 @@ def compare_output(plan, base_dir, after_dir, name, script):
     tset, sset = set(targets["tracks"]), set(targets["sections"])
 
     rule([s["id"] for s in b_ir["sections"]] == sec_ids and all(x["beats"] == y["beats"] for x, y in zip(a_ir["sections"], b_ir["sections"])),
-         "구간 경계가 그대로")
-    rule(model.short_hash(model.global_settings(a)) == model.short_hash(model.global_settings(b)), "곡 설정(템포, 박자, 버스, 마스터, 렌더)이 그대로")
+         "구간 경계 유지")
+    rule(model.short_hash(model.global_settings(a)) == model.short_hash(model.global_settings(b)), "곡 설정 유지 (템포, 박자, 버스, 마스터, 렌더링)")
     harmony_same = a_ir.get("harmony") == b_ir.get("harmony")
-    rule(harmony_same, "화음표가 그대로" if harmony_same else "화음표가 바뀌었다")
+    rule(harmony_same, "화음표 유지" if harmony_same else "화음표 변경")
 
     ids = sorted(set(a_names) | set(b_names), key=lambda x: (x not in a_names, x))
     out_of_scope, protected_bad = [], []
@@ -258,11 +274,11 @@ def compare_output(plan, base_dir, after_dir, name, script):
         ta, tb = a_tracks.get(a_names.get(tid)), b_tracks.get(b_names.get(tid))
         if ta is None:
             ok = "new-tracks" in plan["allow"] and all(secs.at(float(n["startBeat"])) in sset for n in tb.get("notes", []))
-            rule(ok, f"새 트랙 {tid}" + ("" if ok else " (허락하지 않았거나 대상 구간 밖에 음이 있다)"))
+            rule(ok, f"새 트랙 {tid}" + ("" if ok else " (허용하지 않은 변경이거나 대상 구간 밖의 음표 포함)"))
             changes.append({"track": tid, "section": "*", "what": "새 트랙"})
             continue
         if tb is None:
-            rule(False, f"트랙 {tid} 이 사라졌다")
+            rule(False, f"트랙 {tid} 삭제")
             continue
         if model.short_hash(model.track_settings(ta)) != model.short_hash(model.track_settings(tb)):
             ok = tid in tset and "settings" in plan["allow"]
@@ -280,13 +296,13 @@ def compare_output(plan, base_dir, after_dir, name, script):
                 out_of_scope.append(f"{tid} @ {sid}")
             else:
                 if (d["added"] or d["removed"] or d["modified"]) and "notes" not in plan["allow"]:
-                    out_of_scope.append(f"{tid} @ {sid} 음표 (허락하지 않음)")
+                    out_of_scope.append(f"{tid} @ {sid} 음표 (허용하지 않은 종류)")
                 if (d["pointsAdded"] or d["pointsRemoved"]) and "cc" not in plan["allow"]:
-                    out_of_scope.append(f"{tid} @ {sid} 레인 (허락하지 않음)")
-    rule(not protected_bad, "보호 트랙이 그대로" + ("" if not protected_bad else ": 바뀐 칸 " + ", ".join(protected_bad[:8])))
-    rule(not out_of_scope, "대상 밖이 그대로" + ("" if not out_of_scope else ": 바뀐 칸 " + ", ".join(out_of_scope[:8])))
+                    out_of_scope.append(f"{tid} @ {sid} 레인 (허용하지 않은 종류)")
+    rule(not protected_bad, "보호 트랙 유지" + ("" if not protected_bad else ": 변경된 칸 " + ", ".join(protected_bad[:8])))
+    rule(not out_of_scope, "대상 밖 유지" + ("" if not out_of_scope else ": 변경된 칸 " + ", ".join(out_of_scope[:8])))
     touched = any(c["track"] in tset and c["section"] in sset for c in changes)
-    rule(touched, "대상 칸이 바뀌었다" if touched else "대상 칸이 바뀌지 않았다", level="warn")
+    rule(touched, "대상 칸 변경" if touched else "대상 칸 변경 없음", level="warn")
 
     harmony = model.Harmony(b_ir.get("harmony"))
     if plan["protect"]["harmony"] and harmony.items:
@@ -314,15 +330,15 @@ def compare_output(plan, base_dir, after_dir, name, script):
             nb = model.cell_notes(b_tracks.get(b_names.get(tid), {}), secs, sid)[0] if b_names.get(tid) in b_tracks else []
             ca, cb = clashes(na, mel_a), clashes(nb, mel_b)
             if ca or cb:
-                rule(cb <= ca, f"{tid} @ {sid} 선율과 단2도, 단9도로 부딪는 음 {ca} -> {cb}", level="warn")
+                rule(cb <= ca, f"{tid} @ {sid} 선율과 단2도, 단9도로 부딪치는 음표 {ca} -> {cb}", level="warn")
     probs = check.integrity(b_ir, None, b, script)
     errs = [m for s, m in probs if s == "error"]
-    rule(not errs, "새 IR 의 참조 무결성" + ("" if not errs else ": " + "; ".join(errs[:3])))
+    rule(not errs, "새 IR의 참조 무결성" + ("" if not errs else ": " + "; ".join(errs[:3])))
     for s, m in probs:
         if s == "warn":
             rule(False, m, level="warn")
     ok, msg = validate(os.path.join(after_dir, name))
-    rule(ok is not False, "곡을 불러올 수 있다 (music-render validate)" + (f": {msg}" if msg else ""), level="error" if ok is False else "info")
+    rule(ok is not False, "곡 불러오기 (music-render validate)" + (f": {msg}" if msg else ""), level="error" if ok is False else "info")
     return results, changes
 
 
@@ -350,7 +366,7 @@ def cmd_verify(args):
         report["ok"] &= ok
         L.append(f"{name}: {'통과' if ok else '실패'}")
         if changes:
-            L.append("  바뀐 칸")
+            L.append("  변경된 칸")
             for c in changes:
                 if c["section"] == "*":
                     L.append(f"    {c['track']}: {c['what']}")
@@ -359,18 +375,18 @@ def cmd_verify(args):
                 if c["added"] or c["removed"] or c["modified"]:
                     parts.append(f"+{c['added']} -{c['removed']} ~{c['modified']}")
                 if c["pointsAdded"] or c["pointsRemoved"]:
-                    parts.append(f"레인 {','.join(c['lanes'])} +{c['pointsAdded']} -{c['pointsRemoved']}점")
+                    parts.append(f"레인 {','.join(c['lanes'])} 포인트 +{c['pointsAdded']} -{c['pointsRemoved']}")
                 L.append(f"    {c['track']} @ {c['section']}: " + ", ".join(parts))
         else:
-            L.append("  바뀐 칸 없음")
+            L.append("  변경된 칸 없음")
         for r in results:
             mark = "ok  " if r["ok"] else ("실패" if r["level"] == "error" else "주의")
             if r["level"] == "info" and r["ok"]:
                 mark = "ok  "
             L.append(f"  {mark} {r['text']}")
     kept = [t for t in plan["protect"]["tracks"]] + (["화음표"] if plan["protect"]["harmony"] else [])
-    L.append(f"유지한 것: {', '.join(kept) or '-'}, 대상 밖의 모든 칸")
-    L.append("결과: " + ("통과. music-ir apply 로 씁니다" if report["ok"] else "실패. 생성기를 고쳐 다시 verify"))
+    L.append(f"유지한 대상: {', '.join(kept) or '-'}, 대상 밖의 모든 칸")
+    L.append("결과: " + ("통과. music-ir apply로 저장합니다" if report["ok"] else "실패. 생성 스크립트를 수정한 뒤 verify를 다시 실행합니다"))
     plan["verified"] = {"ok": report["ok"], "generatorSha": model.file_sha(os.path.join(folder, "compose.py"))}
     with open(path, "w") as f:
         json.dump(plan, f, ensure_ascii=False, indent=1)
@@ -385,7 +401,9 @@ def cmd_verify(args):
 # apply
 # ---------------------------------------------------------------------------
 def transplant(disk, new, ir, targets):
-    """disk 곡에서 대상 칸(트랙 x 구간)의 음표와 레인 점만 new 의 것으로 바꾼다"""
+    """
+    disk 곡에서 대상 칸(트랙 x 구간)의 음표와 레인 포인트만 new의 것으로 교체합니다.
+    """
     secs = model.Sections(check.section_items(ir))
     names = {t["id"]: t["name"] for t in ir["tracks"]}
     sset = set(targets["sections"])
@@ -424,20 +442,20 @@ def cmd_apply(args):
     folder = os.path.join(model.REPO, plan["folder"])
     v = plan.get("verified")
     if not v or not v.get("ok"):
-        raise SystemExit("verify 를 통과하지 않은 계획입니다")
+        raise SystemExit("verify를 통과하지 않은 계획입니다")
     if v["generatorSha"] != model.file_sha(os.path.join(folder, "compose.py")):
-        raise SystemExit("verify 뒤에 생성기가 바뀌었습니다. 다시 verify 하세요")
+        raise SystemExit("verify 뒤에 생성 스크립트가 변경되었습니다. verify를 다시 실행하십시오")
     after, disk_dir = os.path.join(pdir, "after"), os.path.join(pdir, "disk")
     for o in plan["outputs"]:
         name = o["composition"]
         cur, saved = os.path.join(folder, name), os.path.join(disk_dir, name)
         if os.path.exists(cur) and os.path.exists(saved) and model.composition_hash(model.load_json(cur)) != model.composition_hash(model.load_json(saved)):
-            raise SystemExit(f"계획 뒤에 {name} 가 바뀌었습니다 (앱에서 저장했나요?). 새로 plan 하세요")
+            raise SystemExit(f"계획을 세운 뒤 {name} 파일이 변경되었습니다. 앱에서 저장했는지 확인하고 plan을 다시 실행하십시오")
         new_ir = model.load_json(os.path.join(after, name[:-5] + ".ir.json"))
         if not o["drift"]:
             shutil.copy2(os.path.join(after, name), cur)
             shutil.copy2(os.path.join(after, name[:-5] + ".ir.json"), os.path.join(folder, name[:-5] + ".ir.json"))
-            how = "생성기 출력 그대로"
+            how = "생성 스크립트 출력 그대로"
         else:
             merged = transplant(model.load_json(cur), model.load_json(os.path.join(after, name)), new_ir, plan["targets"])
             with open(cur, "w") as f:
@@ -445,7 +463,7 @@ def cmd_apply(args):
                 f.write("\n")
             new_ir["fingerprint"]["file"] = model.composition_hash(merged)
             record.write_ir(os.path.join(folder, name[:-5] + ".ir.json"), new_ir)
-            how = f"대상 칸만 옮겨 심음 (생성기와 다른 {len(o['drift'])}칸은 디스크 그대로)"
+            how = f"대상 칸만 이식 (생성 스크립트와 다른 {len(o['drift'])}칸은 디스크 그대로)"
         ok, msg = validate(cur)
-        print(f"{os.path.relpath(cur, model.REPO)}: {how}, validate {'통과' if ok else '건너뜀' if ok is None else '실패: ' + msg}")
+        print(f"{os.path.relpath(cur, model.REPO)}: {how}, validate {'통과' if ok else '생략' if ok is None else '실패: ' + msg}")
     return 0

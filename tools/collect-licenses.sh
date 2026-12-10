@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
-# 릴리스 압축 파일에 넣을 라이선스 문서를 모은다: 이 저장소, JUCE 와 그 안의 구성 요소, sfizz 와 그 라이브러리, LAME, 악보 글꼴 Bravura,
-# libFLAC, libogg, libvorbis.
+# 릴리스 압축 파일에 포함할 라이선스 문서를 모읍니다.
+#
+# 대상은 이 저장소, JUCE와 그 안의 구성 요소, sfizz와 그 라이브러리, LAME, 악보 글꼴 Bravura, libFLAC, libogg, libvorbis입니다.
 #
 #   tools/collect-licenses.sh <폴더>
 #
-# external/ 에 JUCE, sfizz, LAME, Bravura 가 받아져 있어야 한다 (./build.sh). 없는 파일이 하나라도 있으면 실패한다.
+# external/에 JUCE, sfizz, LAME, Bravura를 내려받아 두어야 합니다 (./build.sh).
+# 없는 파일이 하나라도 있으면 실패합니다.
 set -euo pipefail
 
 if [ $# -ne 1 ]; then
@@ -18,7 +20,10 @@ J="$REPO/external/juce"
 S="$REPO/external/sfizz"
 L="$REPO/external/lame/src"
 
-copy() {   # copy <원본> <이름>
+# 라이선스 파일 하나를 복사합니다.
+#
+# 사용법은 copy <원본> <이름>입니다.
+copy() {
   if [ ! -f "$1" ]; then
     echo "없는 라이선스 파일: $1" >&2
     exit 1
@@ -61,7 +66,7 @@ copy "$REPO/external/signalsmith-linear/LICENSE.txt" "signalsmith-linear.txt"
 copy "$REPO/external/flac/src/COPYING.Xiph" "libFLAC-BSD.txt"
 copy "$REPO/external/libogg/src/COPYING" "libogg-BSD.txt"
 copy "$REPO/external/libvorbis/src/COPYING" "libvorbis-BSD.txt"
-# threadpool 은 헤더 안에 SPDX 표시(zlib)만 있다
+# threadpool은 헤더 안에 SPDX 표시(zlib)만 있습니다.
 head -20 "$S/external/threadpool/ThreadPool.h" > "$OUT/threadpool-header.txt"
 
 echo "$(ls "$OUT" | wc -l | tr -d ' ') files in $OUT"

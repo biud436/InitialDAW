@@ -1,7 +1,10 @@
-"""IR 이 없는 곡에서 잴 수 있는 것만 읽어 IR 꼴로 만든다 (기존 곡 옮기기).
+"""
+IR이 없는 곡에서 측정 가능한 값만 읽어 IR 형태로 생성합니다.
 
-템포, 박자, 트랙, 음역, 밀도, 세기는 곡 JSON 에서 그대로 잰다. 구간의 경계, 트랙의 역할, 조성은 추론이므로
-"origin": "inferred" 와 신뢰도(confidence), 근거(basis)를 붙인다. 구간의 뜻, 동기, 화성 기능은 지어내지 않는다.
+기존 곡을 IR 체계로 전환할 때 사용합니다.
+템포, 박자, 트랙, 음역, 밀도, 벨로시티는 곡 JSON에서 그대로 측정합니다.
+구간의 경계, 트랙의 역할, 조성은 추론이므로 "origin": "inferred"와 신뢰도(confidence), 근거(basis)를 붙입니다.
+구간의 의도, 동기, 화성 기능은 지어내지 않습니다.
 """
 import os
 import re
@@ -21,7 +24,12 @@ def _corr(a, b):
 
 
 def key_candidates(data):
-    """음 길이로 무게를 준 음높이 클래스 분포와 Krumhansl 조성 윤곽의 상관 (상위 두 개)"""
+    """
+    음높이 클래스 분포와 Krumhansl 조성 윤곽의 상관을 계산합니다.
+
+    분포는 음표 길이로 가중합니다.
+    상관이 높은 조성 두 개를 반환합니다.
+    """
     hist = [0.0] * 12
     for t in data.get("tracks", []):
         if not model.pitched(t.get("instrument")):
@@ -40,7 +48,12 @@ def key_candidates(data):
 
 
 def _boundaries(data, bm, bars):
-    """4마디 격자에서 앞뒤 네 마디의 활동 트랙과 밀도가 크게 바뀌는 마디 (bm 은 model.Bars)"""
+    """
+    구간 경계 후보 마디를 찾습니다.
+
+    4마디 격자에서 앞뒤 네 마디의 활동 트랙과 밀도가 크게 바뀌는 마디를 찾습니다.
+    bm은 model.Bars입니다.
+    """
     active = [set() for _ in range(bars)]
     count = [0] * bars
     for t in data.get("tracks", []):
@@ -77,7 +90,11 @@ def _boundaries(data, bm, bars):
 
 
 def _role(track, stats, highest, lowest):
-    """트랙 이름, 악기, 음역, 겹침으로 짐작한 역할 [(역할, 신뢰도, 근거)]"""
+    """
+    트랙 이름, 악기, 음역, 겹침으로 트랙의 역할을 추정합니다.
+
+    [(역할, 신뢰도, 근거)]를 반환합니다.
+    """
     words = set(re.findall(r"[a-z]+", track["name"].lower()))
     inst = track.get("instrument", "")
     fam = model.family(inst)
@@ -95,7 +112,7 @@ def _role(track, stats, highest, lowest):
         return ["bass"], 0.5, "가장 낮은 트랙"
     if stats["poly"] >= 3:
         return ["harmony"], 0.4, f"동시에 {stats['poly']}음"
-    return ["texture"], 0.2, "근거 약함"
+    return ["texture"], 0.2, "근거 부족"
 
 
 def infer(data, json_path):

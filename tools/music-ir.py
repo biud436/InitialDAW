@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""곡의 Music IR 을 조회하고 검사하고, 고칠 범위를 정해 고친 결과를 검사한다.
+"""
+곡의 Music IR을 조회하고 검사합니다.
 
-조회는 큰 데서 작은 데로: 곡 전체(overview), 구간(section), 트랙과 의존(tracks, deps), 실제 음표와 코드 자리(notes, source).
-고치기는 plan, 생성기 수정, verify, apply. 자세한 것은 docs/plans/music-ir.md.
+수정할 범위를 지정하고 수정한 결과도 검사합니다.
+조회는 곡 전체(overview), 구간(section), 트랙과 의존(tracks, deps), 실제 음표와 코드 자리(notes, source) 차례로 범위를 좁힙니다.
+수정은 plan, 생성 스크립트 수정, verify, apply 차례로 진행합니다.
+자세한 내용은 docs/plans/music-ir.md에 있습니다.
 
 사용법:
   tools/music-ir.py overview glass-circuit

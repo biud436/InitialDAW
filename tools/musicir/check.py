@@ -1,4 +1,8 @@
-"""IR 과 지금 파일의 관계: 신선함(생성기, 입력, JSON 지문), 참조 무결성, 코드 자리 찾기."""
+"""
+IR과 현재 파일의 관계를 검사합니다.
+
+검사 항목은 IR이 최신인지(생성 스크립트, 입력, JSON 지문), 참조 무결성, 코드 자리 찾기입니다.
+"""
 import os
 
 from . import model
@@ -17,14 +21,18 @@ def analyze(ir, data):
 
 
 def compare_cells(ir, data):
-    """IR 에 적힌 칸 지문과 data 를 비교: [{"track", "section", "what"}]"""
+    """
+    IR에 기록된 칸 지문과 data를 비교합니다.
+
+    다른 칸을 [{"track", "section", "what"}] 목록으로 반환합니다.
+    """
     if "sections" not in ir:
         same = model.composition_hash(data) == (ir.get("fingerprint") or {}).get("composition")
         return [] if same else [{"track": "*", "section": "*", "what": "곡 전체"}]
     ana = analyze(ir, data)
     out = []
     if ana["global"] != ir["fingerprint"].get("global"):
-        out.append({"track": "*", "section": "*", "what": "곡 설정 (템포, 버스, 마스터, 렌더)"})
+        out.append({"track": "*", "section": "*", "what": "곡 설정 (템포, 버스, 마스터, 렌더링)"})
     known = {t["id"]: t for t in ir["tracks"]}
     for tid, t in known.items():
         if tid not in ana["tracks"]:
@@ -58,7 +66,11 @@ def script_path(ir, ir_file):
 
 
 def freshness(ir, ir_file, data):
-    """{"json": same|changed|divergent, "generator": same|changed|missing|none, "inputs": [바뀐 입력], "cells": [...]}"""
+    """
+    IR이 최신인지 검사합니다.
+
+    {"json": same|changed|divergent, "generator": same|changed|missing|none, "inputs": [변경된 입력], "cells": [...]}를 반환합니다.
+    """
     out = {"generator": "none", "inputs": [], "cells": []}
     gen = ir.get("generator")
     if gen:
@@ -79,7 +91,12 @@ def freshness(ir, ir_file, data):
 
 
 def locate(ir, ir_file, script=None):
-    """{자리 id: 지금의 줄 번호 또는 None}. 줄 번호가 아니라 함수 안의 문장(code, occ)으로 찾는다"""
+    """
+    코드 자리마다 현재 줄 번호를 찾습니다.
+
+    {자리 id: 현재 줄 번호 또는 None}을 반환합니다.
+    줄 번호가 아니라 함수 안의 문장(code, occ)으로 찾습니다.
+    """
     script = script or script_path(ir, ir_file)
     if not script or not os.path.exists(script):
         return {sid: None for sid in ir.get("sites", {})}
@@ -94,11 +111,16 @@ def locate(ir, ir_file, script=None):
 
 
 def integrity(ir, ir_file, data, script=None):
-    """참조 무결성: 트랙 이름, 구간 범위, 동기의 자리, 관계, 의존, 코드 자리. [(심각도, 내용)]"""
+    """
+    참조 무결성을 검사합니다.
+
+    검사 대상은 트랙 이름, 구간 범위, 동기의 자리, 관계, 의존, 코드 자리입니다.
+    문제를 [(심각도, 내용)] 목록으로 반환합니다.
+    """
     from . import schema
     probs = [("error", f"스키마: {e}") for e in schema.errors(ir)[:5]]
     if ir.get("error"):
-        probs.append(("error", f"IR 을 만들 때 실패: {ir['error']}"))
+        probs.append(("error", f"IR 생성 실패: {ir['error']}"))
         return probs
     names = {t["name"] for t in data.get("tracks", [])}
     ids = {t["id"] for t in ir["tracks"]}
@@ -110,27 +132,27 @@ def integrity(ir, ir_file, data, script=None):
             if old:
                 cand = [n for n in names if n not in {x["name"] for x in ir["tracks"]}]
                 hint = f" (새 이름 후보: {', '.join(cand)})" if cand else ""
-            probs.append(("error", f"트랙 '{t['name']}' ({t['id']}) 이 곡 JSON 에 없다{hint}"))
+            probs.append(("error", f"트랙 '{t['name']}' ({t['id']})이 곡 JSON에 없습니다{hint}"))
     if len(set(sids)) != len(sids):
-        probs.append(("error", "구간 id 가 겹친다"))
+        probs.append(("error", "구간 id가 중복됩니다"))
     end = model.end_beat(data)
     items = section_items(ir)
     for a, b in zip(items, items[1:]):
         if abs(a[2] - b[1]) > model.EPS:
-            probs.append(("warn", f"구간 {a[0]} 과 {b[0]} 사이가 {'겹친다' if a[2] > b[1] else '비었다'}"))
+            probs.append(("warn", f"구간 {a[0]}과 {b[0]} 사이가 {'겹칩니다' if a[2] > b[1] else '비어 있습니다'}"))
     if items and items[-1][2] < end - model.EPS:
-        probs.append(("warn", f"마지막 구간이 {items[-1][2]:g}박에서 끝나지만 곡은 {end:g}박까지 간다"))
+        probs.append(("warn", f"마지막 구간은 {items[-1][2]:g}박에서 끝나지만 곡은 {end:g}박까지 이어집니다"))
     for t in ir["tracks"]:
         for sid in (t.get("roles") or {}):
             if sid not in sids:
-                probs.append(("error", f"트랙 {t['id']} 의 역할이 없는 구간 {sid} 을 가리킨다"))
+                probs.append(("error", f"트랙 {t['id']}의 역할이 존재하지 않는 구간 {sid}을 가리킵니다"))
     by_name = {t["name"]: t for t in data.get("tracks", [])}
     id_to_name = {t["id"]: t["name"] for t in ir["tracks"]}
     bars = model.Bars.of_time(ir["time"])
     for m in ir.get("motifs", []):
         for u in m.get("uses", []):
             if u["track"] not in ids:
-                probs.append(("error", f"동기 {m['id']} 의 트랙 {u['track']} 이 없다"))
+                probs.append(("error", f"동기 {m['id']}의 트랙 {u['track']}이 없습니다"))
                 continue
             track = by_name.get(id_to_name[u["track"]])
             if track is None or "match" not in u:
@@ -138,21 +160,21 @@ def integrity(ir, ir_file, data, script=None):
             score, _ = model.motif_match(m, track.get("notes", []), bars.start(u["bar"]), u.get("transpose", 0), u.get("part"),
                                          bars.length(u["bar"]))
             if u["how"] != "varied" and score is not None and score < 0.9:
-                probs.append(("warn", f"동기 {m['id']} 이 {u['track']} {u['bar']}마디에서 {score:.2f} 만 맞는다 ({u['how']} 로 선언)"))
+                probs.append(("warn", f"동기 {m['id']}이 {u['track']} {u['bar']}마디에서 {score:.2f}만 일치합니다 ({u['how']}로 선언)"))
             elif score is not None and score < u["match"] - 0.05:
-                probs.append(("warn", f"동기 {m['id']} 의 {u['track']} {u['bar']}마디 일치가 {u['match']:.2f} 에서 {score:.2f} 로 줄었다"))
+                probs.append(("warn", f"동기 {m['id']}의 {u['track']} {u['bar']}마디 일치도가 {u['match']:.2f}에서 {score:.2f}로 낮아졌습니다"))
     for r in ir.get("relations", []):
         for k in ("from", "to"):
             if r[k] not in sids:
-                probs.append(("error", f"관계 {r['from']} -> {r['to']} 이 없는 구간을 가리킨다"))
+                probs.append(("error", f"관계 {r['from']} -> {r['to']}이 존재하지 않는 구간을 가리킵니다"))
     for d in ir.get("dependencies", []):
         for t in d["from"] + ([d["to"]] if d["to"] != "harmony" else []):
             if t not in ids and t not in names:
-                probs.append(("error", f"의존 {d['kind']} 이 없는 트랙 {t} 을 가리킨다"))
+                probs.append(("error", f"의존 {d['kind']}이 존재하지 않는 트랙 {t}을 가리킵니다"))
     if ir.get("sites"):
         lost = [sid for sid, line in locate(ir, ir_file, script).items() if line is None]
         if lost:
-            probs.append(("warn", f"생성기에서 찾지 못한 코드 자리 {len(lost)}곳 (생성기를 고친 뒤 다시 돌리지 않았다)"))
+            probs.append(("warn", f"생성 스크립트에서 찾지 못한 코드 자리 {len(lost)}곳 (생성 스크립트를 수정한 뒤 다시 실행하지 않았습니다)"))
     for w in ir.get("warnings", []):
         probs.append(("warn", w))
     return probs

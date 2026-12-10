@@ -1,37 +1,50 @@
 #!/usr/bin/env python3
-"""University of Iowa 의 독주 바이올린과 첼로 녹음으로 InitialDAW 의 SFZ 를 쓴다 (레지스트리의 violin-iowa, cello-iowa).
+"""
+University of Iowa의 독주 바이올린과 첼로 녹음으로 InitialDAW의 SFZ를 작성합니다.
 
-받는 곳과 라이선스: University of Iowa Electronic Music Studios 「Musical Instrument Samples」 의 arco 녹음 (바이올린 연주 Josue Jean-Francois,
-첼로 연주 Jean Montes, 무향실, 16비트 44.1 kHz 모노). 스튜디오는 녹음을 어떤 목적이든 제한 없이 쓸 수 있다고 밝힌다. 파일마다 SHA-256 으로 고정한다.
-녹음은 셈여림 셋 (pp, mf, ff) 과 줄 넷 (바이올린 G, D, A, E, 첼로 C, G, D, A) 마다 반음씩 오르는 음을 한 파일에 담았다
-(바이올린 35 파일, 음마다 4.5~5.5초, 첼로 41 파일, 음마다 2~3초, 비브라토 없이 곧은 소리). 연주의 음정이 음마다 -65~+60 센트 벗어나 있어 음마다 재서 맞춘다.
+레지스트리의 이름은 violin-iowa, cello-iowa입니다.
+내려받는 곳은 University of Iowa Electronic Music Studios 「Musical Instrument Samples」의 arco 녹음입니다.
+바이올린 연주는 Josue Jean-Francois, 첼로 연주는 Jean Montes입니다. 무향실에서 녹음한 16비트 44.1 kHz 모노 파일입니다.
+스튜디오는 녹음을 어떤 목적이든 제한 없이 사용해도 된다고 밝힙니다. 파일마다 SHA-256으로 고정합니다.
+녹음 파일 하나에는 셈여림 셋(pp, mf, ff)과 줄 넷(바이올린 G, D, A, E, 첼로 C, G, D, A)마다 반음씩 오르는 음이 들어 있습니다.
+바이올린은 35파일이고 음마다 4.5~5.5초입니다. 첼로는 41파일이고 음마다 2~3초입니다. 비브라토 없이 곧은 소리입니다.
+연주의 음정이 음마다 -65~+60센트 벗어나 있어 음마다 측정해 맞춥니다.
 
-이 도구가 하는 일:
-  - 없는 녹음을 받고 (`external/iowa/<악기>/*.aiff`), afconvert 로 WAV 로 바꿔 (`external/iowa/<악기>/wav/`) 그 곁에 SFZ 를 쓴다
-    (`external/iowa/InitialDAW/<악기>-legato.sfz`, `<악기>-sustain.sfz`). 내용이 같으면 파일을 건드리지 않는다.
-  - 아래 NOTES 표는 --measure 가 잰 값이다 (첼로는 활이 짧아 (0.6~0.8초 고르고 1.4초 남짓에 활을 뗀다) 고른 크기를 가장 큰 80 ms 크기로 잡고,
-    루프를 그 -4 dB 안의 0.4초 넘는 구간에서 고른다): 파일마다 엔진의 `music-render notes` 로 음을 나누고 (YIN), 파일 이름의 음 범위 안에서
-    시간 순서대로 반음 건반에 맞춘다 (건너뛴 음과 음정이 0.75 반음 넘게 벗어난 음은 뺀다). 음마다 0.5~2.0초 RMS, 공격이 고른 크기의 -3 dB 에
-    닿는 때, 루프 (공격 0.25초 뒤의 처음으로 고른 구간 (활 바꿈처럼 짧은 창 (바이올린 20 ms, 첼로 40 ms) 의 크기가 둘레보다 3 dB, 음 전체보다
-    4 dB 넘게 꺼지는 자리가 없는 곳) 안에서,
-    50 ms 크기 차이와 스펙트럼 차이가 작고 1초보다 짧지 않은 자리 가운데 끝을 파형 상관으로 다듬고, 크로스페이드를 미리 섞어 꺼짐이 가장 작은 것 (1.5 dB 넘으면 피한다)).
+이 도구가 처리하는 일은 아래와 같습니다.
+  - 없는 녹음을 `external/iowa/<악기>/*.aiff`에 내려받고 afconvert로 `external/iowa/<악기>/wav/`에 WAV로 변환합니다.
+    그 옆에 SFZ `external/iowa/InitialDAW/<악기>-legato.sfz`, `<악기>-sustain.sfz`를 작성합니다. 내용이 같으면 파일을 변경하지 않습니다.
+  - 아래 NOTES 표는 --measure가 측정한 값입니다.
+    파일마다 엔진의 `music-render notes`로 음을 나눕니다 (YIN).
+    나눈 음은 파일 이름의 음 범위 안에서 시간 순서대로 반음 건반에 맞춥니다. 건너뛴 음과 음정이 0.75 반음 넘게 벗어난 음은 제외합니다.
+    음마다 0.5~2.0초 RMS, 어택이 고른 크기의 -3 dB에 닿는 시점, 루프를 측정합니다.
+    루프는 어택 0.25초 뒤의 처음으로 고른 범위 안에서 선택합니다.
+    고른 범위는 활 바꿈처럼 짧은 창(바이올린 20 ms, 첼로 40 ms)의 크기가 주변보다 3 dB, 음 전체보다 4 dB 넘게 꺼지는 자리가 없는 곳입니다.
+    그 안에서 50 ms 크기 차이와 스펙트럼 차이가 작고 1초보다 짧지 않은 자리를 후보로 둡니다.
+    후보의 끝을 파형 상관으로 다듬고 크로스페이드를 미리 섞어 꺼짐이 가장 작은 자리를 선택합니다. 꺼짐이 1.5 dB를 넘는 자리는 피합니다.
+    첼로는 활이 짧아 0.6~0.8초 동안 고르고 1.4초 남짓에 활을 뗍니다.
+    그래서 첼로는 고른 크기를 가장 큰 80 ms 크기로 잡고 루프를 그 -4 dB 이내의 0.4초 넘는 범위에서 선택합니다.
 
-SFZ 가 하는 일:
-  - 건반마다 1 포지션의 줄 (그 건반보다 낮은 개방현 가운데 가장 높은 줄) 의 녹음을 고르고, 그 줄에 없으면 아래 줄, 그다음 다른 줄.
-    녹음이 없는 건반은 이웃 녹음을 옮긴다 (가운데에서 나눈다). 음높이는 음마다 tune 으로 맞춘다.
-  - CC1: 음을 시작할 때 녹음 층을 고르고 (0~50 pp, 51~95 mf, 96~127 ff), 음 안에서는 크기 (24 dB) 를 바꾼다. 층마다 음을 같은 크기로 맞춰
-    층이 바뀌는 자리에서 크기가 뛰지 않는다 (CC1 127 에서 RMS -17.9 dB 기준, sfizz 를 지나 약 11.5 dB 낮다).
-  - 새로 시작하는 음은 녹음의 느린 공격 (pp 와 mf 는 0.4~1초) 앞부분을 건너뛰어 공격이 -3 dB 에 닿기 0.1초 앞에서 낸다.
-  - 지속음은 루프 (크로스페이드 바이올린 0.25초, 첼로 0.18초) 로 길게 이어 내고, 활의 압력처럼 느린 크기 흔들림 넷 (0.19~2.7 Hz, 음마다 위상과 빠르기가 다르다) 을 더한다.
-  - 비브라토: 녹음에 없어 음마다 넣는다. 첫 음은 0.18초 뒤에 시작해 0.4초에 걸쳐 커지고, 레가토로 이어 받는 음은 0.12초에 차오른다.
-    빠르기 5.3~5.9 Hz (첼로 5.0~5.6 Hz, 음마다 무작위), 깊이는 CC21 이 음 안에서도 정한다 (기본 64 에서 ±13 센트, 127 에서 ±22, 0 이면 없음).
-  - legato (<악기>-legato.sfz): 겹친 음은 녹음의 공격을 건너뛰고 루프 시작 (고른 구간) 에서 이어 받는다 (새 음 40 ms 에 차오르고 앞 음은 0.15초에 끈다).
-    한 목소리다. sustain (<악기>-sustain.sfz): 음마다 새 활, 겹음을 낼 수 있다.
-  - 건반: 바이올린 55~99 (G3~D#7), 첼로 36~81 (C2~A5). 그 밖은 소리가 없다.
+SFZ가 처리하는 일은 아래와 같습니다.
+  - 건반마다 1 포지션의 줄의 녹음을 선택합니다. 1 포지션의 줄은 그 건반보다 낮은 개방현 가운데 가장 높은 줄입니다.
+    그 줄에 녹음이 없으면 아래 줄, 그다음 다른 줄의 녹음을 선택합니다.
+    녹음이 없는 건반은 이웃 녹음을 조옮김해 사용합니다 (가운데에서 나눕니다). 음높이는 음마다 tune으로 맞춥니다.
+  - CC1: 음을 시작할 때 녹음 층을 선택합니다 (0~50 pp, 51~95 mf, 96~127 ff). 음 안에서는 크기(24 dB)를 변경합니다.
+    층마다 음을 같은 크기로 맞춰 층이 바뀌는 자리에서 크기가 뛰지 않습니다.
+    기준은 CC1 127에서 RMS -17.9 dB이고 sfizz를 지나면 약 11.5 dB 낮아집니다.
+  - 새로 시작하는 음은 녹음의 느린 어택(pp와 mf는 0.4~1초)의 앞부분을 건너뛰어 어택이 -3 dB에 닿기 0.1초 앞에서 소리를 냅니다.
+  - 지속음은 루프로 길게 이어 냅니다. 크로스페이드는 바이올린 0.25초, 첼로 0.18초입니다.
+    활의 압력처럼 느린 크기 흔들림 네 개(0.19~2.7 Hz)를 더합니다. 흔들림은 음마다 위상과 빠르기가 다릅니다.
+  - 비브라토: 녹음에 비브라토가 없어 음마다 추가합니다. 첫 음은 0.18초 뒤에 시작해 0.4초에 걸쳐 커지고 레가토로 이어지는 음은 0.12초에 차오릅니다.
+    빠르기는 5.3~5.9 Hz(첼로 5.0~5.6 Hz)이고 음마다 무작위입니다.
+    깊이는 CC21이 음 안에서도 결정합니다 (기본 64에서 ±13센트, 127에서 ±22, 0이면 없음).
+  - legato(<악기>-legato.sfz): 겹친 음은 녹음의 어택을 건너뛰고 고른 범위인 루프 시작에서 시작합니다.
+    새 음은 40 ms에 차오르고 앞 음은 0.15초에 끕니다. 한 번에 한 음만 냅니다.
+    sustain(<악기>-sustain.sfz): 음마다 새 활이고 겹음도 냅니다.
+  - 건반: 바이올린 55~99(G3~D#7), 첼로 36~81(C2~A5)입니다. 그 밖의 건반은 소리가 없습니다.
 
 사용법:
-  tools/make-iowa-strings-sfz.py external/iowa                                                  # build.sh --samples 가 부른다
-  tools/make-iowa-strings-sfz.py external/iowa --measure cello --engine build/engine/music-render   # 그 악기의 NOTES 표를 다시 잰다 (numpy)
+  tools/make-iowa-strings-sfz.py external/iowa                                                  # build.sh --samples가 호출합니다
+  tools/make-iowa-strings-sfz.py external/iowa --measure cello --engine build/engine/music-render   # 그 악기의 NOTES 표를 다시 측정합니다 (numpy)
 """
 import argparse
 import hashlib
@@ -48,7 +61,9 @@ LAYERS = {"pp": (0, 50), "mf": (51, 95), "ff": (96, 127)}
 TARGET_DB = -17.9
 CC1_RANGE_DB = 24.0
 
-# (파일 이름의 가운데, SHA-256)
+# 녹음 파일 목록
+#
+# 항목은 (파일 이름의 가운데, SHA-256)입니다.
 VIOLIN_FILES = [
     ("pp.sulG.A4Gb5", "7903cfe7c2eaacca76111189db86b6178eba6b85e8fbb863ef0a3364a5e5dad2"),
     ("pp.sulG.B3Ab4", "49d2e10936e71c5f34b94e67f5a729d453e8e8a6e8ec19a5312876e77bb44980"),
@@ -130,7 +145,9 @@ CELLO_FILES = [
     ("ff.sulA.C5Bb5", "6241e6103128995a879acd4dc07ca7a358b3e2c5e56d5975edd096ba4b521ea5"),
 ]
 
-# (파일, 건반, 시작 샘플, 끝 샘플, 센트, RMS dB, 공격 초, 루프 시작 샘플, 루프 끝 샘플): --measure 가 잰 값
+# --measure가 측정한 음 표
+#
+# 항목은 (파일, 건반, 시작 샘플, 끝 샘플, 센트, RMS dB, 어택 초, 루프 시작 샘플, 루프 끝 샘플)입니다.
 VIOLIN_NOTES = [
     ("pp.sulG.A4Gb5", 70, 466754, 655017, -3.5, -42.0, 0.45, 539519, 612506),
     ("pp.sulG.A4Gb5", 71, 805089, 997365, -8.9, -48.4, 0.18, 844779, 924018),
@@ -614,7 +631,7 @@ def fetch(root, inst):
         subprocess.run(["curl", "-fsSL", "--retry", "3", "-A", "InitialDAW build", "-o", path + ".part", url], check=True)
         if sha256(path + ".part") != digest:
             os.remove(path + ".part")
-            sys.exit(f"[InitialDAW] {os.path.basename(path)} 의 SHA-256 이 맞지 않습니다")
+            sys.exit(f"[InitialDAW] {os.path.basename(path)}의 SHA-256이 일치하지 않습니다")
         os.replace(path + ".part", path)
         got += 1
     return got
@@ -625,7 +642,12 @@ def wav_path(root, inst, name):
 
 
 def convert(root, inst):
-    """AIFF 를 16비트 리틀 엔디언 WAV 로 (afconvert, macOS). 이미 있으면 그대로 둔다"""
+    """
+    AIFF를 16비트 리틀 엔디언 WAV로 변환합니다.
+
+    변환에는 macOS의 afconvert를 사용합니다.
+    WAV가 이미 있으면 그대로 둡니다.
+    """
     I = INSTRUMENTS[inst]
     os.makedirs(os.path.join(root, inst, "wav"), exist_ok=True)
     for name, _ in I["files"]:
@@ -637,7 +659,7 @@ def convert(root, inst):
 
 
 # ---------------------------------------------------------------------------
-# 재기 (--measure)
+# 측정 (--measure)
 # ---------------------------------------------------------------------------
 def measure(root, inst, engine):
     I = INSTRUMENTS[inst]
@@ -669,7 +691,12 @@ def measure(root, inst, engine):
         return 10 * np.log10(e + 1e-12)
 
     def xfade_dip(seg, ls, le, xf):
-        """sfizz 처럼 루프 끝 앞의 xf 를 루프 시작 앞의 xf 와 섞었을 때, 두 소리의 평균보다 꺼지는 가장 깊은 값 (dB, 20 ms)"""
+        """
+        크로스페이드에서 소리가 가장 깊게 꺼지는 값(dB)을 반환합니다.
+
+        sfizz처럼 루프 끝 앞의 xf를 루프 시작 앞의 xf와 섞습니다.
+        섞은 소리가 두 소리의 평균보다 꺼지는 정도를 20 ms마다 측정합니다.
+        """
         n = int(xf * SR)
         a_, b_ = seg[le - n:le], seg[ls - n:ls]
         f = np.linspace(0.0, 1.0, n)
@@ -682,7 +709,11 @@ def measure(root, inst, engine):
         return worst
 
     def choose_loop(seg, attack, L, steady):
-        """공격 뒤 처음으로 고른 구간 (20 ms 크기가 300 ms 이동 중앙값의 -3 dB 위이고 음 전체 중앙값의 -4 dB 위) 안에서 루프를 고른다"""
+        """
+        어택 뒤 처음으로 고른 범위 안에서 루프를 선택합니다.
+
+        고른 범위는 20 ms 크기가 300 ms 이동 중앙값의 -3 dB 위이고 음 전체 중앙값의 -4 dB 위인 범위입니다.
+        """
         ev = env20(seg)
         k = 15
         local = np.array([np.median(ev[max(0, i - k):i + k + 1]) for i in range(len(ev))])
@@ -714,7 +745,7 @@ def measure(root, inst, engine):
                 p1 = spectrum(seg, le - 0.05)
                 if p0 is None or p1 is None:
                     continue
-                short = max(0.0, 1.0 - (le - ls))                               # 1초보다 짧은 루프는 되풀이가 들린다
+                short = max(0.0, 1.0 - (le - ls))                               # 1초보다 짧은 루프는 되풀이가 들립니다.
                 cands.append((abs(env_db(seg, le - 0.05) - e0) + 2.0 * float(np.mean(np.abs(p1 - p0))) + 2.0 * short, ls, le))
         best, pick = INF, None
         for cost, ls, le in sorted(cands)[:25]:
@@ -738,7 +769,7 @@ def measure(root, inst, engine):
         keys = list(range(lo, hi + 1))
         pitch = [midi_of(n["pitch"].replace("#", "")) if "#" not in n["pitch"] else midi_of(n["pitch"][0] + n["pitch"][2:]) + 1 for n in found]
         m = [p + n["cents"] / 100.0 for p, n in zip(pitch, found)]
-        # 시간 순서대로 오르는 건반에 맞춘다 (음을 건너뛰면 2 반음의 값)
+        # 시간 순서대로 오르는 건반에 맞춥니다. 음을 건너뛰면 2 반음의 값입니다.
         INF = 1e9
         best = [[INF] * (len(keys) + 1) for _ in range(len(m) + 1)]
         back = [[None] * (len(keys) + 1) for _ in range(len(m) + 1)]
@@ -772,7 +803,7 @@ def measure(root, inst, engine):
             cents = round((m[idx] - key) * 100.0, 1)
             levels = [env_db(seg, t, 0.08) for t in np.arange(0.2, max(0.3, L - 0.3), 0.05)]
             if I["steady"] == "peak":
-                steady = float(np.max(levels))                 # 활이 짧은 녹음: 가장 큰 고른 크기
+                steady = float(np.max(levels))                 # 활이 짧은 녹음은 가장 큰 고른 크기를 사용합니다.
             else:
                 steady = float(np.median([env_db(seg, t) for t in np.arange(0.5, max(0.6, L - 1.2), 0.05)]))
             if I["steady"] == "peak":
@@ -782,11 +813,11 @@ def measure(root, inst, engine):
             attack = next((t for t in np.arange(0.0, 1.0, 0.01) if env_db(seg, t) >= steady - 3.0), 0.3)
             loop = choose_loop(seg, attack, L, steady)
             if loop is None:
-                print(f"  {name} {key}: {L:.2f}초 안에 고른 구간이 짧아 뺀다", file=sys.stderr)
+                print(f"  {name} {key}: {L:.2f}초 안에 고른 범위가 짧아 제외합니다", file=sys.stderr)
                 continue
             ls_i, le_i = loop
             rows.append((name, key, a, b, cents, round(rms, 1), round(float(attack), 2), a + ls_i, a + le_i))
-        print(f"{name}: {len(found)} 음, {len(pairs)} 건반 ({lo}~{hi})", file=sys.stderr)
+        print(f"{name}: 음 {len(found)}개, 건반 {len(pairs)}개 ({lo}~{hi})", file=sys.stderr)
     print(f"{inst.upper()}_NOTES = [")
     for r in rows:
         print(f'    ("{r[0]}", {r[1]}, {r[2]}, {r[3]}, {r[4]}, {r[5]}, {r[6]}, {r[7]}, {r[8]}),')
@@ -801,7 +832,12 @@ def string_of(name):
 
 
 def pick(inst, layer):
-    """층마다 건반 하나에 녹음 하나: 1 포지션의 줄, 없으면 아래 줄, 그다음 음정이 맞는 것"""
+    """
+    층마다 건반 하나에 녹음 하나를 선택합니다.
+
+    1 포지션의 줄을 먼저 선택하고 없으면 아래 줄을 선택합니다.
+    그다음에는 음정이 맞는 녹음을 선택합니다.
+    """
     I = INSTRUMENTS[inst]
     rank = {s: i for i, (s, _) in enumerate(I["open"])}
     chosen = {}
@@ -829,7 +865,7 @@ def key_ranges(inst, keys):
 
 def header(inst, kind):
     I = INSTRUMENTS[inst]
-    return (f"// InitialDAW {I['label']} ({kind}), tools/make-iowa-strings-sfz.py 가 쓴 파일이다. 고치지 말고 그 도구를 고친다.\n"
+    return (f"// InitialDAW {I['label']} ({kind}), tools/make-iowa-strings-sfz.py가 생성한 파일입니다. 이 파일 대신 그 도구를 수정합니다.\n"
             f"// 샘플: University of Iowa Electronic Music Studios, Musical Instrument Samples, {I['credit']}\n\n"
             f"<control>\ndefault_path=../{inst}/wav/\nlabel_cc1=Dynamics\nlabel_cc21=Vibrato\nset_cc1=80\nset_cc21=64\n\n"
             "<curve>\ncurve_index=7\nv000=0\nv064=0.6\nv127=1\n\n"
@@ -851,9 +887,9 @@ def regions(inst, group_line, legato):
             name, key, a, b, cents, rms, attack, ls, le = row
             vol = TARGET_DB - rms - CC1_RANGE_DB
             if legato:
-                offset = ls - int(0.03 * SR)                                  # 이어 받는 음은 고른 구간 (루프 시작) 에서
+                offset = ls - int(0.03 * SR)                                  # 이어지는 음은 고른 범위인 루프 시작에서 시작합니다.
             else:
-                offset = a + int(max(0.0, attack - 0.1) * SR)                 # 느린 공격의 앞부분을 건너뛴다
+                offset = a + int(max(0.0, attack - 0.1) * SR)                 # 느린 어택의 앞부분을 건너뜁니다.
             lines.append(f"<region> sample={I['prefix']}.arco.{name}.wav lokey={lo} hikey={hi} pitch_keycenter={key} tune={-cents:.1f} "
                          f"volume={vol:.1f} gain_cc1={CC1_RANGE_DB:.0f} locc1={lo_cc} hicc1={hi_cc} offset={offset} end={b} "
                          f"loop_start={ls} loop_end={le} loop_crossfade={I['xfade']}\n")
@@ -886,7 +922,7 @@ def write_sfz(root, inst):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("root", help="external/iowa")
-    ap.add_argument("--measure", choices=sorted(INSTRUMENTS), help="그 악기의 NOTES 표를 다시 재서 출력한다 (numpy 가 필요하다)")
+    ap.add_argument("--measure", choices=sorted(INSTRUMENTS), help="그 악기의 NOTES 표를 다시 측정해 출력 (numpy 필요)")
     ap.add_argument("--engine", default="build/engine/music-render")
     args = ap.parse_args()
     if args.measure:
@@ -898,10 +934,10 @@ def main():
         got = fetch(args.root, inst)
         convert(args.root, inst)
         if not I["notes"]:
-            print(f"[InitialDAW] Iowa {I['label']}: NOTES 표가 비어 SFZ 를 쓰지 않습니다 (--measure {inst})")
+            print(f"[InitialDAW] Iowa {I['label']}: NOTES 표가 비어 있어 SFZ를 작성하지 않습니다 (--measure {inst})")
             continue
         changed = write_sfz(args.root, inst)
-        print(f"[InitialDAW] Iowa {I['label']}: 녹음 {len(I['files'])}개 (새로 받음 {got}), SFZ {'새로 씀' if changed else '그대로'}")
+        print(f"[InitialDAW] Iowa {I['label']}: 녹음 {len(I['files'])}개 (새로 내려받음 {got}), SFZ {'새로 작성' if changed else '변경 없음'}")
 
 
 if __name__ == "__main__":

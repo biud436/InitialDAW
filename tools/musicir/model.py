@@ -1,6 +1,8 @@
-"""Music IR 의 공통 계산: 곡 JSON 읽기, 템포 지도, 트랙 × 구간 칸의 통계와 지문.
+"""
+Music IR의 공통 계산을 제공합니다.
 
-생성기가 IR 을 쓸 때와 명령행이 지금의 JSON 을 검사할 때 같은 함수를 쓴다.
+곡 JSON 읽기, 템포 맵, 트랙 × 구간 칸의 통계와 지문을 계산합니다.
+생성 스크립트가 IR을 저장할 때와 명령줄이 현재 JSON을 검사할 때 같은 함수를 사용합니다.
 """
 import ast
 import bisect
@@ -26,12 +28,16 @@ EPS = 1e-6
 # 음 이름
 # ---------------------------------------------------------------------------
 def parse_pitch(p):
-    """MIDI 번호 또는 음 이름(C4 = 60)"""
+    """
+    MIDI 번호나 음 이름을 MIDI 번호로 변환합니다.
+
+    음 이름은 C4 = 60 기준입니다.
+    """
     if isinstance(p, (int, float)):
         return int(p)
     m = NOTE_RE.match(str(p))
     if not m:
-        raise ValueError(f"음 이름이 아니다: {p}")
+        raise ValueError(f"음 이름이 아닙니다: {p}")
     pc = PC[m.group(1).upper()] + sum(1 if c == "#" else -1 for c in m.group(2))
     return (int(m.group(3)) + 1) * 12 + pc
 
@@ -46,7 +52,12 @@ def uses_flats(key):
 
 
 def canon(x):
-    """지문을 위한 정규형: 수는 소수 6자리 실수로 (앱이 4.0 을 4 로 저장해도 같은 값)"""
+    """
+    지문 계산에 사용할 정규형을 반환합니다.
+
+    수는 소수 6자리 실수로 변환합니다.
+    앱이 4.0을 4로 저장해도 같은 값이 됩니다.
+    """
     if isinstance(x, bool) or x is None or isinstance(x, str):
         return x
     if isinstance(x, (int, float)):
@@ -81,7 +92,13 @@ def bar_beats(data):
 
 
 class Bars:
-    """마디 번호와 박을 오간다: 처음 박자와 곡 중간의 박자 바뀜 (meterChanges, 앞 박자의 마디 줄). 마디는 1부터 센다"""
+    """
+    마디 번호와 박을 서로 변환합니다.
+
+    처음 박자와 곡 중간의 박자 변경(meterChanges)을 반영합니다.
+    박자 변경은 앞 박자의 마디 줄에 놓입니다.
+    마디는 1부터 셉니다.
+    """
 
     def __init__(self, meter=(4, 4), changes=()):
         self.segs = [(0.0, 1, meter[0] * 4.0 / meter[1])]           # (박, 마디, 마디 길이)
@@ -97,7 +114,9 @@ class Bars:
 
     @classmethod
     def of_time(cls, time):
-        """IR 의 time 칸에서"""
+        """
+        IR의 time 항목에서 Bars를 생성합니다.
+        """
         return cls(time.get("meter", [4, 4]), time.get("meterChanges"))
 
     def _seg_bar(self, bar):
@@ -115,13 +134,21 @@ class Bars:
         return bar0 + int((beat - b0) / ln + 1e-9)
 
     def count(self, end):
-        """end 박까지 덮는 마디 수 (끝이 마디 줄이 아니면 올린다)"""
+        """
+        end 박까지 덮는 마디 수를 반환합니다.
+
+        end가 마디 줄이 아니면 올림합니다.
+        """
         bar = self.bar_at(max(0.0, end - EPS))
         return max(1, bar)
 
 
 def track_lanes(track):
-    """{레인 이름: 점 목록}: 트랙에 바로 놓인 레인과 automation 안의 레인"""
+    """
+    트랙의 레인을 {레인 이름: 포인트 목록}으로 반환합니다.
+
+    트랙에 바로 놓인 레인과 automation 안의 레인을 모두 포함합니다.
+    """
     lanes = {k: v for k, v in track.items() if LANE_RE.match(k) and isinstance(v, list)}
     for k, v in (track.get("automation") or {}).items():
         if LANE_RE.match(k) and isinstance(v, list):
@@ -131,7 +158,12 @@ def track_lanes(track):
 
 
 def note_key(n):
-    """지문에 쓰는 음표의 값 (설명용 comment 는 뺀다). 가사는 있을 때만 더한다 (가사 없는 곡의 지문은 그대로)"""
+    """
+    지문 계산에 사용할 음표의 값을 반환합니다.
+
+    설명용 comment는 제외합니다.
+    가사는 있을 때만 포함하므로 가사 없는 곡의 지문은 바뀌지 않습니다.
+    """
     key = [parse_pitch(n["pitch"]), round(float(n["startBeat"]), 5), round(float(n["durationBeat"]), 5), int(n["velocity"]),
            n.get("articulation", ""), int(n.get("channel", 1)), n.get("humanize", True)]
     return key + [n["lyric"]] if "lyric" in n else key
@@ -142,7 +174,11 @@ def point_key(lane, p):
 
 
 def track_settings(track):
-    """음표와 레인을 뺀 트랙 설정 (악기, 믹서, 효과, 센드, 신스, 플러그인, 연주 처리)"""
+    """
+    음표와 레인을 제외한 트랙 설정을 반환합니다.
+
+    트랙 설정은 악기, 믹서, 효과, 센드, 신스, 플러그인, 연주 처리입니다.
+    """
     return {k: v for k, v in track.items() if k not in ("notes", "automation", "comment") and not LANE_RE.match(k)}
 
 
@@ -166,7 +202,7 @@ def end_beat(data):
 
 
 # ---------------------------------------------------------------------------
-# 템포 지도 (엔진의 TempoMap 과 같은 셈: 램프는 박에 대해 bpm 이 선형)
+# 템포 맵 (엔진의 TempoMap과 같은 계산, 램프 범위의 bpm은 박 위치에 따라 선형으로 변화)
 # ---------------------------------------------------------------------------
 class TempoMap:
     def __init__(self, tempo):
@@ -250,7 +286,11 @@ def family(instrument):
 
 
 def pitched(instrument):
-    """음높이가 화음과 관계있는 악기인가 (북과 잡음은 아니다)"""
+    """
+    음높이가 화음과 관계있는 악기인지 반환합니다.
+
+    북과 노이즈는 해당하지 않습니다.
+    """
     return (instrument or "") not in DRUMS and instrument != "synth.noise"
 
 
@@ -258,7 +298,11 @@ def pitched(instrument):
 # 구간과 화성
 # ---------------------------------------------------------------------------
 class Sections:
-    """[(id, 시작 박, 끝 박)]. 첫 구간 앞은 _before, 마지막 구간 뒤는 _after"""
+    """
+    구간 목록 [(id, 시작 박, 끝 박)]을 다룹니다.
+
+    첫 구간 앞은 _before, 마지막 구간 뒤는 _after입니다.
+    """
 
     def __init__(self, items):
         self.items = sorted(items, key=lambda s: s[1])
@@ -276,7 +320,9 @@ class Sections:
 
 
 class Harmony:
-    """화음표: [{"beat", "beats", "chord", "tones", "bass"}]"""
+    """
+    화음표 [{"beat", "beats", "chord", "tones", "bass"}]를 다룹니다.
+    """
 
     def __init__(self, items):
         self.items = sorted(items or [], key=lambda c: c["beat"])
@@ -311,7 +357,12 @@ def max_polyphony(notes):
 
 
 def cell_stats(notes, points, bars, harmony=None, is_pitched=True):
-    """칸 하나의 통계와 지문. notes: JSON 음표, points: [(레인, 점)]"""
+    """
+    칸 하나의 통계와 지문을 계산합니다.
+
+    notes는 JSON 음표 목록입니다.
+    points는 [(레인, 포인트)] 목록입니다.
+    """
     keys = sorted(note_key(n) for n in notes)
     pkeys = sorted(point_key(lane, p) for lane, p in points)
     out = {"n": len(notes)}
@@ -343,7 +394,11 @@ def cell_stats(notes, points, bars, harmony=None, is_pitched=True):
 
 
 def split_track(track, sections):
-    """트랙의 음표와 레인 점을 구간마다 나눈다: {구간: (음표, [(레인, 점)])}"""
+    """
+    트랙의 음표와 레인 포인트를 구간마다 나눕니다.
+
+    {구간: (음표, [(레인, 포인트)])}를 반환합니다.
+    """
     cells = {}
     for n in track.get("notes", []):
         sid = sections.at(float(n["startBeat"]))
@@ -356,8 +411,13 @@ def split_track(track, sections):
 
 
 def analyze(data, section_items, track_ids, harmony_items=None):
-    """곡 전체의 칸. section_items: [(id, b0, b1)], track_ids: {JSON 트랙 이름: 트랙 id}.
-    돌려주는 값: {"tracks": {id: {"name", "settings", "cells": {구간: 통계}}}, "global", "composition"}"""
+    """
+    곡 전체의 칸을 계산합니다.
+
+    section_items는 [(id, b0, b1)]입니다.
+    track_ids는 {JSON 트랙 이름: 트랙 id}입니다.
+    반환값은 {"tracks": {id: {"name", "settings", "cells": {구간: 통계}}}, "global", "composition"}입니다.
+    """
     sections = Sections(section_items)
     harmony = Harmony(harmony_items) if harmony_items else None
     bars = Bars.of(data)
@@ -377,7 +437,11 @@ def cell_notes(track, sections, sid):
 
 
 def motif_match(motif, notes, start, transpose, part, bb):
-    """동기의 음이 트랙에 같은 자리, 같은 높이로 있는 비율과 그 창 안의 다른 음 수"""
+    """
+    동기의 음표가 트랙에 같은 위치와 같은 음높이로 있는 비율을 계산합니다.
+
+    그 비율과 동기 범위 안의 다른 음표 수를 반환합니다.
+    """
     mnotes = motif.get("notes") or []
     lo, hi = 0.0, motif.get("beats", 0.0)
     if part:
@@ -392,7 +456,12 @@ def motif_match(motif, notes, start, transpose, part, bb):
 
 
 def functions(script):
-    """{함수 이름: (첫 줄, 끝 줄)} (클래스 안의 함수는 Class.name)"""
+    """
+    스크립트의 함수마다 줄 범위를 반환합니다.
+
+    반환값은 {함수 이름: (첫 줄, 끝 줄)}입니다.
+    클래스 안의 함수 이름은 Class.name입니다.
+    """
     out = {}
     try:
         tree = ast.parse(open(script).read())
