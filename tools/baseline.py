@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""엔진과 앱의 결과를 기준선으로 저장하고, 나중의 결과를 기준선과 비교한다.
+"""
+엔진과 앱의 결과를 기준선으로 저장하고 나중의 결과를 기준선과 비교합니다.
 
-JUCE 를 걷어내는 동안(docs/plans/own-framework.md) 결과가 바뀌지 않았는지 확인하는 도구다. 곡마다 검사 결과,
-32비트 렌더링, MIDI 와 MusicXML 내보내기, 저장 형식 왕복을 기록하고, 내보내기 형식과 앱 화면 PNG 의 해시를 기록한다.
+JUCE를 제거하는 동안(docs/plans/own-framework.md) 결과가 바뀌지 않았는지 확인하는 도구입니다.
+곡마다 검사 결과, 32비트 렌더링, MIDI와 MusicXML 내보내기, 저장 형식 왕복을 기록합니다.
+내보내기 형식과 앱 화면 PNG의 해시도 기록합니다.
 
-샘플 악기는 sfizz 가 샘플을 뒤에서 읽는 시점에 따라 같은 곡도 -150 dB 남짓 다르게 렌더링될 수 있다 (D8 계획 5절).
-그래서 렌더링은 파일로 보관하고(build/baseline/renders), 해시가 다르면 샘플 차이를 재서 TOLERANCE_DB 아래면 같다고 본다.
-정밀한 비교는 engine/tests/test_parity.cpp 가 JUCE 구현과 비트 단위로 한다.
+샘플 악기는 sfizz가 샘플을 뒤에서 읽는 시점에 따라 같은 곡도 -150 dB 남짓 다르게 렌더링되기도 합니다 (D8 계획 5절).
+그래서 렌더링은 파일(build/baseline/renders)로 보관합니다.
+해시가 다르면 샘플 차이를 측정해 TOLERANCE_DB 아래이면 같다고 간주합니다.
+정밀한 비교는 engine/tests/test_parity.cpp가 JUCE 구현과 비트 단위로 수행합니다.
 
 사용법:
   tools/baseline.py make  [--out build/baseline] [--build build] [--only <이름 일부>]...
   tools/baseline.py check [--out build/baseline] [--build build] [--only <이름 일부>]...
-  tools/baseline.py diff <곡.json> [--out build/baseline] [--build build]   # 기준 엔진과 지금 엔진의 렌더링 차이
+  tools/baseline.py diff <곡.json> [--out build/baseline] [--build build]   # 기준 엔진과 현재 엔진의 렌더링 차이를 비교합니다
 """
 import argparse
 import glob
@@ -28,7 +31,10 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP_REL = "app/InitialDAW_artefacts/Release/InitialDAW.app/Contents/MacOS/InitialDAW"
 VOLATILE = {"file", "output", "renderSeconds", "stems", "report"}
-TOLERANCE_DB = -90.0   # 렌더링의 샘플 차이가 이 크기(dBFS 피크) 아래면 같다고 본다 (같은 바이너리로 「늦은 편지」가 -97.2 dB 까지 달랐다)
+# 렌더링의 샘플 차이가 이 크기(dBFS 피크) 아래이면 같다고 간주합니다.
+#
+# 같은 바이너리로 「늦은 편지」가 -97.2 dB까지 달랐습니다.
+TOLERANCE_DB = -90.0
 
 
 def sha(path):
@@ -40,7 +46,9 @@ def sha(path):
 
 
 def stable(value):
-    """경로와 걸린 시간처럼 실행마다 바뀌는 값을 뺀다."""
+    """
+    경로와 걸린 시간처럼 실행마다 바뀌는 값을 제거합니다.
+    """
     if isinstance(value, dict):
         return {k: stable(v) for k, v in value.items() if k not in VOLATILE}
     if isinstance(value, list):
@@ -58,7 +66,11 @@ def run(cmd, cwd=ROOT):
 
 
 def read_float_wav(path):
-    """32비트 부동소수점 WAV 의 샘플(인터리브)과 채널 수. numpy 가 없으면 None."""
+    """
+    32비트 부동소수점 WAV의 샘플(인터리브)과 채널 수를 반환합니다.
+
+    numpy가 없으면 None을 반환합니다.
+    """
     try:
         import numpy as np
     except ImportError:
@@ -111,7 +123,11 @@ def render_name(rel):
 
 
 def sample_diff(a, b):
-    """두 32비트 WAV 의 샘플 차이: 피크(dBFS), 다른 샘플 수, 처음 다른 초."""
+    """
+    두 32비트 WAV의 샘플 차이를 측정합니다.
+
+    피크(dBFS), 다른 샘플 수, 처음 다른 초를 반환합니다.
+    """
     import math
     import numpy as np
     x, cx = read_float_wav(a)
@@ -158,9 +174,11 @@ def song_record(engine, rel, tmp, keep=None):
 
 
 def format_records(engine, tmp):
-    """내보내기 형식마다 짧은 곡 하나의 파일 해시."""
+    """
+    내보내기 형식마다 짧은 곡 하나의 파일 해시를 계산합니다.
+    """
     demo = os.path.join(ROOT, "engine", "examples", "piano_demo.json")
-    # 반복 구간을 붙인 짧은 곡 (4박에서 16박까지)
+    # 반복 구간을 지정한 짧은 곡입니다 (4박에서 16박까지).
     song = json.load(open(demo, encoding="utf-8"))
     song.setdefault("metadata", {})["loop"] = {"startBeat": 4, "endBeat": 16}
     loop = os.path.join(tmp, "loop_song.json")
@@ -192,7 +210,11 @@ def format_records(engine, tmp):
 
 
 def snapshot_records(app, tmp):
-    """앱 화면 PNG 해시 (CTest 의 스냅숏과 README 스크린샷 종류)."""
+    """
+    앱 화면 PNG의 해시를 계산합니다.
+
+    화면은 CTest의 스냅샷과 README 스크린샷 종류입니다.
+    """
     orch = os.path.join(ROOT, "engine", "examples", "orchestral_demo.json")
     dexed = os.path.join(ROOT, "engine", "examples", "dexed_demo.json")
     red = os.path.join(ROOT, "songs", "red-star", "red_star.json")
@@ -214,7 +236,11 @@ def snapshot_records(app, tmp):
 
 
 def refresh(args):
-    """기준선을 만든 엔진(또는 지금 앱)으로 내보내기 형식이나 화면 PNG 만 다시 기록한다."""
+    """
+    내보내기 형식이나 화면 PNG만 다시 기록합니다.
+
+    기록에는 기준선을 생성한 엔진(또는 현재 앱)을 사용합니다.
+    """
     path = os.path.join(args.out, "baseline.json")
     data = json.load(open(path, encoding="utf-8"))
     with tempfile.TemporaryDirectory() as tmp:
@@ -313,7 +339,9 @@ def check(args):
 
 
 def diff(args):
-    """기준 엔진과 지금 엔진으로 같은 곡을 렌더링해 샘플 차이를 잰다."""
+    """
+    기준 엔진과 현재 엔진으로 같은 곡을 렌더링해 샘플 차이를 측정합니다.
+    """
     import math
     import numpy as np
     ref = os.path.join(args.out, "music-render")
@@ -347,8 +375,8 @@ def main():
     parser.add_argument("--out", default=os.path.join(ROOT, "build", "baseline"))
     parser.add_argument("--build", default=os.path.join(ROOT, "build"))
     parser.add_argument("--only", action="append", default=[])
-    parser.add_argument("--refresh", choices=["formats", "snapshots"], help="make: 기준선의 이 부분만 다시 만든다")
-    parser.add_argument("--skip-songs", action="store_true", help="check: 곡은 건너뛰고 내보내기 형식과 화면만 비교한다")
+    parser.add_argument("--refresh", choices=["formats", "snapshots"], help="make: 기준선의 이 부분만 다시 생성")
+    parser.add_argument("--skip-songs", action="store_true", help="check: 곡은 건너뛰고 내보내기 형식과 화면만 비교")
     args = parser.parse_args()
     args.out = os.path.abspath(args.out)
     try:

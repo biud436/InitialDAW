@@ -97,6 +97,8 @@ says the font is missing.
 
 ## Not included anywhere
 
+The items in this table are not included in this repository, the built binaries or a release.
+
 | Item | License | Notes |
 | :--- | :--- | :--- |
 | [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) | CC0 | sample library, fetched by `./build.sh --samples` |

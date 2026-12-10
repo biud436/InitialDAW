@@ -1,13 +1,14 @@
 # InitialDAW: 음악 엔진(engine/)과 그 위의 DAW 앱(app/)
 #
-# ./build.sh 가 의존 소스를 받고, 설정하고, 빌드하고, 테스트한다. JUCE 8 과 sfizz 는 external/ 에 받아 쓴다 (커밋하지 않는다).
+# ./build.sh가 의존 소스를 내려받고 설정, 빌드, 테스트를 실행합니다.
+# JUCE 8과 sfizz는 external/에 내려받아 사용하고 커밋하지 않습니다.
 
 cmake_minimum_required(VERSION 3.22)
 
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 project(InitialDAW VERSION 0.1.0 LANGUAGES C CXX)
 if(APPLE)
-  enable_language(OBJCXX)   # 엔진의 영상 (AVFoundation) 과 앱의 자판 받기
+  enable_language(OBJCXX)   # 엔진의 영상(AVFoundation)과 앱의 컴퓨터 키보드 입력
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -24,7 +25,7 @@ endif()
 add_subdirectory("${MUSIC_RENDER_JUCE_DIR}" juce EXCLUDE_FROM_ALL)
 
 # ---------------------------------------------------------------------------
-# sfizz (SFZ 샘플러, BSD-2-Clause). external/sfizz 에 받아 정적 라이브러리로 넣는다.
+# sfizz(SFZ 샘플러, BSD-2-Clause)입니다. external/sfizz에 내려받아 정적 라이브러리로 포함합니다.
 # ---------------------------------------------------------------------------
 option(MUSIC_RENDER_WITH_SFIZZ "Build SFZ support with sfizz" ON)
 set(MUSIC_RENDER_SFIZZ_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/sfizz" CACHE PATH "sfizz source tree")
@@ -35,7 +36,8 @@ if(MUSIC_RENDER_WITH_SFIZZ)
   foreach(opt SFIZZ_JACK SFIZZ_RENDER SFIZZ_SHARED SFIZZ_TESTS SFIZZ_DEMOS SFIZZ_DEVTOOLS SFIZZ_BENCHMARKS ENABLE_LTO SFIZZ_USE_SNDFILE SFIZZ_GIT_SUBMODULE_CHECK)
     set(${opt} OFF CACHE BOOL "" FORCE)
   endforeach()
-  # sfizz 에 딸린 atomic_queue 는 새 clang 이 기본 오류로 막는 문법을 쓴다. sfizz 디렉터리에서만 끈다.
+  # sfizz에 딸린 atomic_queue는 새 clang이 기본 오류로 막는 문법을 사용합니다.
+  # 그래서 sfizz 디렉터리에서만 이 오류를 끕니다.
   include(CheckCXXCompilerFlag)
   check_cxx_compiler_flag(-Wno-missing-template-arg-list-after-template-kw MUSIC_RENDER_HAS_TEMPLATE_KW_FLAG)
   set(MUSIC_RENDER_SAVED_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
@@ -47,7 +49,8 @@ if(MUSIC_RENDER_WITH_SFIZZ)
 endif()
 
 # ---------------------------------------------------------------------------
-# LAME (MP3 인코더, LGPL-2.0). ./build.sh 가 external/lame/install 에 정적 라이브러리로 빌드한다. 없으면 MP3 내보내기를 끈다.
+# LAME(MP3 인코더, LGPL-2.0)입니다. ./build.sh가 external/lame/install에 정적 라이브러리로 빌드합니다.
+# 라이브러리가 없으면 MP3 내보내기를 끕니다.
 # ---------------------------------------------------------------------------
 set(MUSIC_RENDER_LAME_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/lame/install" CACHE PATH "LAME install prefix")
 if(EXISTS "${MUSIC_RENDER_LAME_DIR}/lib/libmp3lame.a" AND EXISTS "${MUSIC_RENDER_LAME_DIR}/include/lame/lame.h")
@@ -62,12 +65,12 @@ endif()
 enable_testing()
 add_subdirectory(engine)
 
-# Music IR (tools/musicir): 생성기가 곡 곁에 쓰는 의미 계층과 조회, 검사 명령행
+# Music IR(tools/musicir): 생성 스크립트가 곡 JSON 옆에 저장하는 의미 계층과 조회, 검사 명령줄
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
   add_test(NAME music_ir COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/musicir/tests/test_music_ir.py"
            "$<TARGET_FILE:music-render>")
-  # 시험에 쓰는 곡(songs/)이 없는 사본에서는 건너뛴다
+  # 테스트에 사용하는 곡(songs/)이 없는 사본에서는 건너뜁니다.
   set_tests_properties(music_ir PROPERTIES SKIP_RETURN_CODE 77)
 endif()
 

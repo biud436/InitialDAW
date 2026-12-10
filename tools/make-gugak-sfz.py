@@ -1,33 +1,52 @@
 #!/usr/bin/env python3
-"""국악기 (가야금, 해금, 대금, 장구, 아쟁, 징) 의 녹음을 받아 InitialDAW 의 SFZ 를 쓴다 (레지스트리의 gayageum, haegeum, daegeum, janggu, ajaeng, jing).
+"""
+국악기 녹음을 내려받아 InitialDAW의 SFZ를 작성합니다.
 
-받는 곳과 라이선스 (파일마다 SHA-256 으로 고정한다):
-  가야금, 해금, 장구  국립국악원 「국악기 디지털 음원」 (공공누리 제1유형, 출처 표시). 사이트는 받을 때마다 사용 목적 양식(상업용도 구분,
-          사용용도, 소속)을 요구한다. 이 도구는 값을 대신 정하지 않는다: 받을 파일이 있으면 --use-type, --use-purpose, --affiliation 으로
-          받는 사람이 정한 값을 보내고, 값이 없으면 아무것도 받지 않고 끝낸다 (종료 코드 3). 계정은 없다.
-          가야금: 확장 > 가야금의 단음 42개 (윤다영, Eb2~Ab5 의 반음마다, 한 파일에 약, 중, 강으로 세 번 뜯는다, 48 kHz 24비트).
-          해금: 단음 > 해금의 기본음계 셋 (약, 중, 강, 44.1 kHz). 음계는 Ab3 Bb3 C4 Db4 Eb4 F4 G4 Ab4 Bb4 C5 Db5 Eb5 F5 G5 의 14음이고
-          음마다 1.6~3.5초다 (음 사이가 조용해 크기로 나눈다. 음높이는 배음이 강해 YIN 이 옥타브를 틀리므로 이 순서로 이름을 정하고 배음의 합으로 잰다).
-          장구: 단음 > 장구의 단타 18개 (덩, 기덕, 쿵, 더러러러, 덕, 더 의 강, 중, 약).
-          아쟁: 확장 > 아쟁의 말총활대로 길게 그은 단음 27개 (Bb1~Eb4 반음마다, 8~15초, 48 kHz 24비트), 트레몰로 21개와 술폰티첼로 7개 가운데
-          건반마다 하나 (국악 음정을 재서 맞춘다), 효과음 3개. 징: 단음 > 징의 타격음 강, 약 (기본 울림 Bb2 둘레, 14초에 걸쳐 사라진다).
-  대금    jonijonii/Daegeum-Sanjo-Sampler (커밋 고정) 가 국립국악원 산조대금 음계 녹음 (공공누리 제1유형) 을 음마다 자른 것 (48 kHz 모노, 요성이
-          들어 있다). 국악 조율이라 A440 에서 50센트까지 벗어나 SFZ 가 음마다 맞춘다.
+국악기는 가야금, 해금, 대금, 장구, 아쟁, 징입니다.
+레지스트리의 이름은 gayageum, haegeum, daegeum, janggu, ajaeng, jing입니다.
 
-SFZ 가 하는 일:
-  - 가야금: 건반마다 녹음이 있다 (Eb2~Ab5, 양 끝은 2음씩 옮겨 늘인다). 벨로시티가 층을 고른다 (1~56 약, 57~96 중, 97~127 강).
-    한 파일 안의 세 뜯음을 offset 과 end 로 가리킨다. 같은 층 안에서 음마다 봉우리를 층의 가운데 값 쪽으로 맞춘다 (±6 dB 안). 손을 떼면 0.8초에 사라진다.
-  - 해금: 14음 사이의 반음은 이웃 녹음을 옮긴다 (G5 위로 두 음). 층은 가야금과 같다. 음의 30~85% 를 크로스페이드 루프로 이어 길게 낼 수 있다.
-    같은 층 안에서 0.2~1.2초 RMS 를 층의 가운데 값 쪽으로 맞춘다 (±10 dB 안). 음높이는 녹음의 국악 음정 (±17센트) 을 음마다 A440 으로 맞춘다.
-  - 장구: 35 쿵, 36 덩, 37 더, 38 덕, 39 기덕, 40 더러러러. 층은 가야금과 같고, 음표 길이와 상관없이 녹음의 끝까지 울린다.
-  - 아쟁: 길게 (ajaeng.sfz, Bb1~Eb4, B1, C#2, D2 는 이웃 녹음을 옮긴다), 트레몰로 (ajaeng-tremolo.sfz, Eb3~G4 의 열 음), 술폰티첼로
-    (ajaeng-sulpont.sfz, C4~A4 의 다섯 음). 0.5~2.5초 RMS 를 가운데 값 쪽으로 맞춘다 (±10 dB 안). 음의 시작은 50 ms 크기가 고른 크기의
-    -12 dB 에 닿는 때의 0.05초 앞이다 (그 앞의 활 닿기 전 소리는 -22~-29 dB 라 넣지 않는다).
-  - 징 (jing.sfz): 46 징 강, 45 징 약, 60~62 아쟁 효과음. 끝까지 울린다.
-  - 대금: 녹음의 앞 1.5초 RMS 를 같게 맞춘다. 녹음 길이 (3~9초) 를 넘는 음은 녹음 끝에서 사라진다.
+내려받는 곳과 라이선스는 아래와 같습니다. 파일마다 SHA-256으로 고정합니다.
+  가야금, 해금, 장구  국립국악원 「국악기 디지털 음원」입니다 (공공누리 제1유형, 출처 표시).
+          사이트는 내려받을 때마다 사용 목적 양식(상업용도 구분, 사용용도, 소속)을 요구합니다.
+          이 도구는 양식 값을 대신 지정하지 않습니다.
+          내려받을 파일이 있으면 내려받는 사람이 지정한 --use-type, --use-purpose, --affiliation 값을 보냅니다.
+          값이 없으면 아무것도 내려받지 않고 종료합니다 (종료 코드 3). 계정은 필요하지 않습니다.
+          가야금: 확장 > 가야금의 단음 42개입니다. 연주자는 윤다영이고 Eb2~Ab5의 반음마다 녹음했습니다.
+          한 파일에 약, 중, 강으로 세 번 뜯은 소리가 들어 있고 48 kHz 24비트입니다.
+          해금: 단음 > 해금의 기본음계 세 파일(약, 중, 강, 44.1 kHz)입니다.
+          기본음계의 음은 Ab3 Bb3 C4 Db4 Eb4 F4 G4 Ab4 Bb4 C5 Db5 Eb5 F5 G5의 14음이고 음마다 1.6~3.5초입니다.
+          음 사이가 조용하므로 크기로 음을 나눕니다.
+          배음이 강해 YIN이 옥타브를 틀리므로 이 순서로 음 이름을 지정하고 음높이는 배음의 합으로 측정합니다.
+          장구: 단음 > 장구의 단타 18개입니다. 덩, 기덕, 쿵, 더러러러, 덕, 더를 강, 중, 약으로 쳤습니다.
+          아쟁: 확장 > 아쟁의 말총활대로 길게 그은 단음 27개입니다 (Bb1~Eb4 반음마다, 8~15초, 48 kHz 24비트).
+          트레몰로 21개와 술폰티첼로 7개 가운데 건반마다 하나를 선택합니다. 선택할 때 국악 음정을 측정해 맞춥니다.
+          효과음은 3개입니다.
+          징: 단음 > 징의 타격음 강, 약입니다. 기본 울림은 Bb2 근처이고 14초에 걸쳐 사라집니다.
+  대금    jonijonii/Daegeum-Sanjo-Sampler(커밋 고정)가 국립국악원 산조대금 스케일 녹음(공공누리 제1유형)을 음마다 자른 파일입니다.
+          48 kHz 모노이고 요성이 들어 있습니다.
+          국악 조율이라 A440에서 50센트까지 벗어나므로 SFZ가 음마다 음높이를 맞춥니다.
+
+SFZ가 처리하는 일은 아래와 같습니다.
+  - 가야금: 건반마다 녹음이 있습니다 (Eb2~Ab5). 양 끝은 녹음을 2음씩 조옮김해 음역을 늘립니다.
+    벨로시티가 층을 선택합니다 (1~56 약, 57~96 중, 97~127 강).
+    한 파일 안의 세 뜯음을 offset과 end로 가리킵니다.
+    같은 층 안에서 음마다 피크를 층의 가운데 값 쪽으로 맞춥니다 (±6 dB 이내). 건반을 떼면 0.8초에 사라집니다.
+  - 해금: 14음 사이의 반음은 이웃 녹음을 조옮김해 사용합니다 (G5 위로 두 음). 층은 가야금과 같습니다.
+    음의 30~85%를 크로스페이드 루프로 연결해 긴 음도 냅니다.
+    같은 층 안에서 0.2~1.2초 RMS를 층의 가운데 값 쪽으로 맞춥니다 (±10 dB 이내).
+    녹음의 국악 음정(±17센트)은 음마다 A440으로 맞춥니다.
+  - 장구: 35 쿵, 36 덩, 37 더, 38 덕, 39 기덕, 40 더러러러입니다. 층은 가야금과 같습니다.
+    음표 길이와 관계없이 녹음의 끝까지 울립니다.
+  - 아쟁: 길게 그은 소리는 ajaeng.sfz입니다 (Bb1~Eb4). B1, C#2, D2는 이웃 녹음을 조옮김해 사용합니다.
+    트레몰로는 ajaeng-tremolo.sfz이고 Eb3~G4의 열 음입니다. 술폰티첼로는 ajaeng-sulpont.sfz이고 C4~A4의 다섯 음입니다.
+    0.5~2.5초 RMS를 가운데 값 쪽으로 맞춥니다 (±10 dB 이내).
+    음의 시작은 50 ms 창으로 측정한 크기가 고른 크기보다 12 dB 낮은 값에 닿는 시점의 0.05초 앞입니다.
+    그 앞의 활이 닿기 전 소리는 -22~-29 dB라서 포함하지 않습니다.
+  - 징(jing.sfz): 46 징 강, 45 징 약, 60~62 아쟁 효과음입니다. 끝까지 울립니다.
+  - 대금: 녹음의 앞 1.5초 RMS를 같게 맞춥니다. 녹음 길이(3~9초)를 넘는 음은 녹음 끝에서 사라집니다.
 
 사용법:
-  tools/make-gugak-sfz.py external/gugak     # build.sh --samples 가 부른다: 없는 파일만 받고, 내용이 같으면 SFZ 를 그대로 둔다
+  tools/make-gugak-sfz.py external/gugak     # build.sh --samples가 호출합니다. 없는 파일만 내려받고 내용이 같으면 SFZ를 그대로 둡니다
 """
 import argparse
 import array
@@ -40,13 +59,19 @@ import wave
 
 NGC_EXTEND = "https://www.gugak.go.kr/digitaleum/cmmn/file/extend/download.do"
 NGC_MONOTONE = "https://www.gugak.go.kr/digitaleum/cmmn/file/monotone/download.do"
-NGC_FORM = {}   # main 이 받는 사람이 정한 값으로 채운다 (usePurposeGb, usePurpose, usePurposeDtl, companyName)
-NEEDS_FORM = []   # 양식이 없어 받지 못한 파일
+# 국립국악원 사용 목적 양식의 값
+#
+# main이 내려받는 사람이 지정한 값(usePurposeGb, usePurpose, usePurposeDtl, companyName)으로 채웁니다.
+NGC_FORM = {}
+# 양식 값이 없어 내려받지 못한 파일
+NEEDS_FORM = []
 DAEGEUM_COMMIT = "34eb0fd5c4cd35bda1615333eaf92c40c142c7b8"
 DAEGEUM = "https://raw.githubusercontent.com/jonijonii/Daegeum-Sanjo-Sampler/" + DAEGEUM_COMMIT + "/Daegeum_Final_Samples/Daegeum_{name}.wav"
 LAYERS = {"p": (1, 56), "m": (57, 96), "f": (97, 127)}
 
-# 가야금: (확장 번호, 건반, 세 뜯음의 시작 샘플 (48 kHz), 세 뜯음의 음높이 센트, 세 뜯음의 봉우리 dB, SHA-256)
+# 가야금 녹음 표
+#
+# 항목은 (확장 번호, 건반, 세 뜯음의 시작 샘플 (48 kHz), 세 뜯음의 음높이 센트, 세 뜯음의 피크 dB, SHA-256)입니다.
 GAYAGEUM = [
     (27, 39, (46560, 432000, 815040), (-2, -2, -1), (-26.4, -19.2, -9.5), "792eb2a5737a0f92ad82ac056c8b89839dc0ff1c018f98cfab67a2aec7e33557"),
     (23, 40, (45360, 431520, 816240), (0, 1, 0), (-21.2, -13.9, -9.2), "7be9c97d2660c6d4dfa5cb3a1535489732e3bd3ad03ea90bd988b2832deb83af"),
@@ -91,7 +116,10 @@ GAYAGEUM = [
     (42, 79, (44880, 429840, 816000), (-4, -4, -4), (-25.6, -11.2, -7.4), "d8ac65a386d56523089c16ac6367bbe0c24248c26e9d650c6dce278523b9abdf"),
     (7, 80, (49200, 431520, 815040), (-5, -5, -5), (-22.5, -12.6, -6.9), "b31f2bb2ffdec7538affe69a1bb31759c90dda5696f601152f2494a3e550f610"),
 ]
-# 해금 음계: (단음 번호, 층, SHA-256, [(건반, 시작 초, 길이 초, 음높이 센트, 0.2~1.2초 RMS dB)]) (44.1 kHz)
+# 해금 기본음계 녹음 표
+#
+# 항목은 (단음 번호, 층, SHA-256, [(건반, 시작 초, 길이 초, 음높이 센트, 0.2~1.2초 RMS dB)])입니다.
+# 녹음은 44.1 kHz입니다.
 HAEGEUM = [
     (2474, "p", "2b73a301d2db4ecf53298d69f53f08e21a8ff64036f0e4a8e03e66ac0d109d14", [
         (56, 0.17, 3.09, 4, -27.7),
@@ -143,8 +171,11 @@ HAEGEUM = [
     ]),
 ]
 
-# 장구: (단음 번호, 건반, 소리, 층, 봉우리 dB, SHA-256). 모두 0.2초 뒤에 친다 (44.1 kHz). 세기마다 봉우리를 거의 0 dB 로 맞춘 녹음이라
-# 크기는 층마다 정한다 (강 -1, 중 -6, 약 -12 dB 의 봉우리)
+# 장구 녹음 표
+#
+# 항목은 (단음 번호, 건반, 소리, 층, 피크 dB, SHA-256)입니다.
+# 모든 녹음은 0.2초 뒤에 칩니다 (44.1 kHz).
+# 녹음은 강, 중, 약 모두 피크를 거의 0 dB로 맞춰 두었습니다. 그래서 크기는 층마다 지정합니다 (피크 강 -1, 중 -6, 약 -12 dB).
 JANGGU = [
     (2288, 35, "쿵", "f", -0.5, "80aa045a8c6d0acf3e8f0a9773751f4873382a4642293aa6f054d27fd7b42fc6"),
     (2289, 35, "쿵", "m", -6.0, "391ffe212c40895801d35913188822001c446e97a504fea379d6a5f7bcb564d3"),
@@ -166,7 +197,10 @@ JANGGU = [
     (2293, 40, "더러러러", "p", -10.3, "5899af0c792cb490ce361c8d866a1403fecf012282dc3a689fa19453a59e97b7"),
 ]
 
-# 아쟁 길게: (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, 0.5~2.5초 RMS dB, SHA-256) (말총활대, 48 kHz 24비트)
+# 아쟁의 길게 그은 소리 녹음 표
+#
+# 항목은 (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, 0.5~2.5초 RMS dB, SHA-256)입니다.
+# 녹음은 말총활대로 그었고 48 kHz 24비트입니다.
 AJAENG = [
     (805, 34, 0.77, 13.57, -2, -43.9, "41cd30c4aa11852456b43b1ae9135a80d9e76567da527735be0169e228ac3902"),
     (810, 36, 0.62, 15.33, -5, -44.3, "e75feef1fbc04bed8fae8f7fb2421fda7bc8bce26071af577a8a273e7977e02b"),
@@ -196,7 +230,10 @@ AJAENG = [
     (816, 62, 0.74, 10.51, 0, -36.2, "43a36b65ccc410e188624a5b9017ab1ce8271dc0fce22533eb437c247faac151"),
     (819, 63, 0.74, 8.84, 6, -34.5, "6f02f20293d061b8e1243aa6374d1c9a54d5a9647859a44ab2e6901eaa6f07ff"),
 ]
-# 아쟁 트레몰로: (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, RMS dB, SHA-256). 국악 음정이라 건반마다 하나를 골라 맞춘다
+# 아쟁 트레몰로 녹음 표
+#
+# 항목은 (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, RMS dB, SHA-256)입니다.
+# 국악 음정이라 건반마다 녹음 하나를 선택해 맞춥니다.
 AJAENG_TREMOLO = [
     (993, 51, 0.7, 4.74, 12, -28.7, "0c41d52cdcdcdf17201834bba503e0a3b55bfaf562644a2e7d700691fff567de"),
     (983, 53, 0.75, 6.22, 32, -41.1, "dbcbfbb7fb5ed1b4f4149b2626d446207d9b0841024b26c722044b9defd6335a"),
@@ -209,7 +246,10 @@ AJAENG_TREMOLO = [
     (994, 65, 0.74, 4.0, 18, -35.7, "b9d73d7a35188938db87ddbbe28209863929fc27e3379f97c542595d45b014c9"),
     (981, 67, 0.64, 7.2, -4, -47.4, "3f535ff403a9fca95dfd883aff2448d04deeccd5e034ba80b9aa18311d625e82"),
 ]
-# 아쟁 술폰티첼로: (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, RMS dB, SHA-256). 국악 음정이라 건반마다 하나를 골라 맞춘다
+# 아쟁 술폰티첼로 녹음 표
+#
+# 항목은 (확장 번호, 건반, 시작 초, 끝 초, 음높이 센트, RMS dB, SHA-256)입니다.
+# 국악 음정이라 건반마다 녹음 하나를 선택해 맞춥니다.
 AJAENG_SULPONT = [
     (979, 60, 0.84, 7.94, 38, -47.0, "e88b28a3eb82888884d1b87bab9bd43c797ace5ae7e6d61f0c7c1f7da721b836"),
     (974, 65, 1.49, 8.96, -36, -50.2, "aed11b72ec13c589b1b3449c553ed720fd147b096ad3c996728fbc3adb522d02"),
@@ -217,7 +257,9 @@ AJAENG_SULPONT = [
     (977, 68, 0.73, 8.25, 30, -51.4, "31237fabd2531cf90f966f048fbed795effcc5b35d195fcd81b8f40c58da7cdb"),
     (980, 69, 0.74, 4.85, -46, -37.9, "b43f30a54ed74ee31d52d72f6997c1d06b96077d4b020bb8ed3e93496645fb5d"),
 ]
-# 징 키트: (번호, 종류 extend 또는 monotone, 건반, 이름, 시작 초, 봉우리 dB, SHA-256)
+# 징 키트 녹음 표
+#
+# 항목은 (번호, 종류 extend 또는 monotone, 건반, 이름, 시작 초, 피크 dB, SHA-256)입니다.
 JING = [
     (2334, "monotone", 46, "징 강", 0.2, -0.3, "27c87a9b93a4b8483a785f23b09f312f896307b7177779fd7f962d27fa719718"),
     (2335, "monotone", 45, "징 약", 0.22, -2.1, "90ee1200ae23f1af32f2de1606a520d9020415fab41bcaae19852d19dd9ad321"),
@@ -226,8 +268,11 @@ JING = [
     (1004, "extend", 62, "아쟁 효과음 3", 0.94, -30.3, "dbd5a8391b8260031768a9660f9d0395344cb7c410a6c96d54934fc15844e0a2"),
 ]
 
-# 대금: (파일 이름의 음, 잰 주파수 Hz, SHA-256). 주파수는 0.3~2.5초의 YIN (10 ms 마다) 가운데 값이다 (요성의 폭이 0.1~0.6 반음).
-# 같은 소리를 두 이름으로 둔 파일은 하나만 쓴다
+# 대금 녹음 표
+#
+# 항목은 (파일 이름의 음, 측정한 주파수 Hz, SHA-256)입니다.
+# 주파수는 0.3~2.5초 범위에서 10 ms마다 측정한 YIN 값의 가운데 값입니다. 요성의 폭은 0.1~0.6 반음입니다.
+# 같은 소리를 두 이름으로 둔 파일은 하나만 사용합니다.
 DAEGEUM_FILES = [
     ("C4", 266.65, "9dca6c348d958e1027ad1d68569a779f13fa1febd2b58833235f81a0dc0660e2"),
     ("D#4", 318.47, "6ffb16f68c6d88574c9a37e1aa20482507ccbe528327ddd1511a2c72a04d25ed"),
@@ -249,7 +294,8 @@ DAEGEUM_FILES = [
     ("F#6", 1525.67, "b00b2cd244b5cf736f09c71706154e3d29297c753697040ec94632ce9e7f9331"),
 ]
 
-TARGET_DB = -20.0   # 대금 녹음을 맞추는 RMS
+# 대금 녹음을 맞추는 RMS
+TARGET_DB = -20.0
 
 
 def sha256(path):
@@ -261,7 +307,12 @@ def sha256(path):
 
 
 def fetch(path, digest, url, form=None):
-    """없거나 체크섬이 다르면 curl 로 받는다. form 이 있으면 그 값을 POST 로 보낸다 (국립국악원의 사용 목적 양식)"""
+    """
+    파일이 없거나 체크섬이 다르면 curl로 내려받습니다.
+
+    form이 있으면 그 값을 POST로 보냅니다.
+    form은 국립국악원의 사용 목적 양식입니다.
+    """
     if os.path.exists(path) and sha256(path) == digest:
         return False
     if form is not None and not form.get("usePurposeGb"):
@@ -274,7 +325,7 @@ def fetch(path, digest, url, form=None):
     subprocess.run(cmd + [url], check=True)
     if sha256(path + ".part") != digest:
         os.remove(path + ".part")
-        sys.exit(f"[InitialDAW] {os.path.basename(path)} 의 SHA-256 이 맞지 않습니다 ({url})")
+        sys.exit(f"[InitialDAW] {os.path.basename(path)}의 SHA-256이 일치하지 않습니다 ({url})")
     os.replace(path + ".part", path)
     return True
 
@@ -284,11 +335,15 @@ def ngc(kind, number):
 
 
 def read_wav(path, start=0.0, end=None):
-    """16비트 PCM WAV 의 [start, end) 초 -> (채널마다의 실수 목록, 샘플레이트)"""
+    """
+    16비트 PCM WAV의 [start, end) 초 범위를 읽습니다.
+
+    (채널마다의 실수 목록, 샘플레이트)를 반환합니다.
+    """
     with wave.open(path) as w:
         ch, rate, width, frames = w.getnchannels(), w.getframerate(), w.getsampwidth(), w.getnframes()
         if width != 2:
-            sys.exit(f"[InitialDAW] 16비트 WAV 가 아닙니다: {path}")
+            sys.exit(f"[InitialDAW] 16비트 WAV가 아닙니다: {path}")
         a = max(0, min(frames, int(start * rate)))
         b = frames if end is None else max(a, min(frames, int(end * rate)))
         w.setpos(a)
@@ -309,7 +364,11 @@ def rms_db(channels, start, end):
 
 
 def key_ranges(keys, low_extend=2, high_extend=2):
-    """정렬한 건반마다 (lokey, hikey): 이웃 녹음과의 가운데에서 나눈다"""
+    """
+    정렬한 건반마다 (lokey, hikey)를 반환합니다.
+
+    이웃 녹음과의 가운데에서 범위를 나눕니다.
+    """
     out = []
     for i, k in enumerate(keys):
         lo = keys[i - 1] + (k - keys[i - 1]) // 2 + 1 if i > 0 else k - low_extend
@@ -332,7 +391,7 @@ def write_text(path, text):
 
 
 def header(name, source):
-    return f"// InitialDAW {name}: tools/make-gugak-sfz.py 가 쓴다 (손으로 고치지 않는다). {source}\n"
+    return f"// InitialDAW {name}: tools/make-gugak-sfz.py가 생성한 파일입니다. 손으로 수정하지 않습니다. {source}\n"
 
 
 def make_gayageum(root, out):
@@ -378,7 +437,11 @@ def make_janggu(root, out):
 
 
 def make_ajaeng(root, out):
-    """길게 (기본), 트레몰로, 술폰티첼로 의 SFZ 셋"""
+    """
+    아쟁의 SFZ 세 개를 작성합니다.
+
+    세 SFZ는 길게 그은 소리(기본), 트레몰로, 술폰티첼로입니다.
+    """
     changed = False
     for name, table, attack, release, low, high in (("ajaeng", AJAENG, 0.06, 0.6, 1, 2), ("ajaeng-tremolo", AJAENG_TREMOLO, 0.05, 0.4, 2, 2),
                                                     ("ajaeng-sulpont", AJAENG_SULPONT, 0.05, 0.4, 2, 2)):
@@ -393,7 +456,11 @@ def make_ajaeng(root, out):
 
 
 def make_jing(root, out):
-    """징 강, 약과 아쟁 효과음 (끝까지 울린다)"""
+    """
+    징 강, 약과 아쟁 효과음의 SFZ를 작성합니다.
+
+    모든 소리는 끝까지 울립니다.
+    """
     lines = [header("징", "국립국악원 「국악기 디지털 음원」 징 타격음과 아쟁 효과음 (공공누리 제1유형)"),
              "<global> loop_mode=one_shot ampeg_release=0.5 amp_veltrack=40\n"]
     for number, kind, key, name, start, level, _ in JING:
@@ -413,7 +480,7 @@ def make_daegeum(root, out):
         level = rms_db(channels, 0, len(channels[0]))
         entries.append((key, name, round(100 * (midi - key)), max(-12.0, min(12.0, TARGET_DB - level))))
     entries.sort()
-    lines = [header("대금", "jonijonii/Daegeum-Sanjo-Sampler 의 국립국악원 산조대금 음계 녹음 (공공누리 제1유형)"),
+    lines = [header("대금", "jonijonii/Daegeum-Sanjo-Sampler의 국립국악원 산조대금 스케일 녹음 (공공누리 제1유형)"),
              "<global> ampeg_attack=0.02 ampeg_release=0.3 amp_veltrack=70\n"]
     for (key, name, cents, vol), (lo, hi) in zip(entries, key_ranges([e[0] for e in entries], 3, 3)):
         lines.append(f"<region> sample=../daegeum/Daegeum_{name}.wav pitch_keycenter={key} tune={-cents} volume={vol:.1f} "
@@ -424,14 +491,14 @@ def make_daegeum(root, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("root", help="external/gugak")
-    ap.add_argument("--use-type", help="국립국악원 양식의 상업용도 구분 (사이트의 '상업용' 이나 '비상업용')")
+    ap.add_argument("--use-type", help="국립국악원 양식의 상업용도 구분 (사이트의 '상업용'이나 '비상업용')")
     ap.add_argument("--use-purpose", help="국립국악원 양식의 사용용도 (예: 음악 제작)")
     ap.add_argument("--affiliation", help="국립국악원 양식의 소속 (예: 개인, 회사 이름)")
     args = ap.parse_args()
     root = os.path.abspath(args.root)
     if args.use_type and args.use_purpose and args.affiliation:
         NGC_FORM.update({"usePurposeGb": args.use_type, "usePurpose": args.use_purpose, "usePurposeDtl": "", "companyName": args.affiliation})
-        print(f"[InitialDAW] 국립국악원에 받을 파일마다 보내는 사용 목적: 상업용도 구분 '{args.use_type}', 사용용도 '{args.use_purpose}', "
+        print(f"[InitialDAW] 국립국악원에서 파일을 내려받을 때마다 보내는 사용 목적: 상업용도 구분 '{args.use_type}', 사용용도 '{args.use_purpose}', "
               f"소속 '{args.affiliation}'", file=sys.stderr)
     got = 0
     for number, _, _, _, _, digest in GAYAGEUM:
@@ -453,8 +520,8 @@ def main():
     for name, _, digest in DAEGEUM_FILES:
         got += fetch(os.path.join(root, "daegeum", f"Daegeum_{name}.wav"), digest, DAEGEUM.format(name=name.replace("#", "%23")))
     if NEEDS_FORM:
-        print(f"[InitialDAW] 국립국악원 녹음 {len(NEEDS_FORM)}개를 받지 않았습니다. 사이트는 받을 때마다 사용 목적(상업용도 구분, 사용용도, 소속)을\n"
-              "  요구하고, 이 도구는 그 값을 대신 정하지 않습니다. 직접 정해서 다시 실행하십시오:\n"
+        print(f"[InitialDAW] 국립국악원 녹음 {len(NEEDS_FORM)}개를 내려받지 않았습니다. 사이트는 내려받을 때마다 사용 목적(상업용도 구분, 사용용도, 소속)을\n"
+              "  요구하지만 이 도구는 그 값을 대신 지정하지 않습니다. 값을 직접 지정해 다시 실행하십시오:\n"
               "  ./build.sh --gugak   (값을 묻습니다)\n"
               "  GUGAK_USE_TYPE=비상업용 GUGAK_USE_PURPOSE='음악 제작' GUGAK_AFFILIATION=개인 ./build.sh --gugak", file=sys.stderr)
         sys.exit(3)
@@ -463,7 +530,7 @@ def main():
     makers = (("gayageum", make_gayageum), ("haegeum", make_haegeum), ("janggu", make_janggu), ("ajaeng", make_ajaeng), ("jing", make_jing),
               ("daegeum", make_daegeum))
     changed = [name for name, fn in makers if fn(root, out)]
-    print(f"[InitialDAW] 국악기: 받은 파일 {got}개, 새로 쓴 SFZ {', '.join(changed) if changed else '없음'} ({out})")
+    print(f"[InitialDAW] 국악기: 내려받은 파일 {got}개, 새로 작성한 SFZ {', '.join(changed) if changed else '없음'} ({out})")
 
 
 if __name__ == "__main__":

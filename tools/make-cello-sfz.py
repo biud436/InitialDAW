@@ -1,41 +1,51 @@
 #!/usr/bin/env python3
-"""Karoryfer x bigcat 첼로(CC0) 샘플 곁에 InitialDAW 의 독주 첼로 SFZ 를 쓴다 (레지스트리의 cello-solo).
+"""
+Karoryfer x bigcat 첼로(CC0) 샘플 옆에 InitialDAW의 독주 첼로 SFZ를 작성합니다.
 
-샘플은 build.sh --samples 가 external/karoryfer/Karoryfer_Bigcat_cello 에 받는다. 이 도구는 그 폴더의 InitialDAW/ 에
-아티큘레이션마다 SFZ 하나를 쓴다 (legato, sustain, staccato, pizzicato). 내용이 같으면 파일을 건드리지 않는다.
-녹음은 단3도마다(C2~C6) 네 셈여림(p, mp, mf, f)과 활 두 번(라운드 로빈)이고, 비브라토와 루프 지점이 없으며 파일 이름이
-한 옥타브 낮다 (C1 파일이 C2 소리). 아래 표는 파일마다 잰 값이다 (SHA-256 으로 고정한 v1.001 릴리스):
-  지속음: 첫 음(0.25~1.5초)과 이어 받는 음(0.2~1.5초)이 루프를 따라 재생하는 그대로의 크기(dB RMS)와 음높이(이름의 음에서 센트),
-    루프 시작과 끝(샘플), 크로스페이드(초), 공격이 -3 dB 에 닿는 때(초), 이어 받는 음이 시작하는 자리(초)
-  구역: 녹음 구역마다 층별 셸프 EQ 의 덧값, 그 EQ 가 바꾸는 크기를 메우는 볼륨과 CC1 기울기 (dB)
-  흐름: 루프의 음높이가 처음 1.5초와 2센트 넘게 다른 파일의 음높이 옮김 (첫 음 또는 이어 받는 음, 재생 시간 ta 에서 tb 까지 D 센트)
-  다듬기: 첫 음의 크기를 처음 1.5초 동안 고르게 하는 볼륨 (공격이 -3 dB 에 닿는 재생 시간 t_att, D dB 를 ta 까지 두고 tb 에 0, 초와 dB)
-  스타카토, 피치카토: 크기(dB, 스타카토는 처음 0.35초의 RMS 와 가장 큰 50 ms 의 평균), 음높이(센트), 길이(초), 끝의 크기(봉우리에서 dB)
+레지스트리의 이름은 cello-solo입니다.
+샘플은 build.sh --samples가 external/karoryfer/Karoryfer_Bigcat_cello에 내려받습니다.
+이 도구는 그 폴더의 InitialDAW/에 아티큘레이션마다 SFZ 하나를 작성합니다 (legato, sustain, staccato, pizzicato).
+내용이 같으면 파일을 변경하지 않습니다.
+녹음은 C2~C6에서 단3도마다 네 셈여림(p, mp, mf, f)으로 활을 두 번씩 그은 소리이고 두 녹음은 라운드 로빈입니다.
+녹음에는 비브라토와 루프 지점이 없습니다.
+파일 이름은 한 옥타브 낮게 적혀 있어 C1 파일이 C2 소리입니다.
+아래 표는 파일마다 측정한 값입니다. 측정한 녹음은 SHA-256으로 고정한 v1.001 릴리스입니다.
+  지속음: 첫 음(0.25~1.5초)과 이어지는 음(0.2~1.5초)을 루프대로 재생했을 때의 크기(dB RMS)와 음높이(이름의 음에서 센트),
+    루프 시작과 끝(샘플), 크로스페이드(초), 어택이 -3 dB에 닿는 시점(초), 이어지는 음이 시작하는 위치(초)
+  구역: 녹음 구역마다 층별 셸프 EQ의 보정값, 그 EQ가 변경하는 크기를 보정하는 볼륨과 CC1 기울기(dB)
+  흐름: 루프의 음높이가 처음 1.5초와 2센트 넘게 다른 파일의 음높이 이동 (첫 음 또는 이어지는 음, 재생 시간 ta에서 tb까지 D 센트)
+  다듬기: 첫 음의 크기를 처음 1.5초 동안 고르게 하는 볼륨 (어택이 -3 dB에 닿는 재생 시간 t_att, D dB를 ta까지 유지하고 tb에 0, 단위는 초와 dB)
+  스타카토, 피치카토: 크기(dB), 음높이(센트), 길이(초), 끝의 크기(피크에서 dB). 스타카토의 크기는 처음 0.35초의 RMS와 가장 큰 50 ms의 평균입니다.
 
-SFZ 가 하는 일:
-  - 음높이는 파일마다 조율해 맞추고(tune), 크기는 파일마다 같은 크기로 맞춘다 (같은 CC1 이면 건반과 활에 상관없이 같은 크기).
-    녹음 안에서 음높이가 흐르는 파일은 루프에 들어가는 자리에서 그 차이만큼 음높이를 옮긴다 (flex EG 3).
-    첫 음은 공격 뒤의 꺼짐이나 부풂을 볼륨으로 펴서(flex EG 4, ±3 dB 안), 활 둘의 짧은 음이 같은 크기가 되게 한다
-  - CC1: 음을 시작할 때 녹음 층을 고르고(0~42 p, 43~72 mp, 73~100 mf, 101~127 f), 음 안에서는 크기(24 dB)와 밝기를 바꾼다.
-    밝기는 모든 층에 이어지는 셸프 EQ (CC1 0 에서 127 까지, 기음의 3.5 배에 둔 높은 셸프 -3.5 에서 +3.5 dB, 250 Hz 의 낮은 셸프는 반대)에
-    구역과 층마다의 덧값을 더해, 층이 바뀌는 자리에서 스펙트럼 중심과 4.5배음 위의 에너지가 줄지 않게 한다. EQ 가 바꾸는 크기는
-    리전의 볼륨과 CC1 기울기로 메워, 크기는 모든 구역에서 CC1 만 따른다
-  - 지속음 루프는 파일마다 고른다: 두 이음 자리의 음높이 차이 2센트 안, 크기 차이 1 dB 안, sfizz 의 크로스페이드(0.2~0.4초)를 흉내 내어
-    크기가 1 dB 넘게 꺼지지 않고, 이음매 앞뒤의 크기 흐름이 루프 안보다 1 dB 넘게 깊게 꺼지지 않는 자리 가운데 길고 음높이와 크기가 고른 것.
-    활의 압력처럼 느린 크기 흔들림 넷(0.19~2.7 Hz)은 음마다 위상과 빠르기가 다르다
-  - 비브라토: 첫 음은 0.15~0.25초 뒤에 시작해 0.35~0.55초에 걸쳐 커지고, 이어 받는 음은 처음부터 0.09~0.15초에 차오른다 (위상은 음마다 무작위).
-    빠르기는 음마다 5.2~6.0 Hz 이며 음 안에서 느리게 바뀐다. 깊이는 CC21 이 음 안에서도 정한다 (64 에서 127 의 0.6 배, 0 이면 없음).
-    CC21 127 에서 mf 층의 가운데 음역이 ±20 센트이고, 층과 음역에 따라 0.81~1.12 배
-  - legato: 겹친 음은 공격 없이 루프 시작에서 이어 받고(앞 음은 0.22초 릴리스, 새 음은 15 ms 에 차오른다) 음정의 5분의 1 떨어진 곳에서
-    미끄러져 온다
-    (EG 시간: 반음 19 ms, 옥타브 52 ms). 앞 음이 없는 첫 음과 같은 음의 되풀이는 미끄러지지 않고, 같은 음을 다시 켜면 앞 음을 0.22초에 끈다
-  - sustain: 음마다 새 활 (미끄러짐 없음, 릴리스 0.25~0.35초, 같은 음을 다시 켜면 앞 음을 60 ms 에 끈다),
-    staccato 와 pizzicato 는 적은 길이와 상관없이 녹음의 끝까지 울린다
-  - 건반: 활은 34~86 (Bb1~D6), 피치카토는 34~75 (Bb1~D#5). 그 밖의 음은 소리가 나지 않는다
+SFZ가 처리하는 일은 아래와 같습니다.
+  - 음높이는 파일마다 조율해 맞춥니다(tune). 크기는 파일마다 같은 크기로 맞추므로 CC1이 같으면 건반과 활에 관계없이 크기가 같습니다.
+    녹음 안에서 음높이가 흐르는 파일은 루프에 들어가는 자리에서 그 차이만큼 음높이를 이동합니다 (flex EG 3).
+    첫 음은 어택 뒤의 꺼짐이나 부풂을 볼륨으로 펴서(flex EG 4, ±3 dB 이내) 두 활의 짧은 음이 같은 크기가 되게 합니다.
+  - CC1: 음을 시작할 때 녹음 층을 선택합니다 (0~42 p, 43~72 mp, 73~100 mf, 101~127 f). 음 안에서는 크기(24 dB)와 밝기를 변경합니다.
+    밝기는 모든 층에 이어지는 셸프 EQ에 구역과 층마다의 보정값을 더해 조절합니다.
+    셸프 EQ는 CC1 0에서 127까지 기음의 3.5배에 둔 높은 셸프가 -3.5에서 +3.5 dB로 바뀌고 250 Hz의 낮은 셸프는 반대로 바뀝니다.
+    보정값은 층이 바뀌는 자리에서 스펙트럼 중심과 4.5배음 위의 에너지가 줄지 않게 합니다.
+    EQ가 변경하는 크기는 리전의 볼륨과 CC1 기울기로 보정합니다. 그래서 크기는 모든 구역에서 CC1만 따릅니다.
+  - 지속음 루프는 파일마다 아래 조건으로 선택합니다.
+    두 이음 자리의 음높이 차이가 2센트 이내이고 크기 차이가 1 dB 이내입니다.
+    sfizz의 크로스페이드(0.2~0.4초)를 흉내 내어 계산한 크기가 1 dB 넘게 꺼지지 않습니다.
+    이음매 앞뒤의 크기 흐름이 루프 안보다 1 dB 넘게 깊게 꺼지지 않습니다.
+    이 조건을 만족하는 자리 가운데 길고 음높이와 크기가 고른 자리를 선택합니다.
+    활의 압력처럼 느린 크기 흔들림 네 개(0.19~2.7 Hz)는 음마다 위상과 빠르기가 다릅니다.
+  - 비브라토: 첫 음의 비브라토는 0.15~0.25초 뒤에 시작해 0.35~0.55초에 걸쳐 커집니다. 이어지는 음은 처음부터 0.09~0.15초에 차오릅니다.
+    위상은 음마다 무작위입니다.
+    빠르기는 음마다 5.2~6.0 Hz이고 음 안에서 느리게 바뀝니다. 깊이는 CC21이 음 안에서도 결정합니다 (64에서 127의 0.6배, 0이면 없음).
+    CC21 127에서 mf 층의 가운데 음역이 ±20센트이고 층과 음역에 따라 0.81~1.12배입니다.
+  - legato: 겹친 음은 어택 없이 루프 시작 위치에서 시작합니다. 앞 음은 0.22초 릴리스이고 새 음은 15 ms에 차오릅니다.
+    새 음은 음정의 5분의 1 떨어진 지점에서 포르타멘토합니다 (EG 시간: 반음 19 ms, 옥타브 52 ms).
+    앞 음이 없는 첫 음과 같은 음의 되풀이는 포르타멘토하지 않습니다. 같은 음을 다시 켜면 앞 음을 0.22초에 끕니다.
+  - sustain: 음마다 새 활입니다. 포르타멘토가 없고 릴리스는 0.25~0.35초입니다. 같은 음을 다시 켜면 앞 음을 60 ms에 끕니다.
+    staccato와 pizzicato는 적은 길이와 관계없이 녹음의 끝까지 울립니다.
+  - 건반: 활은 34~86(Bb1~D6), 피치카토는 34~75(Bb1~D#5)입니다. 그 밖의 음은 소리가 나지 않습니다.
 
 사용법:
-  tools/make-cello-sfz.py external/karoryfer/Karoryfer_Bigcat_cello          # build.sh 가 부른다
-  tools/make-cello-sfz.py <샘플 폴더> --out <폴더> --dynamics xfade           # 비교용: CC1 이 네 층을 이어 섞는다
+  tools/make-cello-sfz.py external/karoryfer/Karoryfer_Bigcat_cello          # build.sh가 호출합니다
+  tools/make-cello-sfz.py <샘플 폴더> --out <폴더> --dynamics xfade           # 비교용입니다. CC1이 네 층을 이어 섞습니다
 """
 import argparse
 import os
@@ -47,24 +57,38 @@ PITCH_CLASS = {"C": 0, "Eb": 3, "Gb": 6, "A": 9}
 LAYERS = ("p", "mp", "mf", "f")
 SELECT = {"p": (0, 42), "mp": (43, 72), "mf": (73, 100), "f": (101, 127)}
 XFADE = {"p": (None, (37, 48)), "mp": ((37, 48), (67, 78)), "mf": ((67, 78), (95, 106)), "f": ((95, 106), None)}
-TILT_DB = 3.5              # CC1 64 에서 0 또는 127 까지 셸프 EQ 가 바뀌는 폭 (dB)
-TARGET_DB = -17.9          # CC1 127 에서 지속음의 RMS 기준 (렌더링하면 sfizz 를 지나 약 11.5 dB 낮게 나온다)
+# CC1 64에서 0이나 127까지 셸프 EQ가 바뀌는 폭(dB)
+TILT_DB = 3.5
+# CC1 127에서 지속음의 RMS 기준
+#
+# 렌더링하면 sfizz를 지나 약 11.5 dB 낮게 나옵니다.
+TARGET_DB = -17.9
 STACCATO_TARGET_DB = -10.8
 PIZZICATO_TARGET_DB = -16.9
 CC1_RANGE_DB = 24.0
 LOW_KEY, HIGH_KEY, PIZZ_HIGH_KEY = 34, 86, 75
-VIB_DEPTH = 20.0           # CC21 127 에서 비브라토 깊이 (센트, mf 층의 가운데 음역)
+# CC21 127에서 비브라토 깊이(센트, mf 층의 가운데 음역)
+VIB_DEPTH = 20.0
 VIB_LAYER = {"p": 0.88, "mp": 0.95, "mf": 1.02, "f": 1.08}
 LEGATO_RANDOM_S = 0.06
 
 
 def midi_of(name, octave):
-    """파일 이름의 음 (한 옥타브 낮게 적혀 있다) 을 실제 MIDI 음으로"""
+    """
+    파일 이름의 음을 실제 MIDI 음으로 변환합니다.
+
+    파일 이름의 음은 한 옥타브 낮게 적혀 있습니다.
+    """
     return 12 * (int(octave) + 2) + PITCH_CLASS[name]
 
 
 def key_ranges(centres, low, high):
-    """녹음한 음마다 건반 범위: 녹음 음과 위아래 한 반음, 양 끝은 low, high 까지"""
+    """
+    녹음한 음마다 건반 범위를 반환합니다.
+
+    범위는 녹음한 음과 위아래 한 반음입니다.
+    양 끝은 low, high까지 넓힙니다.
+    """
     out = {}
     for i, m in enumerate(centres):
         lo = low if i == 0 else m - 1
@@ -74,34 +98,62 @@ def key_ranges(centres, low, high):
 
 
 def release_s(m):
-    """legato 의 첫 음: 낮은 줄일수록 길게 울리는 릴리스 (악구의 끝음)"""
+    """
+    legato의 첫 음에 사용할 릴리스 시간을 반환합니다.
+
+    낮은 줄일수록 길게 울립니다.
+    악구의 끝음에서 들리는 릴리스입니다.
+    """
     return round(1.6 - 0.7 * max(0, min(48, m - 36)) / 48.0, 2)
 
 
 def sustain_release_s(m):
-    """sustain: 빠른 데타셰에서 앞 음이 다음 음을 덮지 않는 짧은 릴리스"""
+    """
+    sustain의 릴리스 시간을 반환합니다.
+
+    빠른 데타셰에서 앞 음이 다음 음을 덮지 않도록 짧게 둡니다.
+    """
     return round(0.35 - 0.1 * max(0, min(48, m - 36)) / 48.0, 2)
 
 
 def hshelf_freq(m):
-    """높은 셸프는 기음의 3.5 배 (500~2500 Hz): CC1 이 음마다 윗배음을 기울인다"""
+    """
+    높은 셸프의 주파수를 반환합니다.
+
+    주파수는 기음의 3.5배이고 500~2500 Hz입니다.
+    CC1이 이 셸프로 음마다 윗배음을 기울입니다.
+    """
     return round(min(2500.0, max(500.0, 3.5 * 440 * 2 ** ((m - 69) / 12))))
 
 
 def tilt(m, offset=0.0):
-    """CC1 이 밝기를 바꾸는 셸프 EQ: CC1 64 에서 offset, 0 에서 127 까지 TILT_DB 의 두 배만큼 밝아진다 (낮은 셸프는 반대)"""
+    """
+    CC1이 밝기를 변경하는 셸프 EQ의 opcode를 반환합니다.
+
+    CC1 64에서 offset이고 0에서 127까지 TILT_DB의 두 배만큼 밝아집니다.
+    낮은 셸프는 반대로 바뀝니다.
+    """
     g0 = offset - TILT_DB * 64 / 63.5
     gcc = TILT_DB * 127 / 63.5
     return f"eq1_freq={hshelf_freq(m)} eq1_gain={g0:.2f} eq1_gain_oncc1={gcc:.2f} eq2_gain={-g0:.2f} eq2_gain_oncc1={-gcc:.2f}"
 
 
 def vibrato_depth(m, layer):
-    """CC21 127 에서의 비브라토 깊이 (센트): 층이 셀수록, 음이 높을수록 조금 넓다"""
+    """
+    CC21이 127일 때의 비브라토 깊이(센트)를 반환합니다.
+
+    셈여림 층이 강할수록, 음이 높을수록 조금 넓습니다.
+    """
     return VIB_DEPTH * VIB_LAYER[layer] * (0.94 + 0.12 * max(0, min(48, m - 36)) / 48.0)
 
 
 def dynamics_condition(layer, mode):
-    """select: 음을 시작할 때의 CC1 로 층을 고른다, xfade: 이웃한 두 층을 CC1 로 섞는다"""
+    """
+    층을 고르는 SFZ 조건을 반환합니다.
+
+    select는 음을 시작할 때의 CC1로 층을 선택합니다.
+    xfade는 이웃한 두 층을 CC1로 섞습니다.
+    """
     if mode == "select":
         lo, hi = SELECT[layer]
         return f"locc1={lo} hicc1={hi}"
@@ -115,7 +167,9 @@ def dynamics_condition(layer, mode):
 
 
 def parse(table, fields):
-    """공백으로 나눈 표를 사전 목록으로"""
+    """
+    공백으로 나눈 표를 사전 목록으로 변환합니다.
+    """
     rows = []
     for line in table.strip().splitlines():
         parts = line.split()
@@ -124,7 +178,9 @@ def parse(table, fields):
 
 
 def sustain_rows():
-    """지속음 표에 MIDI 음, 층, 라운드 로빈 차례를 붙인다"""
+    """
+    지속음 표에 MIDI 음, 층, 라운드 로빈 차례를 붙입니다.
+    """
     pat = re.compile(r"^(C|Eb|Gb|A)(\d)_(p|mp|mf|f)_([dg])$")
     rows = []
     fields = ("name", "level", "level_legato", "cents", "cents_legato", "loop_start", "loop_end", "xfade", "attack", "legato_offset")
@@ -136,7 +192,12 @@ def sustain_rows():
 
 
 def drift_rows():
-    """음높이가 루프에서 처음 1.5초와 달라지는 파일: (파일, 길) 마다 재생 시간 ta 에서 tb 까지 0 에서 D 센트로 옮긴다"""
+    """
+    음높이가 루프에서 처음 1.5초와 달라지는 파일의 표를 반환합니다.
+
+    (파일, path)마다 재생 시간 ta에서 tb까지 음높이를 0에서 D 센트로 이동합니다.
+    path는 첫 음(first)이나 이어지는 음(legato)입니다.
+    """
     out = {}
     for line in DRIFT.strip().splitlines():
         name, path, ta, tb, d = line.split()
@@ -145,14 +206,23 @@ def drift_rows():
 
 
 def drift_eg(ramp):
-    """flex EG 3 이 음높이를 ta 까지 그대로 두었다가 tb 까지 D 센트 옮긴다"""
+    """
+    음높이 흐름을 보정하는 flex EG 3의 opcode를 반환합니다.
+
+    음높이를 ta까지 그대로 두었다가 tb까지 D 센트 이동합니다.
+    """
     ta, tb, d = ramp
     return (f" eg03_time0=0 eg03_level0=0 eg03_time1={ta:g} eg03_level1=0 eg03_time2={tb - ta:.2f} eg03_level2=1 "
             f"eg03_sustain=2 eg03_pitch={d:g}")
 
 
 def shape_rows():
-    """첫 음의 크기 다듬기: 공격이 -3 dB 에 닿는 재생 시간 t_att 뒤 30 ms 에 D dB 로 올라 ta 까지 두었다가 tb 에 0 으로 돌아온다"""
+    """
+    첫 음의 크기 다듬기 표를 반환합니다.
+
+    어택이 -3 dB에 닿는 재생 시간 t_att 뒤 30 ms에 D dB로 올라갑니다.
+    ta까지 그 값을 유지하고 tb에 0으로 돌아옵니다.
+    """
     out = {}
     for line in SHAPE.strip().splitlines():
         name, t_att, ta, tb, d = line.split()
@@ -161,14 +231,22 @@ def shape_rows():
 
 
 def shape_eg(sh):
-    """flex EG 4 가 볼륨을 공격 뒤에만 옮긴다 (공격 자체는 그대로)"""
+    """
+    크기를 다듬는 flex EG 4의 opcode를 반환합니다.
+
+    볼륨은 어택 뒤에만 이동하고 어택 자체는 그대로 둡니다.
+    """
     t_att, ta, tb, d = sh
     return (f" eg04_time0=0 eg04_level0=0 eg04_time1={t_att:g} eg04_level1=0 eg04_time2=0.03 eg04_level2=1 "
             f"eg04_time3={ta - t_att - 0.03:.2f} eg04_level3=1 eg04_time4={tb - ta:.2f} eg04_level4=0 eg04_sustain=4 eg04_volume={d:g}")
 
 
 def zone_rows():
-    """구역마다 층별 EQ 덧값, 그 EQ 가 바꾸는 크기를 메우는 볼륨(dB)과 CC1 0 에서 127 까지의 기울기(dB)"""
+    """
+    구역 표를 반환합니다.
+
+    구역마다 층별 EQ 보정값, 그 EQ가 변경하는 크기를 보정하는 볼륨(dB), CC1 0에서 127까지의 기울기(dB)가 있습니다.
+    """
     out = {}
     for line in ZONES.strip().splitlines():
         p = line.split()
@@ -199,7 +277,13 @@ eg01_sustain=2 eg01_dynamic=1 eg01_pitch_oncc140=-100"""
 
 
 def sustain_regions(rows, kind, mode):
-    """지속음 리전: kind 는 first (첫 음, 벨로시티가 공격의 빠르기), legato (이어 받는 음), attack (sustain 의 모든 음)"""
+    """
+    지속음 리전을 작성합니다.
+
+    kind가 first이면 첫 음이고 벨로시티가 어택의 빠르기입니다.
+    kind가 legato이면 이어지는 음입니다.
+    kind가 attack이면 sustain의 모든 음입니다.
+    """
     centres = sorted({r["midi"] for r in rows})
     ranges = key_ranges(centres, LOW_KEY, HIGH_KEY)
     zones = zone_rows()
@@ -234,7 +318,11 @@ def sustain_regions(rows, kind, mode):
 
 
 def bowed_file(kind, mode):
-    """legato 파일 (첫 음과 이어 받는 음) 또는 sustain 파일"""
+    """
+    legato 파일이나 sustain 파일을 작성합니다.
+
+    legato 파일에는 첫 음과 이어지는 음이 들어갑니다.
+    """
     rows = sustain_rows()
     head = HEADER.format(what="legato" if kind == "legato" else "sustain") + f"""
 <control>
@@ -279,7 +367,13 @@ note_selfmask=off
 
 
 def staccato_file():
-    """스타카토: CC1 이 층을 고르고 벨로시티가 강세 (35~100 %), 녹음의 끝까지 울리고 끝 0.1초를 줄인다. 같은 음을 다시 켜면 앞 음을 끈다"""
+    """
+    스타카토 파일을 작성합니다.
+
+    CC1이 층을 선택하고 벨로시티가 강세(35~100 %)를 결정합니다.
+    녹음의 끝까지 울리고 끝 0.1초를 줄입니다.
+    같은 음을 다시 켜면 앞 음을 끕니다.
+    """
     pat = re.compile(r"^(C|Eb|Gb|A)(\d)_(p|mp|mf|f)_?(\d)$")
     rows = []
     for r in parse(STACCATO, ("name", "level", "cents", "dur", "end_rel")):
@@ -319,7 +413,13 @@ ampeg_sustain=0
 
 
 def pizzicato_file():
-    """피치카토: 층 하나, 벨로시티가 크기(25~100 %)와 밝기, 녹음의 끝까지 울린다. 같은 음을 다시 뜯으면 앞 음을 끈다"""
+    """
+    피치카토 파일을 작성합니다.
+
+    층은 하나이고 벨로시티가 크기(25~100 %)와 밝기를 결정합니다.
+    녹음의 끝까지 울립니다.
+    같은 음을 다시 뜯으면 앞 음을 끕니다.
+    """
     pat = re.compile(r"^(C|Eb|Gb|A)(\d)_(\d)$")
     rows = []
     for r in parse(PIZZICATO, ("name", "level", "cents", "dur")):
@@ -357,20 +457,24 @@ ampeg_attack=0.002
 
 
 def _groups(rows):
-    """(음, 층) 마다 라운드 로빈 녹음을 모은다"""
+    """
+    (음, 층)마다 라운드 로빈 녹음을 모읍니다.
+    """
     groups = {}
     for r in rows:
         groups.setdefault((r["midi"], r["layer"]), []).append(r)
     return groups
 
 
-HEADER = """// InitialDAW 독주 첼로 ({what}), tools/make-cello-sfz.py 가 쓴 파일이다. 고치지 말고 그 도구를 고친다.
+HEADER = """// InitialDAW 독주 첼로 ({what}), tools/make-cello-sfz.py가 생성한 파일입니다. 이 파일 대신 그 도구를 수정합니다.
 // 샘플: Karoryfer x bigcat cello v1.001 (CC0, Copyright 2016 Karoryfer Lecolds and bigcat instruments, 연주 Kamila Borowiak)
 """
 
 
 def write_if_changed(path, text):
-    """내용이 다를 때만 쓴다"""
+    """
+    내용이 다를 때만 파일을 저장합니다.
+    """
     old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
     if old == text:
         return False
@@ -382,17 +486,17 @@ def write_if_changed(path, text):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Karoryfer x bigcat 첼로 샘플 곁에 InitialDAW 의 SFZ 를 쓴다")
-    ap.add_argument("library", help="Karoryfer_Bigcat_cello 폴더 (Samples/ 가 있는 곳)")
-    ap.add_argument("--out", help="SFZ 를 쓸 폴더 (기본: <library>/InitialDAW)")
+    ap = argparse.ArgumentParser(description="Karoryfer x bigcat 첼로 샘플 옆에 InitialDAW의 SFZ를 작성합니다")
+    ap.add_argument("library", help="Karoryfer_Bigcat_cello 폴더 (Samples/가 있는 폴더)")
+    ap.add_argument("--out", help="SFZ를 저장할 폴더 (기본: <library>/InitialDAW)")
     ap.add_argument("--dynamics", choices=("select", "xfade"), default="select",
-                    help="select: 음을 시작할 때 CC1 로 층을 고른다 (기본), xfade: CC1 이 이웃한 두 층을 섞는다 (비교용)")
+                    help="select: 음을 시작할 때 CC1로 층을 선택 (기본), xfade: CC1이 이웃한 두 층을 섞음 (비교용)")
     args = ap.parse_args()
     samples = os.path.join(args.library, "Samples")
     missing = [f"{d}/{r.split()[0]}.wav" for d, t in (("sus", SUSTAIN), ("staccato", STACCATO), ("pizzcato", PIZZICATO))
                for r in t.strip().splitlines() if not os.path.exists(os.path.join(samples, d, r.split()[0] + ".wav"))]
     if missing:
-        print(f"make-cello-sfz: {samples} 에 샘플 {len(missing)}개가 없습니다 (처음: {missing[0]})", file=sys.stderr)
+        print(f"make-cello-sfz: {samples}에 샘플 {len(missing)}개가 없습니다 (첫 파일: {missing[0]})", file=sys.stderr)
         return 1
     out = args.out or os.path.join(args.library, "InitialDAW")
     os.makedirs(out, exist_ok=True)
@@ -401,11 +505,13 @@ def main():
              "cello-staccato.sfz": staccato_file(), "cello-pizzicato.sfz": pizzicato_file()}
     changed = [name for name, text in files.items() if write_if_changed(os.path.join(out, name), text.replace("default_path=../Samples/", f"default_path={rel}"))]
     if changed:
-        print(f"[InitialDAW] 첼로 SFZ 를 썼습니다: {out} ({', '.join(changed)})")
+        print(f"[InitialDAW] 첼로 SFZ를 저장했습니다: {out} ({', '.join(changed)})")
     return 0
 
 
-# 파일마다 잰 값. SFZ 는 이 표에서만 만든다
+# 파일마다 측정한 값
+#
+# SFZ는 이 표로만 생성합니다.
 SUSTAIN = """
 A1_f_d -17.3 -16.4 -6.1 -5.6 93322 141574 0.2 0.045 2.116
 A1_f_g -19.6 -18.0 +1.2 +2.8 63042 188345 0.2 0.010 1.430

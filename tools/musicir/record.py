@@ -1,13 +1,18 @@
-"""작곡 생성기가 곡 JSON 과 함께 Music IR 을 쓴다.
+"""
+생성 스크립트가 곡 JSON과 함께 Music IR을 저장하게 합니다.
 
-생성기는 세 가지만 한다:
-  1. 음표와 레인 점을 만들 때 trace(obj) 를 지난다. 그 음표를 만든 코드 자리(song() 의 문장과 도우미 함수)를 적는다.
-  2. describe(ir) 에서 구간, 화성표, 트랙의 역할, 주제, 관계, 의존을 선언한다 (작곡할 때 이미 아는 뜻).
-  3. json.dump 대신 save(path, data, describe) 로 쓴다. JSON 은 전과 같은 바이트로 쓰고, 곁에 <이름>.ir.json 을 쓴다.
+생성 스크립트가 할 일은 세 가지입니다.
+  1. 음표와 레인 포인트를 생성할 때 trace(obj)를 거칩니다. 그 음표를 생성한 코드 자리(song()의 문장과 도우미 함수)를 기록합니다.
+  2. describe(ir)에서 구간, 화성표, 트랙의 역할, 주제, 관계, 의존을 선언합니다. 선언하는 내용은 작곡할 때 이미 결정한 의도입니다.
+  3. json.dump 대신 save(path, data, describe)로 저장합니다. JSON은 이전과 같은 바이트로 저장하고 그 옆에 <이름>.ir.json을 기록합니다.
 
-IR 을 만들다 실패해도 JSON 은 이미 쓴 뒤다. 렌더링은 IR 을 읽지 않는다.
-환경 변수: MUSICIR_OUT=<폴더> (그 폴더에 쓴다, 다시 생성 비교용), MUSICIR_IR_ONLY=1 (JSON 은 두고 IR 만), MUSICIR_FORCE=1 (덮어쓰기 막기를 넘는다),
-MUSICIR_OFF=1 (IR 없이 예전처럼 JSON 만 쓴다).
+IR 생성이 실패해도 JSON은 이미 저장된 상태입니다.
+렌더링은 IR을 읽지 않습니다.
+환경 변수는 다음과 같습니다.
+  MUSICIR_OUT=<폴더>: 그 폴더에 저장합니다. 다시 생성해 비교할 때 사용합니다.
+  MUSICIR_IR_ONLY=1: JSON은 그대로 두고 IR만 저장합니다.
+  MUSICIR_FORCE=1: 덮어쓰기 차단을 무시합니다.
+  MUSICIR_OFF=1: IR 없이 이전처럼 JSON만 저장합니다.
 """
 import datetime
 import hashlib
@@ -20,8 +25,8 @@ import sys
 from . import model
 
 SCHEMA_VERSION = 1
-_rec = None          # 지금 곡의 기록
-_reading = set()     # 생성기가 읽은 파일 (보정표 등)
+_rec = None          # 현재 곡의 기록
+_reading = set()     # 생성 스크립트가 읽은 보정표 같은 파일
 _quiet = [False]
 
 
@@ -49,7 +54,11 @@ def _script():
 
 
 class _Recorder:
-    """음표(dict)마다 만든 자리: id(obj) -> (obj, (함수, 줄, 도우미))"""
+    """
+    음표(dict)마다 생성한 코드 자리를 기록합니다.
+
+    기록의 형태는 id(obj) -> (obj, (함수, 줄, 도우미))입니다.
+    """
 
     def __init__(self, song_id):
         self.song_id = song_id
@@ -88,14 +97,22 @@ def off():
 
 
 def start(song_id):
-    """이 곡의 음표 출처를 적기 시작한다 (판이 여럿이면 판마다 부른다)"""
+    """
+    이 곡의 음표 출처 기록을 시작합니다.
+
+    버전이 여럿이면 버전마다 호출합니다.
+    """
     global _rec
     _rec = None if off() else _Recorder(song_id)
     return _rec
 
 
 def trace(obj):
-    """음표나 레인 점(dict)을 그대로 돌려주며 만든 코드 자리를 적는다"""
+    """
+    음표나 레인 포인트(dict)를 생성한 코드 자리를 기록합니다.
+
+    입력받은 obj를 그대로 반환합니다.
+    """
     r = _rec
     if r is not None:
         try:
@@ -117,12 +134,17 @@ def _roles(value):
     roles = [value] if isinstance(value, str) else list(value)
     bad = [r for r in roles if r not in ROLES]
     if bad:
-        raise ValueError(f"모르는 역할 {bad}: {sorted(ROLES)}")
+        raise ValueError(f"알 수 없는 역할 {bad}: {sorted(ROLES)}")
     return roles
 
 
 class Song:
-    """describe(ir) 이 받는 선언 모음. 박은 4분음표, 마디는 1부터 센다."""
+    """
+    describe(ir)이 입력받는 선언 모음입니다.
+
+    박은 4분음표입니다.
+    마디는 1부터 셉니다.
+    """
 
     def __init__(self, data):
         self.data = data
@@ -139,7 +161,12 @@ class Song:
 
     def section(self, id, name, first_bar, last_bar, form=None, purpose=None, energy=None, trend=None, tension=None,
                 key=None, progression=None, roman=None, aliases=(), note=None):
-        """구간: first_bar 부터 last_bar 까지 (둘 다 포함). energy, tension 은 1~5 의 의도 (소리 크기가 아니다)"""
+        """
+        first_bar부터 last_bar까지의 구간을 선언합니다.
+
+        first_bar와 last_bar 모두 구간에 포함됩니다.
+        energy와 tension은 1~5의 의도이고 소리 크기가 아닙니다.
+        """
         s = {"id": id, "name": name, "bars": [first_bar, last_bar], "beats": [self.beat(first_bar), self.beat(last_bar + 1)]}
         for k, v in (("form", form), ("purpose", purpose), ("key", key), ("progression", progression), ("roman", roman), ("note", note)):
             if v:
@@ -151,8 +178,13 @@ class Song:
         self.sections.append(s)
 
     def harmony(self, segments, chords, names=None):
-        """화음표: segments 는 [(시작 박, 길이, 화음 이름)], chords 는 {이름: (구성음의 음높이 클래스, 베이스)},
-        names 는 생성기 안의 이름을 화음 기호로 바꿀 때 (예: {"D9": "Dadd9"})"""
+        """
+        화음표를 선언합니다.
+
+        segments는 [(시작 박, 길이, 화음 이름)]입니다.
+        chords는 {이름: (구성음의 음높이 클래스, 베이스)}입니다.
+        names는 생성 스크립트 안의 이름을 화음 기호로 변환할 때 사용합니다(예: {"D9": "Dadd9"}).
+        """
         names = names or {}
         for start, length, name in segments:
             pcs, bass = chords[name]
@@ -160,7 +192,12 @@ class Song:
                                 "tones": sorted(set(pcs)), "bass": bass})
 
     def track(self, id, name, role, roles=None, note=None):
-        """트랙의 역할. name 은 JSON 의 트랙 이름, roles 는 {구간: 역할} (그 구간에서만 다를 때)"""
+        """
+        트랙의 역할을 선언합니다.
+
+        name은 JSON의 트랙 이름입니다.
+        roles는 {구간: 역할}이고 특정 구간에서만 역할이 다를 때 사용합니다.
+        """
         t = {"id": id, "name": name, "role": _roles(role)}
         if roles:
             t["roles"] = {k: _roles(v) for k, v in roles.items()}
@@ -169,7 +206,12 @@ class Song:
         self.tracks.append(t)
 
     def motif(self, id, name, notes=None, kind="motif", data=None, note=None):
-        """주제나 동기. notes 는 [(동기 첫 박에서의 박, 길이, 음높이)], data 는 생성기 안의 데이터 이름"""
+        """
+        주제나 동기를 선언합니다.
+
+        notes는 [(동기 첫 박부터 센 박, 길이, 음높이)]입니다.
+        data는 생성 스크립트 안의 데이터 이름입니다.
+        """
         m = {"id": id, "name": name, "kind": kind}
         if data:
             m["data"] = data
@@ -181,9 +223,14 @@ class Song:
         self.motifs.append(m)
 
     def use(self, motif, track, bar, how="original", transpose=0, part=None, note=None):
-        """동기가 쓰인 자리. part=(첫 마디, 끝 마디 다음) 은 동기의 일부 마디만 쓸 때 (0부터 센다)"""
+        """
+        동기를 사용한 자리를 선언합니다.
+
+        part=(첫 마디, 끝 마디 다음)는 동기의 일부 마디만 사용할 때 지정합니다.
+        part의 마디는 0부터 셉니다.
+        """
         if how not in USES:
-            raise ValueError(f"모르는 쓰임 {how}: {sorted(USES)}")
+            raise ValueError(f"알 수 없는 사용 방식 {how}: {sorted(USES)}")
         u = {"motif": motif, "track": track, "bar": bar, "how": how}
         if transpose:
             u["transpose"] = transpose
@@ -194,29 +241,46 @@ class Song:
         self.uses.append(u)
 
     def relate(self, a, b, kind, note=None):
-        """구간 a 가 구간 b 에 대해 kind (restates, varies, recalls, prepares, contrasts, answers)"""
+        """
+        구간 a가 구간 b와 맺는 관계 kind를 선언합니다.
+
+        kind는 restates, varies, recalls, prepares, contrasts, answers 가운데 하나입니다.
+        """
         self.relations.append({k: v for k, v in (("from", a), ("to", b), ("kind", kind), ("note", note)) if v})
 
     def depends(self, tracks, on, kind, via=None, note=None):
-        """tracks 가 on(트랙 id 또는 harmony)에 기대는 관계. via 는 그 일을 하는 생성기의 함수 이름"""
+        """
+        tracks가 on에 의존하는 관계를 선언합니다.
+
+        on은 트랙 id나 harmony입니다.
+        via는 그 의존을 처리하는 생성 스크립트의 함수 이름입니다.
+        """
         tracks = [tracks] if isinstance(tracks, str) else list(tracks)
         self.deps.append({k: v for k, v in (("from", tracks), ("to", on), ("kind", kind), ("via", via), ("note", note),
                                                  ("origin", "declared")) if v})
 
     def code(self, symbol, note, affects="all"):
-        """여러 구간에 함께 듣는 생성기의 값이나 함수 (고치면 affects 가 모두 바뀐다)"""
+        """
+        여러 구간에 함께 영향을 주는 생성 스크립트의 값이나 함수를 선언합니다.
+
+        이 값이나 함수를 수정하면 affects의 구간이 모두 변경됩니다.
+        """
         self.code_notes.append({"symbol": symbol, "note": note, "affects": affects})
 
 
 # ---------------------------------------------------------------------------
-# IR 만들기
+# IR 생성
 # ---------------------------------------------------------------------------
 def site_id(fn, code, occ):
     return hashlib.sha1(f"{fn}|{code}|{occ}".encode()).hexdigest()[:6]
 
 
 def _sites(rec, data, sections, track_ids):
-    """음표와 점마다 적은 자리를 모아 {자리 id: {...}} 와 {(트랙, 구간): {자리 id: 개수}}"""
+    """
+    음표와 포인트마다 기록한 자리를 모읍니다.
+
+    {자리 id: {...}}와 {(트랙, 구간): {자리 id: 개수}}를 반환합니다.
+    """
     funcs = model.functions(rec.script)
     lines = open(rec.script).read().split("\n") if rec.script and os.path.exists(rec.script) else []
     sites, cells, keymap = {}, {}, {}
@@ -260,7 +324,9 @@ def _sites(rec, data, sections, track_ids):
 
 
 def build(rec, data, song, composition_name):
-    """선언(song)과 곡 데이터(data)로 IR 문서를 만든다"""
+    """
+    선언(song)과 곡 데이터(data)로 IR 문서를 생성합니다.
+    """
     tm = model.TempoMap(data["tempo"])
     bb = model.bar_beats(data)
     end = model.end_beat(data)
@@ -285,14 +351,14 @@ def build(rec, data, song, composition_name):
         else:
             entry["origin"] = "undeclared"
         tracks.append(entry)
-    warnings = [f"선언한 트랙 '{d['name']}' 이 곡에 없다 (음표가 없어 빠졌다)" for d in song.tracks if d["name"] not in names]
+    warnings = [f"선언한 트랙 '{d['name']}'이 곡에 없습니다. 음표가 없어 제외되었습니다." for d in song.tracks if d["name"] not in names]
     for a, b in zip(section_items, section_items[1:]):
         if abs(a[2] - b[1]) > model.EPS:
-            warnings.append(f"구간 {a[0]} 과 {b[0]} 사이가 {'겹친다' if a[2] > b[1] else '비었다'}")
+            warnings.append(f"구간 {a[0]}과 {b[0]} 사이가 {'겹칩니다' if a[2] > b[1] else '비어 있습니다'}")
     if section_items and (section_items[0][1] > model.EPS or section_items[-1][2] < end - model.EPS):
-        warnings.append(f"구간이 곡 전체(0~{end:g}박)를 덮지 않는다")
+        warnings.append(f"구간이 곡 전체(0~{end:g}박)를 덮지 않습니다")
 
-    # 동기의 쓰임: 선언한 자리에서 실제 음과 맞춰 본다
+    # 선언한 동기 사용 자리마다 실제 음표와의 일치를 측정합니다.
     motifs = []
     for m in song.motifs:
         m = dict(m)
@@ -305,7 +371,7 @@ def build(rec, data, song, composition_name):
             u["section"] = sections.at(start)
             name = next((t["name"] for t in tracks if t["id"] == u["track"]), None)
             if name is None:
-                raise ValueError(f"동기 {m['id']} 의 트랙 {u['track']} 이 없다")
+                raise ValueError(f"동기 {m['id']}의 트랙 {u['track']}이 없습니다")
             score, extra = model.motif_match(m, by_name[name].get("notes", []), start, u.get("transpose", 0), u.get("part"),
                                              song.bars.length(u["bar"]))
             if score is not None:
@@ -318,7 +384,7 @@ def build(rec, data, song, composition_name):
     if unknown:
         raise ValueError(f"선언하지 않은 동기: {sorted(unknown)}")
 
-    # 의존: 선언한 것과 곡 데이터에서 읽은 것 (사이드체인, 센드)
+    # 의존은 선언한 의존과 곡 데이터에서 읽은 사이드체인과 센드를 합칩니다.
     deps = list(song.deps)
     keyed = {}
     for t in data.get("tracks", []):
@@ -326,7 +392,7 @@ def build(rec, data, song, composition_name):
             if e.get("sidechain"):
                 keyed.setdefault(track_ids.get(e["sidechain"], e["sidechain"]), []).append(track_ids[t["name"]])
     for key, users in keyed.items():
-        deps.append({"from": users, "to": key, "kind": "sidechain", "origin": "derived", "note": "이 트랙이 소리를 낼 때 눌린다"})
+        deps.append({"from": users, "to": key, "kind": "sidechain", "origin": "derived", "note": "이 트랙이 소리를 낼 때 음량이 줄어듭니다"})
     cells_src = _sites(rec, data, sections, track_ids) if rec else ({}, {})
     sites, site_cells = cells_src
     ana = model.analyze(data, section_items, track_ids, song.chords)
@@ -378,7 +444,12 @@ def ir_path(json_path):
 
 
 def write_ir(path, doc):
-    """한 줄에 한 항목: 구간, 화음, 트랙, 동기, 칸, 자리 (git diff 가 읽기 쉽게)"""
+    """
+    IR을 한 줄에 한 항목씩 직렬화합니다.
+
+    항목은 구간, 화음, 트랙, 동기, 칸, 자리입니다.
+    git diff로 읽기 쉽게 하려는 형식입니다.
+    """
     def one(x):
         return json.dumps(x, ensure_ascii=False, separators=(", ", ": "))
 
@@ -412,24 +483,30 @@ def write_ir(path, doc):
 
 
 def _refuse(path, ir_file, data_on_disk):
-    """디스크의 JSON 이 지난번 생성 결과와 다르면 무엇이 다른지 적는다"""
+    """
+    디스크의 JSON이 지난번 생성 결과와 다른 칸을 출력합니다.
+    """
     from . import check
     try:
         old = model.load_json(ir_file)
         diff = check.cell_changes(old, data_on_disk)
     except Exception as e:
         diff = [f"(비교 실패: {e})"]
-    print(f"\n[music-ir] {os.path.basename(path)} 를 쓰지 않았습니다: 디스크의 JSON 이 이 생성기가 지난번에 쓴 것과 다릅니다.", file=sys.stderr)
-    print("  앱에서 고쳤거나 다른 생성기 입력(보정표 등)으로 만든 판입니다. 다른 칸:", file=sys.stderr)
+    print(f"\n[music-ir] {os.path.basename(path)} 파일을 저장하지 않았습니다: 디스크의 JSON이 이 생성 스크립트가 지난번에 저장한 것과 다릅니다.", file=sys.stderr)
+    print("  앱에서 수정했거나 보정표 같은 다른 생성 스크립트 입력으로 생성한 버전입니다. 다른 칸:", file=sys.stderr)
     for line in diff[:12]:
         print("   ", line, file=sys.stderr)
     if len(diff) > 12:
         print(f"    외 {len(diff) - 12}칸", file=sys.stderr)
-    print("  고친 판을 지키려면 다른 이름으로 저장하세요. 덮어쓰려면 MUSICIR_FORCE=1 (지금 파일은 build/music-ir/backup 에 남깁니다).", file=sys.stderr)
+    print("  수정한 버전을 보존하려면 다른 이름으로 저장하십시오. 덮어쓰려면 MUSICIR_FORCE=1을 지정하십시오. 현재 파일은 build/music-ir/backup에 보관합니다.", file=sys.stderr)
 
 
 def save(path, data, describe=None):
-    """곡 JSON 을 쓰고 곁에 Music IR 을 쓴다. JSON 을 쓰지 않았으면 False"""
+    """
+    곡 JSON을 저장하고 그 옆에 Music IR을 기록합니다.
+
+    JSON을 저장하지 않았으면 False를 반환합니다.
+    """
     out_dir = os.environ.get("MUSICIR_OUT")
     ir_only = os.environ.get("MUSICIR_IR_ONLY") == "1"
     force = os.environ.get("MUSICIR_FORCE") == "1" or "--force" in sys.argv
@@ -470,7 +547,7 @@ def save(path, data, describe=None):
             describe(song)
         doc = build(_rec, data, song, os.path.basename(path))
     except Exception as e:
-        print(f"[music-ir] IR 을 만들지 못했습니다 ({type(e).__name__}: {e}). 곡 JSON 은 썼습니다.", file=sys.stderr)
+        print(f"[music-ir] IR을 생성하지 못했습니다 ({type(e).__name__}: {e}). 곡 JSON은 저장했습니다.", file=sys.stderr)
         doc = {"musicIr": SCHEMA_VERSION, "error": f"{type(e).__name__}: {e}",
                "song": {"id": _rec.song_id if _rec else "", "title": data.get("title", ""), "composition": os.path.basename(path)},
                "generator": {"script": os.path.basename(_script()), "sha256": model.file_sha(_script()), "inputs": {}},
@@ -480,7 +557,7 @@ def save(path, data, describe=None):
     try:
         write_ir(ir_file, doc)
     except Exception as e:
-        print(f"[music-ir] IR 을 쓰지 못했습니다: {e}", file=sys.stderr)
+        print(f"[music-ir] IR을 저장하지 못했습니다: {e}", file=sys.stderr)
         if os.path.exists(ir_file):
             os.remove(ir_file)
     return not ir_only

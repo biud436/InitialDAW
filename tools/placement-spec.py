@@ -1,13 +1,21 @@
 #!/usr/bin/env python3
-"""곡 JSON 과 Music IR 에서 손으로 피아노 롤에 찍는 배치 명세 (Part 1~4) 를 쓴다.
+"""
+곡 JSON과 Music IR에서 피아노 롤에 손으로 입력할 배치 명세(Part 1~4)를 생성합니다.
 
-위치는 `마디.박.틱` (마디와 박은 1 부터, 틱은 0 부터, --ppq 틱이 한 박), 길이는 틱, 음은 이름(MIDI 번호), C4 = 60.
-선율, 대선율, 동기, 베이스 역할의 트랙은 모든 음을 적고, 다른 트랙은 같은 내용의 마디를 무늬로 묶어 한 번 적고 쓰는 마디를 적는다.
-북 트랙은 16분음표 칸의 그리드로 적는다. 곡선 (CC, 피치 벤드, 페이더, 효과 매개변수) 은 점을 모두 적는다.
-9절의 자체 검증은 곡 JSON 과 IR 의 화음표에서 센다.
+위치는 `마디.박.틱`으로 적습니다.
+마디와 박은 1부터, 틱은 0부터 셉니다.
+--ppq 틱이 한 박입니다.
+길이는 틱으로 적습니다.
+음높이는 음 이름 뒤 괄호에 MIDI 번호를 붙여 적고 C4 = 60입니다.
+선율, 대선율, 동기, 베이스 역할의 트랙은 모든 음표를 적습니다.
+다른 트랙은 같은 내용의 마디를 패턴으로 묶어 한 번 적고 그 패턴을 사용하는 마디를 적습니다.
+북 트랙은 16분음표 칸의 격자로 적습니다.
+CC, 피치 벤드, 페이더, 효과 파라미터의 오토메이션은 포인트를 모두 적습니다.
+9절의 자체 검증은 곡 JSON과 IR의 화음표에서 셉니다.
 
 사용법: tools/placement-spec.py <곡> [--out 경로] [--ppq 480]
-  <곡> 은 songs/ 의 폴더 이름, JSON 경로 (music-ir.py 와 같다). 기본 출력은 docs/songs/<폴더>-spec.md
+  <곡>은 songs/의 폴더 이름이나 JSON 경로입니다. 지정 방법은 music-ir.py와 같습니다.
+  기본 출력은 docs/songs/<폴더>-spec.md입니다.
 """
 import argparse
 import json
@@ -76,7 +84,7 @@ class Spec:
         if e - line > LEGATO + 1e-6:
             return f"붙임줄: {self.pos(e)} 앞까지"
         if e > line + 1e-6:
-            return f"레가토: 다음 마디 첫 음과 {self.ticks(e - line)}틱 겹침"
+            return f"레가토: 다음 마디 첫 음표와 {self.ticks(e - line)}틱 겹침"
         return ""
 
     # ---- 곡의 사실 ----
@@ -148,7 +156,11 @@ class Spec:
         return groups
 
     def bar_patterns(self, t):
-        """마디마다의 내용 (마디 머리에서의 위치, 음, 길이, 벨로시티, 아티큘레이션) 이 같은 마디를 묶는다"""
+        """
+        내용이 같은 마디를 패턴 하나로 묶습니다.
+
+        마디의 내용은 마디 머리부터 센 위치, 음높이, 길이, 벨로시티, 아티큘레이션입니다.
+        """
         per = OrderedDict()
         for x in sorted(t["notes"], key=lambda x: (x["startBeat"], x["pitch"])):
             bar = self.bar_of(x["startBeat"])
@@ -172,10 +184,10 @@ class Spec:
 
     def write_patterns(self, t):
         groups = self.bar_patterns(t)
-        self.w(f"마디마다 같은 내용을 무늬로 묶었다 ({len(groups)} 무늬). 무늬 줄은 `박.틱 | 음 | 길이(틱) | 벨로시티 | 아티큘레이션`, 박과 틱은 마디 머리에서 센다.")
+        self.w(f"내용이 같은 마디를 패턴으로 묶었습니다. 패턴은 {len(groups)}개입니다. 패턴 줄은 `박.틱 | 음높이 | 길이(틱) | 벨로시티 | 아티큘레이션`입니다. 박과 틱은 마디 머리에서 셉니다.")
         self.w()
         for k, (content, bars) in enumerate(groups.items(), 1):
-            self.w(f"{t['name']} 무늬 {k}: {spans(bars)}마디")
+            self.w(f"{t['name']} 패턴 {k}: {spans(bars)}마디")
             self.w("```")
             for row in self.chord_rows(content):
                 self.w(row)
@@ -196,14 +208,14 @@ class Spec:
         for bar, pat in per.items():
             key = json.dumps({str(k): sorted(v) for k, v in sorted(pat.items())})
             groups.setdefault(key, []).append(bar)
-        self.w(f"16분음표 칸의 그리드. X = 벨로시티 100 이상, x = 100 아래, . = 쉼. 줄 끝에 왼쪽부터의 벨로시티. 같은 무늬의 마디를 묶었다 ({len(groups)} 무늬).")
+        self.w(f"16분음표 칸의 격자입니다. X = 벨로시티 100 이상, x = 100 미만, . = 쉼입니다. 줄 끝에는 왼쪽부터 차례로 벨로시티를 적었습니다. 같은 패턴의 마디를 묶었고 패턴은 {len(groups)}개입니다.")
         lens = sorted({self.ticks(x["durationBeat"]) for x in t["notes"]})
-        self.w(f"음 길이 (틱): {', '.join(str(x) for x in lens[:8])}{' 등' if len(lens) > 8 else ''}. 효과음은 건반이 길이를 정한다.")
+        self.w(f"음표 길이 (틱): {', '.join(str(x) for x in lens[:8])}{' 등' if len(lens) > 8 else ''}. 효과음의 길이는 건반이 결정합니다.")
         self.w()
         head = "".join(f"{(s // 4) + 1} " if s % 4 == 0 else ". " for s in range(steps))
         for k, (key, bars) in enumerate(groups.items(), 1):
             pat = {int(kk): vv for kk, vv in json.loads(key).items()}
-            self.w(f"{t['name']} 무늬 {k}: {spans(bars)}마디")
+            self.w(f"{t['name']} 패턴 {k}: {spans(bars)}마디")
             self.w("```")
             self.w(" " * 16 + head)
             for p in sorted(pat, reverse=True):
@@ -215,11 +227,11 @@ class Spec:
                 self.w(f"{label:<14}  " + " ".join(cells) + "   " + " ".join(str(v) for _, v in sorted(pat[p])))
             self.w("```")
         if loose:
-            self.w("칸에 맞지 않는 음:")
+            self.w("칸에 맞지 않는 음표:")
             self.note_rows(loose, art=False)
 
     def lane_points(self, title, pts):
-        self.w(f"### {title} ({len(pts)} 점)")
+        self.w(f"### {title} (포인트 {len(pts)}개)")
         self.w("```")
         if len(pts) > 40:
             row = []
@@ -255,22 +267,22 @@ class Spec:
         self.w()
         self.w("## 2. 글로벌 설정")
         self.w()
-        rows = [["BPM", f"{bpm:g}" + ("" if const else " (템포 지도: " + ", ".join(f"{self.pos(x['beat'])} {x['bpm']:g}" for x in tempo) + ")")],
-                ["박자", f"{ts[0]}/{ts[1]}" + ("" if not d.get("meterChanges") else " (바뀜 있음)")],
+        rows = [["BPM", f"{bpm:g}" + ("" if const else " (템포 맵: " + ", ".join(f"{self.pos(x['beat'])} {x['bpm']:g}" for x in tempo) + ")")],
+                ["박자", f"{ts[0]}/{ts[1]}" + ("" if not d.get("meterChanges") else " (박자 변경 있음)")],
                 ["조성", d.get("key", song.get("key", "-"))], ["총 마디", f"{self.bars()} + 끝 울림 {d.get('render', {}).get('tailSeconds', 0):g}초"]]
         loop = d.get("metadata", {}).get("loop")
         if loop:
             a, z = loop["startBeat"], loop["endBeat"]
             sec = lambda beat: beat * 60.0 / bpm
-            rows.append(["루프 구간", f"{self.bar_of(a)}~{self.bar_of(z - 1e-6)}마디 (`metadata.loop`: `startBeat` {a:g}, `endBeat` {z:g})"])
+            rows.append(["반복 구간", f"{self.bar_of(a)}~{self.bar_of(z - 1e-6)}마디 (`metadata.loop`: `startBeat` {a:g}, `endBeat` {z:g})"])
             if const:
                 n_bars = (z - a) / self.bb
-                rows.append(["루프 길이", f"{n_bars:g}마디 × {self.bb:g}박 × 60 / {bpm:g} = **{sec(z - a):.1f}초**"])
-                rows.append(["루프 샘플 (48 kHz)", f"시작 {round(sec(a) * 48000):,} / 길이 {round(sec(z - a) * 48000):,}"])
-                rows.append(["루프 샘플 (44.1 kHz)", f"시작 {round(sec(a) * 44100):,} / 길이 {round(sec(z - a) * 44100):,}"])
+                rows.append(["반복 구간 길이", f"{n_bars:g}마디 × {self.bb:g}박 × 60 / {bpm:g} = {sec(z - a):.1f}초"])
+                rows.append(["반복 구간 샘플 (48 kHz)", f"시작 {round(sec(a) * 48000):,} / 길이 {round(sec(z - a) * 48000):,}"])
+                rows.append(["반복 구간 샘플 (44.1 kHz)", f"시작 {round(sec(a) * 44100):,} / 길이 {round(sec(z - a) * 44100):,}"])
         perf = d.get("performance", {})
         rows.append(["휴머나이즈", ", ".join(f"`{k}` {v}" for k, v in perf.items() if "umanize" in k and k != "humanizeSeed") or "엔진 기본 (꺼짐)"])
-        rows.append(["위치 표기", f"`마디.박.틱`, 1박 = {self.ppq}틱. 곡 JSON 의 박 = (마디-1)×{self.bb:g} + (박-1) + 틱/{self.ppq}"])
+        rows.append(["위치 표기", f"`마디.박.틱`, 1박 = {self.ppq}틱. 곡 JSON의 박 = (마디-1)×{self.bb:g} + (박-1) + 틱/{self.ppq}"])
         master = d.get("master", {})
         rows.append(["마스터", (f"`targetLufs` {master['targetLufs']:g}, " if "targetLufs" in master else "") + ", ".join(e["type"] for e in master.get("effects", []))])
         rows.append(["버스", ", ".join(f"{bus['name']} ({', '.join(e['type'] for e in bus.get('effects', []))})" for bus in d.get("buses", []))])
@@ -283,7 +295,7 @@ class Spec:
             active = [t["name"] for t in self.tracks() if any(a - 1e-6 <= x["startBeat"] < z - 1e-6 for x in t["notes"])]
             e = s.get("energy", {})
             rows.append([s["name"], f"{s['bars'][0]}~{s['bars'][1]}", f"{e.get('level', '-')} ({e.get('trend', '-')})", ", ".join(active), s.get("purpose", "")])
-        self.table(["섹션", "마디", "에너지", "활성 트랙", "역할"], rows)
+        self.table(["구간", "마디", "에너지", "활성 트랙", "역할"], rows)
         self.w("## 4. 트랙 편성")
         self.w()
         rows = []
@@ -303,12 +315,12 @@ class Spec:
             syn = t.get("synth")
             inst = f"`{t['instrument']}`" + (f" (트랙 아티큘레이션 {t['articulation']})" if t.get("articulation") else "")
             if syn:
-                inst += " 덮는 값: " + ", ".join(f"{k2} {v}" for k2, v in syn.items())
+                inst += " 덮어쓴 값: " + ", ".join(f"{k2} {v}" for k2, v in syn.items())
             rng = f"{self.nm(min(ps))}~{self.nm(max(ps))}" if not self.is_drum(t) else "북 건반 " + ", ".join(str(p) for p in sorted(set(ps)))
-            rows.append([k, t["name"], ", ".join(sorted(self.roles(t))) or "-", inst, rng, f"{mix.get('gainDb', 0):g}" + (" (곡선)" if mix.get("automation") else ""),
+            rows.append([k, t["name"], ", ".join(sorted(self.roles(t))) or "-", inst, rng, f"{mix.get('gainDb', 0):g}" + (" (오토메이션)" if mix.get("automation") else ""),
                          f"{mix.get('pan', 0):g}", "; ".join(fx) or "없음"])
-        self.table(["#", "트랙", "역할", "악기", "음역 (MIDI)", "gainDb", "팬 (-1~1)", "효과와 센드"], rows)
-        self.w("## 5. 코드 진행")
+        self.table(["#", "트랙", "역할", "악기", "음역 (MIDI)", "gainDb", "밸런스 (-1~1)", "효과와 센드"], rows)
+        self.w("## 5. 화음 진행")
         self.w()
         rows = []
         tonic, minor = key_of(self.data.get("key", "C major"))
@@ -321,7 +333,7 @@ class Spec:
             span = f"{first}" if first == last else f"{first}~{last}"
             rows.append([span, f"{beat_in + 1:g}", seg["chord"], roman(seg["chord"], tonic, minor), " ".join(self.nm(p) for p in voicing) or "-",
                          self.nm(bass) if bass is not None else "-"])
-        self.table(["마디", "박", "코드", "로마숫자", "보이싱 (낮은 음→높은 음, 화음 트랙)", "베이스음"], rows)
+        self.table(["마디", "박", "화음", "로마숫자", "보이싱 (낮은 음→높은 음, 화음 트랙)", "베이스음"], rows)
         self.w("▶ 다음: Part 2")
         self.w()
 
@@ -347,9 +359,9 @@ class Spec:
 
     # ---- Part 2, 3 ----
     def part2(self):
-        self.w("# Part 2. 선율, 동기, 베이스 (모든 음)")
+        self.w("# Part 2. 선율, 동기, 베이스 (모든 음표)")
         self.w()
-        self.w("노트 줄은 `위치 | 음 | 길이(틱) | 벨로시티 | 아티큘레이션 | 붙임줄`.")
+        self.w("음표 줄은 `위치 | 음 | 길이(틱) | 벨로시티 | 아티큘레이션 | 붙임줄`입니다.")
         self.w()
         k = 0
         for t in self.tracks():
@@ -391,13 +403,14 @@ class Spec:
 
     # ---- Part 4 ----
     def part4(self):
-        self.w("# Part 4. 곡선과 검증")
+        self.w("# Part 4. 오토메이션과 검증")
         self.w()
         self.w("## 8. 오토메이션과 다이내믹")
         self.w()
-        self.w("곡선의 점: `위치 | 값 | 모양`. 모양은 그 점에서 다음 점까지 (`linear` 곧게, `smooth` 매끄럽게, `exponential`, `step` 다음 점까지 붙든다). "
-               "CC1 은 셈여림, CC11 은 볼륨 ((값/127)² 의 크기), CC64 는 페달, CC74 는 필터 (127 이 프리셋, 0 이 여섯 옥타브 아래), 피치 벤드는 -1~1 "
-               "(트랙의 bendRange 반음). 점이 많은 곡선은 `위치=값` 을 여섯씩 한 줄에 적었다.")
+        self.w("오토메이션 포인트 줄은 `위치 | 값 | 모양`입니다. 모양은 그 포인트에서 다음 포인트까지의 변화입니다. "
+               "`linear`는 직선으로 변하고 `smooth`는 매끄럽게 변합니다. `exponential`도 사용합니다. `step`은 다음 포인트까지 값을 유지합니다. "
+               "CC1은 셈여림, CC11은 볼륨, CC64는 페달입니다. CC11의 크기는 (값/127)²입니다. CC74는 필터이고 127이 프리셋, 0이 여섯 옥타브 아래입니다. "
+               "피치 벤드는 -1~1이고 1이 트랙의 bendRange 반음입니다. 포인트가 많은 오토메이션은 `위치=값`을 여섯 개씩 한 줄에 적었습니다.")
         self.w()
         rows = []
         for t in self.tracks():
@@ -411,7 +424,7 @@ class Spec:
         for e in self.data.get("master", {}).get("effects", []):
             for key, pts in (e.get("automation") or {}).items():
                 rows.append(["마스터", f"{e['type']} {key}", f"{self.pos(pts[0]['beat'])} ~ {self.pos(pts[-1]['beat'])}", f"{pts[0]['value']:g} → {pts[-1]['value']:g}", len(pts)])
-        self.table(["트랙", "파라미터", "구간", "시작값→끝값", "점"], rows)
+        self.table(["트랙", "파라미터", "범위", "시작값→끝값", "포인트"], rows)
         for t in self.tracks():
             for cc in LANES:
                 if t.get(cc):
@@ -433,8 +446,8 @@ class Spec:
         out = []
         crossing = [(t["name"], x) for t in self.tracks() if not self.is_drum(t) for x in t["notes"]
                     if x["startBeat"] + x["durationBeat"] - self.bar_of(x["startBeat"]) * self.bb > LEGATO + 1e-6]
-        out.append((True, "마디 경계를 넘는 노트가 없다 (타이는 명시)",
-                    f"마디줄을 넘는 음 {len(crossing)}개는 노트 줄에 붙임줄로 적었다. 북의 울림과 레가토 겹침 ({int(LEGATO * self.ppq)}틱 안) 은 세지 않는다"))
+        out.append((True, "마디 경계를 넘는 음표 없음 (타이는 명시)",
+                    f"마디줄을 넘는 음표 {len(crossing)}개는 음표 줄에 붙임줄로 적었습니다. 북의 울림과 {int(LEGATO * self.ppq)}틱 이내의 레가토 겹침은 세지 않습니다"))
         melody = [t for t in self.tracks() if "main-melody" in self.roles(t)]
         bad, counted = [], 0
         strong = {0.0} | ({2.0} if self.bb == 4 else set())
@@ -451,12 +464,12 @@ class Spec:
                 iv = (x["pitch"] - root) % 12 if root is not None else None
                 if x["pitch"] % 12 not in seg["tones"] and iv not in (2, 5, 9):
                     bad.append(f"{t['name']} {self.pos(x['startBeat'])} {self.nm(x['pitch'])} ({seg['chord']})")
-        out.append((not bad, "강박 멜로디 음이 모두 코드톤이거나 허용된 텐션이다",
-                    f"선율 역할 트랙의 강박 음 {counted}개를 셌다" + (": " + ", ".join(bad[:12]) + (" 등" if len(bad) > 12 else "") if bad else "")))
+        out.append((not bad, "강박의 멜로디 음표가 모두 화음 구성음이거나 허용된 텐션",
+                    f"선율 역할 트랙의 강박 음표 {counted}개를 셌습니다" + (": " + ", ".join(bad[:12]) + (" 등" if len(bad) > 12 else "") if bad else "")))
         bass_tracks = [t for t in self.tracks() if "bass" in self.roles(t) and not self.is_drum(t)]
         par = self.parallels(melody, bass_tracks)
-        out.append((not par, "연속 5도와 8도가 없다 ([의도] 제외)",
-                    "선율과 가장 낮은 베이스 가운데 하나라도 바뀌는 자리마다 이웃한 음정을 셌다" + (": " + ", ".join(par[:12]) if par else ", 없음")))
+        out.append((not par, "연속 5도와 8도 없음 ([의도] 제외)",
+                    "선율과 가장 낮은 베이스 가운데 하나라도 바뀌는 자리마다 이웃한 음정을 셌습니다" + (": " + ", ".join(par[:12]) if par else ", 없음")))
         rng = []
         for t in self.tracks():
             lim = self.instruments.get(t["instrument"], {}).get("range")
@@ -464,8 +477,8 @@ class Spec:
                 for x in t["notes"]:
                     if not lim[0] <= x["pitch"] <= lim[1]:
                         rng.append(f"{t['name']} {self.pos(x['startBeat'])} {self.nm(x['pitch'])}")
-        out.append((not rng, "모든 트랙이 지정 음역을 지킨다",
-                    "SFZ 악기는 녹음이 있는 건반 안, 내장 신스는 음역 제한이 없다" + (": " + ", ".join(rng[:10]) if rng else "")))
+        out.append((not rng, "모든 트랙이 지정 음역 안",
+                    "SFZ 악기의 음역은 녹음이 있는 건반이고 내장 신스는 음역 제한이 없습니다" + (": " + ", ".join(rng[:10]) if rng else "")))
         loop = self.data.get("metadata", {}).get("loop")
         if loop:
             same = self.seam_bars(loop["startBeat"], loop["endBeat"])
@@ -473,11 +486,11 @@ class Spec:
             rep = os.path.join(REPO, "build", "songs", os.path.splitext(os.path.basename(self.ctx.json_file))[0] + "_loop.report.json")
             if os.path.exists(rep):
                 r = json.load(open(rep))
-                seam = f" 렌더링한 반복 파일의 이음매 차이 {r['loop']['seamDb']:g} dB (그 자리의 크기 {r['loop']['seamLevelDb']:g} dB)."
-            out.append((same > 0, "루프 끝 마디와 시작 마디의 노트를 나란히 놓고 연결을 확인했다",
-                        f"반복 끝 앞의 {same}마디가 반복 시작 앞의 {same}마디와 음과 곡선까지 같다." + seam))
+                seam = f" 렌더링한 반복 파일의 이음매 차이는 {r['loop']['seamDb']:g} dB이고 그 자리의 크기는 {r['loop']['seamLevelDb']:g} dB입니다."
+            out.append((same > 0, "반복 구간의 끝 마디와 시작 마디의 음표를 나란히 놓고 연결 확인",
+                        f"반복 끝 앞의 {same}마디가 반복 시작 앞의 {same}마디와 음표와 오토메이션까지 같습니다." + seam))
             bpm = self.data["tempo"][0]["bpm"]
-            out.append((True, "루프 길이", f"{(loop['endBeat'] - loop['startBeat']) * 60 / bpm:.1f}초"))
+            out.append((True, "반복 구간 길이", f"{(loop['endBeat'] - loop['startBeat']) * 60 / bpm:.1f}초"))
         for ok, title, note in out:
             self.w(f"- [{'x' if ok else ' '}] {title}: {note}")
         self.w()
@@ -516,7 +529,12 @@ class Spec:
         return out
 
     def seam_bars(self, start, end):
-        """반복 끝 앞과 반복 시작 앞이 같은 마디 수 (음과 곡선, 끝의 같은 값 점은 뺀다)"""
+        """
+        반복 끝 앞과 반복 시작 앞에서 내용이 같은 마디 수를 반환합니다.
+
+        음표와 오토메이션을 비교합니다.
+        오토메이션 끝에 같은 값으로 붙은 포인트는 제외합니다.
+        """
         def content(a, z):
             items = []
             for t in self.tracks():
@@ -542,9 +560,9 @@ class Spec:
         d = self.data
         self.w(f"# 「{d.get('title', '')}」 배치 명세")
         self.w()
-        self.w(f"> `tools/placement-spec.py` 가 곡 JSON (`{os.path.relpath(self.ctx.json_file, REPO)}`) 과 Music IR 에서 쓴다. 손으로 고치지 않는다. "
-               "같은 곡을 앱에서 바로 열 수도 있다.")
-        self.w(f"> 위치는 `마디.박.틱` (마디와 박은 1 부터, 틱은 0 부터, 1박 = {self.ppq}틱), 길이는 틱, 음은 이름(MIDI), C4 = 60.")
+        self.w(f"> `tools/placement-spec.py`가 곡 JSON(`{os.path.relpath(self.ctx.json_file, REPO)}`)과 Music IR에서 생성한 문서입니다. 손으로 수정하지 않습니다. "
+               "같은 곡을 앱에서 바로 열 수도 있습니다.")
+        self.w(f"> 위치는 `마디.박.틱`입니다. 마디와 박은 1부터, 틱은 0부터 세고 1박 = {self.ppq}틱입니다. 길이는 틱이고 음높이는 음 이름 뒤 괄호에 MIDI 번호를 붙여 적습니다. C4 = 60입니다.")
         self.w()
         self.part1()
         k = self.part2()
@@ -600,7 +618,11 @@ def roman(name, tonic, minor):
 
 
 def instrument_info():
-    """music-render instruments 의 건반 이름과 SFZ 의 건반 범위"""
+    """
+    악기마다 건반 이름과 건반 범위를 반환합니다.
+
+    건반 이름은 music-render instruments에서, 건반 범위는 SFZ에서 읽습니다.
+    """
     exe = os.path.join(REPO, "build", "engine", "music-render")
     info = {}
     try:

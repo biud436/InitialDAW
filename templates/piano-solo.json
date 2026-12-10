@@ -4,7 +4,7 @@
   "template": {
    "id": "piano-solo",
    "name": "피아노 독주",
-   "description": "그랜드 피아노 두 트랙에 선율(Piano Melody)과 반주(Piano)를 나눠 둡니다. 선율만 따로 고치고 크기를 나눌 수 있습니다.",
+   "description": "그랜드 피아노 두 트랙에 선율(Piano Melody)과 반주(Piano)를 나눠 둡니다. 선율은 따로 수정하고 두 트랙의 크기도 따로 조절합니다.",
    "order": 2
   }
  },

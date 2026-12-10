@@ -1,34 +1,50 @@
 #!/usr/bin/env python3
-"""Versilian Community Sample Library (VCSL) 의 녹음으로 InitialDAW 의 SFZ 를 쓴다
-(레지스트리의 harpsichord, recorder-soprano, recorder-alto, recorder-tenor, recorder-bass, mbira, balafon, ocarina, ocarina-small, hand-percussion,
-pipe-organ, pipe-organ-pedal, renaissance-organ).
+"""
+Versilian Community Sample Library(VCSL)의 녹음으로 InitialDAW의 SFZ를 작성합니다.
 
-받는 곳과 라이선스: https://github.com/sgossner/VCSL (Versilian Studios, CC0 1.0). 커밋 하나로 고정하고 (tools/vcsl-manifest.json 의 commit),
-파일마다 git 의 blob 해시 (SHA-1) 와 크기를 견준다. 받는 것은 이탈리아 하프시코드 (스톱 하나, 단3도마다 녹음, 놓는 소리) 와
-소프라노, 알토, 테너, 베이스 리코더 (지속음, 비브라토 지속음, 스타카토), 음비라 (짐바브웨의 냐마로파 조율), 발라폰 (말렛 셋, 세기 세 층),
-오카리나 둘, 손 타악기 (콩가 셋, 프레임 드럼 둘, 통나무 북, 셰이커 둘, 아고고, 클라베스, 카바사) 파이프 오르간 (손건반과 페달, 큰 소리와 여린 소리), 르네상스 오르간의 WAV 515개 (545MB) 다.
+레지스트리의 이름은 harpsichord, recorder-soprano, recorder-alto, recorder-tenor, recorder-bass, mbira, balafon, ocarina, ocarina-small, hand-percussion,
+pipe-organ, pipe-organ-pedal, renaissance-organ입니다.
 
-이 도구가 하는 일:
-  - 없는 파일을 `external/vcsl/` 아래에 저장소와 같은 경로로 받는다.
-  - tools/vcsl-notes.json 의 표 (--measure 가 잰 값: 녹음마다 울리는 건반, 조율의 어긋남 (센트), 크기) 로 SFZ 를 쓴다
-    (`external/vcsl/InitialDAW/<악기>.sfz`). 내용이 같으면 파일을 건드리지 않는다.
+내려받는 곳은 https://github.com/sgossner/VCSL이고 라이선스는 Versilian Studios의 CC0 1.0입니다.
+커밋 하나로 고정합니다 (tools/vcsl-manifest.json의 commit).
+파일마다 git의 blob 해시(SHA-1)와 크기를 비교합니다.
+내려받는 파일은 아래 악기의 WAV 515개(545MB)입니다.
+  - 이탈리아 하프시코드 (스톱 하나, 단3도마다 녹음, 놓는 소리)
+  - 소프라노, 알토, 테너, 베이스 리코더 (지속음, 비브라토 지속음, 스타카토)
+  - 음비라 (짐바브웨의 냐마로파 조율)
+  - 발라폰 (말렛 셋, 벨로시티 세 층)
+  - 오카리나 둘
+  - 손 타악기 (콩가 셋, 프레임 드럼 둘, 통나무 북, 셰이커 둘, 아고고, 클라베스, 카바사)
+  - 파이프 오르간 (손건반과 페달, 큰 소리와 여린 소리)
+  - 르네상스 오르간
 
-SFZ 가 하는 일:
-  - 건반마다 가장 가까운 녹음을 옮겨 쓴다 (이웃 녹음의 가운데에서 나눈다). 음높이는 녹음마다 tune 으로 맞추고, 크기는 녹음마다 같은 값으로 맞춘다.
-  - 하프시코드: 벨로시티가 크기를 조금만 바꾼다 (6 dB, 건반 악기에 셈여림이 없다). 건반을 놓으면 놓는 소리 (댐퍼) 가 난다.
-    건반 범위는 녹음의 가장 낮은 음에서 가장 높은 음의 두 반음 위까지.
-  - 리코더: 벨로시티가 크기를 바꾼다 (12 dB). 아티큘레이션 sustain (곧은 소리), vibrato (소프라노에는 없다), staccato.
-    건반 범위는 녹음의 범위에서 두 반음 밖까지.
-  - 음비라, 발라폰: 음표 길이와 상관없이 녹음의 끝까지 울린다. 같은 음의 녹음이 둘이면 하나만 쓴다 (칠 때마다 같은 소리). 배음이 고르지 않아 음높이는 파일 이름의 음 (울리는 음은 한 옥타브 위) 둘레에서
-    가장 센 스펙트럼 봉우리로 재고, 녹음의 조율 (악기의 전통 조율) 은 그 평균율 건반에 맞춘다.
-    발라폰은 벨로시티가 세기 층 (vl1~vl3) 을 고르고 건반마다 가장 센 층의 크기를 맞춘다 (층 사이의 차이는 녹음 그대로).
-  - 오르간: 벨로시티가 크기를 거의 바꾸지 않는다 (3 dB). 여러 파이프가 옥타브로 겹쳐 울려 음높이는 파일 이름의 음 (손건반은 한 옥타브 위,
-    큰 페달은 이름 그대로) 둘레에서 잰다. 녹음은 6~12초 뒤 끝난다 (루프 없음).
-  - 손 타악기 (hand-percussion): 소리마다 건반 하나 (KIT 의 표), 가장 센 녹음의 봉우리를 -6 dBFS 에 맞추고 층 사이의 차이는 녹음 그대로.
+이 도구가 처리하는 일은 아래와 같습니다.
+  - 없는 파일을 `external/vcsl/` 아래에 저장소와 같은 경로로 내려받습니다.
+  - tools/vcsl-notes.json의 표로 SFZ `external/vcsl/InitialDAW/<악기>.sfz`를 작성합니다. 내용이 같으면 파일을 변경하지 않습니다.
+    표는 --measure가 측정한 값이고 녹음마다 울리는 건반, 조율의 어긋남(센트), 크기가 들어 있습니다.
+
+SFZ가 처리하는 일은 아래와 같습니다.
+  - 건반마다 가장 가까운 녹음을 조옮김해 사용합니다 (이웃 녹음의 가운데에서 나눕니다).
+    음높이는 녹음마다 tune으로 맞추고 크기는 녹음마다 같은 값으로 맞춥니다.
+  - 하프시코드: 셈여림이 없는 건반 악기라서 벨로시티가 크기를 6 dB만 변경합니다. 건반을 놓으면 놓는 소리(댐퍼)가 납니다.
+    건반 범위는 녹음의 가장 낮은 음에서 가장 높은 음의 두 반음 위까지입니다.
+  - 리코더: 벨로시티가 크기를 변경합니다 (12 dB). 아티큘레이션은 sustain(곧은 소리), vibrato(소프라노에는 없음), staccato입니다.
+    건반 범위는 녹음의 범위에서 두 반음 밖까지입니다.
+  - 음비라, 발라폰: 음표 길이와 관계없이 녹음의 끝까지 울립니다.
+    같은 음의 녹음이 둘이면 하나만 사용하므로 칠 때마다 같은 소리입니다.
+    배음이 고르지 않아 음높이는 파일 이름의 음 근처에서 가장 센 스펙트럼 피크로 측정합니다. 울리는 음은 파일 이름의 음보다 한 옥타브 위입니다.
+    녹음은 악기의 전통 조율이고 그 조율을 평균율 건반에 맞춥니다.
+    발라폰은 벨로시티가 녹음 층(vl1~vl3)을 선택하고 건반마다 가장 센 층의 크기를 맞춥니다. 층 사이의 차이는 녹음 그대로 둡니다.
+  - 오르간: 벨로시티가 크기를 거의 변경하지 않습니다 (3 dB).
+    여러 파이프가 옥타브로 겹쳐 울리므로 음높이는 파일 이름의 음 근처에서 측정합니다.
+    측정하는 음은 손건반이 한 옥타브 위이고 큰 페달은 이름 그대로입니다.
+    녹음은 6~12초 뒤 끝납니다 (루프 없음).
+  - 손 타악기(hand-percussion): 소리마다 건반 하나를 둡니다 (KIT의 표).
+    가장 센 녹음의 피크를 -6 dBFS에 맞추고 층 사이의 차이는 녹음 그대로 둡니다.
 
 사용법:
-  tools/make-vcsl-sfz.py external/vcsl             # build.sh --samples 가 부른다
-  tools/make-vcsl-sfz.py external/vcsl --measure   # tools/vcsl-notes.json 을 다시 잰다 (numpy)
+  tools/make-vcsl-sfz.py external/vcsl             # build.sh --samples가 호출합니다
+  tools/make-vcsl-sfz.py external/vcsl --measure   # tools/vcsl-notes.json을 다시 측정합니다 (numpy)
 """
 import argparse
 import hashlib
@@ -45,10 +61,15 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 MANIFEST = os.path.join(HERE, "vcsl-manifest.json")
 NOTES = os.path.join(HERE, "vcsl-notes.json")
 RAW = "https://raw.githubusercontent.com/sgossner/VCSL/{commit}/{path}"
-TARGET_DB = -20.0            # 녹음마다 맞추는 크기 (머리 0.05~0.45초 RMS), sfizz 가 11.51 dB 줄이는 것은 volume 으로 되돌린다
+# 녹음마다 맞추는 크기(머리 0.05~0.45초 RMS)
+#
+# sfizz가 11.51 dB 줄이는 크기는 volume으로 되돌립니다.
+TARGET_DB = -20.0
 SFIZZ_DB = 11.51
 
-# 악기: (SFZ 이름, 저장소의 폴더, {아티큘레이션: 하위 폴더}, 놓는 소리의 하위 폴더, 벨로시티의 크기 폭 (%), 놓는 시간 (초))
+# 악기 목록
+#
+# 항목은 (SFZ 이름, 저장소의 폴더, {아티큘레이션: 하위 폴더}, 놓는 소리의 하위 폴더, 벨로시티의 크기 폭 (%), 놓는 시간 (초))입니다.
 INSTRUMENTS = [
     ("harpsichord", "Chordophones/Zithers/Harpsichord, Italian", {"sustain": "Sustains/stop1"}, "Releases/stop1", 25, 0.25),
     ("recorder-soprano", "Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder", {"sustain": "Sustain", "staccato": "Staccato"}, None, 55, 0.12),
@@ -63,11 +84,21 @@ INSTRUMENTS = [
     ("renaissance-organ", "Aerophones/Edge-blown Aerophones/Renaissance Organ", {"sustain": "Full"}, None, 15, 0.3),
     ("ocarina-small", "Aerophones/Edge-blown Aerophones/Ocarina, Small", {"sustain": "Sustain", "staccato": "Staccato"}, None, 55, 0.12),
 ]
-RING = {"mbira", "balafon"}          # 음표 길이와 상관없이 끝까지 울리는 악기
-LABELLED = RING | {"pipe-organ", "pipe-organ-pedal", "renaissance-organ"}   # 음높이를 파일 이름의 음 둘레에서 재는 악기 (배음이 고르지 않거나 여러 파이프가 겹친다)
-LABEL_SHIFT = {("pipe-organ-pedal", "sustain"): 0}    # 파일 이름의 음에서 울리는 음까지의 반음 (기본 12, 큰 페달은 16 피트라 이름 그대로)
+# 음표 길이와 관계없이 끝까지 울리는 악기
+RING = {"mbira", "balafon"}
+# 음높이를 파일 이름의 음 근처에서 측정하는 악기
+#
+# 배음이 고르지 않거나 여러 파이프가 겹쳐 울리는 악기입니다.
+LABELLED = RING | {"pipe-organ", "pipe-organ-pedal", "renaissance-organ"}
+# 파일 이름의 음에서 울리는 음까지의 반음
+#
+# 기본은 12이고 큰 페달은 16 피트라서 이름 그대로입니다.
+LABEL_SHIFT = {("pipe-organ-pedal", "sustain"): 0}
 
-# 손 타악기: 건반마다 (저장소의 폴더, 파일 이름의 머리). 세기 층은 이름의 _vN, 라운드 로빈은 _rrN
+# 손 타악기 키트
+#
+# 건반마다 (저장소의 폴더, 파일 이름의 머리)를 둡니다.
+# 벨로시티 층은 이름의 _vN, 라운드 로빈은 _rrN입니다.
 KIT_NAME = "hand-percussion"
 KIT = {
     36: ("Membranophones/Struck Membranophones/Conga", "Tumba_HitN_"), 37: ("Membranophones/Struck Membranophones/Conga", "Tumba_HitFM_"),
@@ -92,7 +123,11 @@ KIT_PEAK_DB = -6.0
 
 
 def layer_of(path):
-    """파일 이름의 세기 층 (_vlN, _vN), 없으면 0"""
+    """
+    파일 이름의 벨로시티 층(_vlN, _vN)을 반환합니다.
+
+    벨로시티 층이 없으면 0을 반환합니다.
+    """
     m = re.search(r"_vl?(\d)(?:_|\.)", os.path.basename(path))
     return int(m.group(1)) if m else 0
 
@@ -120,7 +155,11 @@ def fetch(root, manifest):
 
 
 def read_wav(path):
-    """(샘플레이트, 채널마다의 float 목록을 담은 numpy 배열). PCM 16, 24, 32 비트와 float 32"""
+    """
+    WAV를 읽어 (샘플레이트, 채널마다의 float 목록을 담은 numpy 배열)을 반환합니다.
+
+    PCM 16, 24, 32 비트와 float 32를 읽습니다.
+    """
     import numpy as np
     data = open(path, "rb").read()
     pos, fmt, body = 12, None, None
@@ -145,7 +184,11 @@ def read_wav(path):
 
 
 def measure_file(path):
-    """울리는 음높이 (MIDI, 소수), 머리의 크기 (dB), 소리가 시작하는 때 (초)"""
+    """
+    녹음 하나를 측정합니다.
+
+    울리는 음높이(MIDI, 소수), 머리의 크기(dB), 소리가 시작하는 시점(초)을 반환합니다.
+    """
     import numpy as np
     sr, x = read_wav(path)
     mono = x.mean(axis=1)
@@ -163,7 +206,7 @@ def measure_file(path):
     acf = np.fft.irfft(spec * np.conj(spec))[:n]
     energy = np.cumsum(win ** 2)
     lags = np.arange(1, n // 2)
-    diff = energy[n - 1 - lags] + (energy[-1] - energy[lags - 1]) - 2 * acf[lags]          # YIN 의 차이 함수
+    diff = energy[n - 1 - lags] + (energy[-1] - energy[lags - 1]) - 2 * acf[lags]          # YIN의 차이 함수입니다.
     cmnd = diff * lags / np.maximum(1e-12, np.cumsum(diff))
     lo, hi = int(sr / 2800), int(sr / 38)
     cand = [k for k in range(lo, min(hi, len(cmnd) - 1)) if cmnd[k] < 0.15 and cmnd[k] <= cmnd[k - 1] and cmnd[k] <= cmnd[k + 1]]
@@ -174,7 +217,12 @@ def measure_file(path):
 
 
 def measure_labelled(path, shift=12):
-    """파일 이름의 음에서 shift 반음 위 둘레 (±150 센트) 의 가장 센 봉우리. (건반, 센트)"""
+    """
+    파일 이름의 음에서 shift 반음 위 근처의 가장 센 피크를 찾습니다.
+
+    찾는 범위는 ±150센트입니다.
+    (건반, 센트)를 반환합니다.
+    """
     import numpy as np
     m = re.search(r"_([A-G]#?)(-?\d)[_.]", os.path.basename(path))
     nominal = "C C# D D# E F F# G G# A A# B".split().index(m.group(1)) + 12 * (int(m.group(2)) + 1) + shift
@@ -209,16 +257,16 @@ def measure(root, manifest):
                 row = {"file": f["path"], "key": int(round(midi)), "cents": round((midi - round(midi)) * 100, 1), "db": round(level, 1), "start": round(start, 4)}
                 if name in LABELLED:
                     row["key"], row["cents"] = measure_labelled(os.path.join(root, f["path"]), LABEL_SHIFT.get((name, art), 12))
-                    if name not in RING and abs(row["cents"]) > 15:      # 오르간은 조율돼 있다: 낮은 음에서 흔들린 값은 버린다
+                    if name not in RING and abs(row["cents"]) > 15:      # 오르간은 조율되어 있으므로 낮은 음에서 흔들린 값은 버립니다.
                         row["cents"] = 0.0
                 if layer_of(f["path"]):
                     row["layer"] = layer_of(f["path"])
                 rows.append(row)
-            for r in rows:                                           # 세기 층은 가장 센 층의 조율을 함께 쓴다
+            for r in rows:                                           # 벨로시티 층은 가장 센 층의 조율을 함께 사용합니다.
                 tops = [q for q in rows if q["key"] == r["key"] and q.get("layer", 0) == max(x.get("layer", 0) for x in rows if x["key"] == r["key"])]
                 if r.get("layer") and tops:
                     r["cents"] = tops[0]["cents"]
-            if art == "release":                                     # 놓는 소리는 음높이가 없다: 같은 이름의 지속음 건반을 쓴다
+            if art == "release":                                     # 놓는 소리는 음높이가 없으므로 같은 이름의 지속음 건반을 사용합니다.
                 keys = {os.path.basename(r["file"]).split("_")[-2]: r["key"] for r in table[name]["sustain"]}
                 for r in rows:
                     r["key"] = keys.get(os.path.basename(r["file"]).split("_")[-2], r["key"])
@@ -241,7 +289,11 @@ def measure(root, manifest):
 
 
 def vel_range(index, count):
-    """세기 층의 벨로시티 범위 (층이 하나면 빈 문자열)"""
+    """
+    벨로시티 층마다 벨로시티 범위를 반환합니다.
+
+    층이 하나이면 빈 문자열을 반환합니다.
+    """
     if count < 2:
         return ""
     edges = [0] + [round(127 * (i + 1) / count) + (13 if i + 1 < count else 0) for i in range(count)]
@@ -249,7 +301,7 @@ def vel_range(index, count):
 
 
 def kit_sfz(rows):
-    text = [f"// {KIT_NAME}: VCSL (Versilian Studios, CC0 1.0) 의 녹음. tools/make-vcsl-sfz.py 가 쓴다, 손으로 고치지 않는다",
+    text = [f"// {KIT_NAME}: VCSL (Versilian Studios, CC0 1.0)의 녹음입니다. tools/make-vcsl-sfz.py가 생성한 파일이므로 손으로 수정하지 않습니다.",
             "<global> amp_veltrack=60 ampeg_attack=0.001 ampeg_release=0.3 loop_mode=one_shot", "<group>"]
     for key in sorted({r["key"] for r in rows}):
         at_key = [r for r in rows if r["key"] == key]
@@ -263,7 +315,12 @@ def kit_sfz(rows):
 
 
 def regions(rows, low_pad, high_pad, extra="", single=False):
-    """건반마다 가장 가까운 녹음 (같은 건반의 녹음이 여럿이면 라운드 로빈, single 이면 첫 녹음만)"""
+    """
+    건반마다 가장 가까운 녹음의 리전을 작성합니다.
+
+    같은 건반의 녹음이 여럿이면 라운드 로빈으로 둡니다.
+    single이면 첫 녹음만 사용합니다.
+    """
     keys = sorted({r["key"] for r in rows})
     lines = []
     for i, key in enumerate(keys):
@@ -294,7 +351,7 @@ def write_sfz(root, table):
         for art in arts:
             rows = table[name][art]
             pad = 0 if name == "harpsichord" else 2
-            text = [f"// {name} ({art}): VCSL (Versilian Studios, CC0 1.0) 의 녹음. tools/make-vcsl-sfz.py 가 쓴다, 손으로 고치지 않는다",
+            text = [f"// {name} ({art}): VCSL (Versilian Studios, CC0 1.0)의 녹음입니다. tools/make-vcsl-sfz.py가 생성한 파일이므로 손으로 수정하지 않습니다.",
                     f"<global> amp_veltrack={veltrack} ampeg_attack=0.002 ampeg_release={release if art != 'staccato' else 0.2}"
                     + (" loop_mode=one_shot" if art == "staccato" or name in RING else ""),
                     "<group>"]
@@ -326,13 +383,13 @@ def main():
     manifest = json.load(open(MANIFEST, encoding="utf-8"))
     got = fetch(args.root, manifest)
     if got:
-        print(f"[InitialDAW] VCSL 녹음 {got}개를 {args.root} 에 받았습니다")
+        print(f"[InitialDAW] VCSL 녹음 {got}개를 {args.root}에 내려받았습니다")
     if args.measure:
         measure(args.root, manifest)
     table = json.load(open(NOTES, encoding="utf-8"))
     written = write_sfz(args.root, table)
     if written:
-        print("[InitialDAW] VCSL 의 SFZ 를 썼습니다:", ", ".join(written))
+        print("[InitialDAW] VCSL의 SFZ를 저장했습니다:", ", ".join(written))
 
 
 if __name__ == "__main__":
